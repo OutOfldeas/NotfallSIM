@@ -20,6 +20,8 @@ namespace NotfallSIM.Crash
         public bool SoftVehicle = true;   // wieder Standard: HIC 236 statt > 20 000, seit Gelenkanschläge, Airbag und Gurt nachgeben (Unity 14.11.2026)
         public string MotoConfig = "413-6,7/13,4";  // ISO-13232-Anprallkonfiguration bzw. "alleinsturz" (vehicle_model.json › motorcycleConfigs)
         public int Seed = 1;
+        /// <summary>Sturz: Landelage fest (Index in <see cref="CrashRig.FallLandingLabels"/>) oder −1 = zufällig.</summary>
+        public int FallLanding = -1;
         public OccupantState Occupant = OccupantState.Entspannt;   // Muskeltonus (muscle_tone.json)
         public bool SoftContact = true;           // nachgiebiger Kontakt am Körper (SoftContact, impact_model.json) statt starrer Kollision
         /// <summary>Frei gestellter Unfall (MechanismId "szenario"): Fahrzeuge, Insassen, Fußgänger, Hindernisse.</summary>
@@ -60,6 +62,8 @@ namespace NotfallSIM.Crash
     {
         /// <summary>Sturz aus der Höhe: Lage beim Aufprall (0 Füße voran, 1 Seite, 2 Rücken), sonst −1.</summary>
         public int FallOrientation { get; private set; } = -1;
+        /// <summary>Landelagen beim Sturz (Index = <see cref="FallOrientation"/>, <see cref="CrashParams.FallLanding"/>).</summary>
+        public static readonly string[] FallLandingLabels = { "Füße voran", "Seitenlage", "Rückenlage", "Gesäß voran" };
         [Tooltip("Physikschritt während des Aufpralls (s). Crashtests messen mit ≥ 10 kHz; 0,5 ms ist ein Kompromiss.")]
         [SerializeField] float crashStep_s = 0.0001f; // 10 kHz: nötig für den Kopffilter CFC 1000 (SAE J211)
         [Tooltip("VERIFY: umschalten, falls die Knie nach hinten durchknicken.")]
@@ -530,15 +534,25 @@ namespace NotfallSIM.Crash
                 default: // sturz_hoehe — Speed_kmh bedeutet hier Höhe in m (tiefster Körperpunkt über dem Boden)
                 {
                     float h = Mathf.Max(1, p.Speed_kmh);
-                    int orientation = rng.Next(3); // 0 Füße voran, 1 Seite, 2 Rücken
+                    // 0 Füße voran, 1 Seite, 2 Rücken, 3 Gesäß; fest eingestellt oder zufällig
+                    int orientation = p.FallLanding >= 0 && p.FallLanding < FallLandingLabels.Length ? p.FallLanding : rng.Next(FallLandingLabels.Length);
                     FallOrientation = orientation;
                     Quaternion rot = orientation == 0 ? Quaternion.Euler(0, 0, 8)
                                    : orientation == 1 ? Quaternion.Euler(0, 0, 80)
-                                   : Quaternion.Euler(-75, 0, 0);
+                                   : orientation == 2 ? Quaternion.Euler(-75, 0, 0)
+                                   : Quaternion.Euler(-15, 0, 0);   // Gesäß: Oberkörper 15° zurückgelehnt
                     var df = RagdollBuilder.Dims(H);
-                    float lowest = orientation == 0 ? df.KneeToSole + df.HipToKnee + 0.02f : 0.15f * H; // Hüfthöhe über dem tiefsten Punkt
+                    float d2r = Mathf.Deg2Rad;
+                    // Hüfthöhe über dem tiefsten Punkt. Füße voran: Knie und Hüfte gebeugt (RagdollPose.Landing), damit das Bein
+                    // beim Aufsetzen nachgeben kann — gestreckt lief die ganze Last längs durch Unterschenkel und LWS (39/33 kN).
+                    float lowest = orientation == 0
+                        ? df.HipToKnee * Mathf.Cos(RagdollBuilder.LandingHipFlex_deg * d2r)
+                          + df.KneeToSole * Mathf.Cos((RagdollBuilder.LandingKneeFlex_deg - RagdollBuilder.LandingHipFlex_deg) * d2r) + 0.02f
+                        : orientation == 3 ? 0.07f * H     // Sitzbeinhöcker unter der Hüftmitte
+                        : 0.15f * H;
+                    var pose = orientation == 0 ? RagdollPose.Landing : orientation == 3 ? RagdollPose.FallSitting : RagdollPose.Standing;
                     // Freier Fall aus der Höhe h; die Messung beginnt 25 cm über dem Boden (wie bisher der Start).
-                    Ragdoll = RagdollBuilder.Build(new Vector3(0, lowest + h, 0), rot, RagdollPose.Standing, H, p.Mass_kg, p.Male, invertKneeFlexion);
+                    Ragdoll = RagdollBuilder.Build(new Vector3(0, lowest + h, 0), rot, pose, H, p.Mass_kg, p.Male, invertKneeFlexion);
                     approach.HoldRagdoll = false;
                     approach.Fall = true;
                     approach.FallReleaseY = lowest + 0.25f;
@@ -957,16 +971,18 @@ namespace NotfallSIM.Crash
             // Beim Sturz nur, wenn der Körper mit den Füßen voran aufkommt: bei Seiten- oder Rückenlage trifft der Boden Unterschenkel
             // und Rumpf quer (in Unity gesehen: Rückenlage aus 6 m ergab 38 kN „axial“ im Knie und 71 kN in der LWS)
             bool feetFirst = p.MechanismId == "sturz_hoehe" && FallOrientation == 0;
-            bool axialLegs = feetFirst || p.MechanismId == "pkw_frontal", axialSpine = feetFirst;
+            // Gesäß voran: Becken bremst, der Rumpf staucht die LWS längs (typisch: LWK-Kompressionsfraktur); Beine unbelastet
+            bool seatFirst = p.MechanismId == "sturz_hoehe" && FallOrientation == 3;
+            bool axialLegs = feetFirst || p.MechanismId == "pkw_frontal", axialSpine = feetFirst || seatFirst;
             // Femur längs: Knieanprall des Insassen (FMVSS 208) bzw. Landung auf den Füßen — nicht beim Fußgänger und nicht bei
             // seitlicher Landung (in Unity gesehen: Fußgänger 43 kN, Sturz in Seitenlage 11 kN → Femurschaftfraktur 51 %)
             bool axialFemur = p.MechanismId != "fussgaenger" && (p.MechanismId != "sturz_hoehe" || feetFirst);
             if (axialFemur) add("Oberschenkel rechts.Fax", Biomechanics.MaxAbs(Biomechanics.Cfc(g.FemurAxialR_N, dt, 600)) / 1000);
             if (p.MechanismId == "sturz_hoehe")
-                Debug.Log($"[Crash] Sturz: {(FallOrientation == 0 ? "Füße voran" : FallOrientation == 1 ? "Seitenlage" : "Rückenlage")}; Gelenkkraft längs Unterschenkel " +
+                Debug.Log($"[Crash] Sturz: {(FallOrientation >= 0 && FallOrientation < FallLandingLabels.Length ? FallLandingLabels[FallOrientation] : "?")}; Gelenkkraft längs Unterschenkel " +
                           $"{Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialR_N, dt, 600)) / 1000:0.0}/{Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialL_N, dt, 600)) / 1000:0.0} kN, " +
                           $"längs LWS {Biomechanics.MaxAbs(Biomechanics.Cfc(g.LumbarFz_N, dt, 600)) / 1000:0.0} kN (3-ms-Wert {Biomechanics.Clip(Biomechanics.Cfc(g.LumbarFz_N, dt, 600), dt) / 1000:0.0} kN)" +
-                          (feetFirst ? "" : " — nicht als axiale Last gewertet"));
+                          (feetFirst ? "" : seatFirst ? " — nur LWS als axiale Last gewertet" : " — nicht als axiale Last gewertet"));
             if (axialLegs && g.TibiaAxialR_N.Count > 10) add("Unterschenkel rechts.Fax", Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialR_N, dt, 600)) / 1000);
             if (axialLegs && g.TibiaAxialL_N.Count > 10) add("Unterschenkel links.Fax", Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialL_N, dt, 600)) / 1000);
             if (axialSpine && g.LumbarFz_N.Count > 10) add("LWS.Fz", Biomechanics.MaxAbs(Biomechanics.Cfc(g.LumbarFz_N, dt, 600)) / 1000);

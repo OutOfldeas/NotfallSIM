@@ -5,7 +5,10 @@ using UnityEngine;
 
 namespace NotfallSIM.Crash
 {
-    public enum RagdollPose { Standing, Seated, Straddling }
+    /// <summary>Haltung beim Anlegen. <see cref="Landing"/>: Sturz mit den Füßen voran, Knie und Hüfte leicht gebeugt (wie man
+    /// sich auf eine Landung vorbereitet) — gestreckt laufen die Kräfte nur längs durch das Bein, es kann nicht nachgeben.
+    /// <see cref="FallSitting"/>: Sturz aufs Gesäß, Beine fast gestreckt nach vorn.</summary>
+    public enum RagdollPose { Standing, Seated, Straddling, Landing, FallSitting }
 
     /// <summary>Ein fertiges Ragdoll: Segmente nach Namen, jedes mit Rigidbody und CrashSensor.</summary>
     public class Ragdoll
@@ -94,6 +97,8 @@ namespace NotfallSIM.Crash
 
         /// <summary>Gelenkstellungen je Haltung relativ zur Ruhelage (aufrecht, Arme hängend). Positiver x-Winkel = Vorderseite nach unten.
         /// <paramref name="upAxis"/>: Segmentachse in Ruhelage, vom distalen zum proximalen Ende (für Drehungen um die eigene Achse).</summary>
+        public const float LandingHipFlex_deg = 20, LandingKneeFlex_deg = 35, FallSitHipFlex_deg = 80, FallSitKneeFlex_deg = 15;
+
         static Quaternion PoseRotation(RagdollPose pose, string seg, Vector3 upAxis)
         {
             bool right = seg.EndsWith("rechts");
@@ -116,6 +121,21 @@ namespace NotfallSIM.Crash
                     if (seg.StartsWith("Unterarm")) return Quaternion.Euler(-18, 0, 0) * Quaternion.AngleAxis(-side * 30, upAxis);
                     if (seg == "Abdomen") return Quaternion.Euler(14, 0, 0);
                     if (seg == "Thorax") return Quaternion.Euler(10, 0, 0);
+                    return Quaternion.identity;
+                case RagdollPose.Landing:
+                    // Hüfte 20° gebeugt, Knie 35° gebeugt (Unterschenkel 15° nach hinten geneigt), Oberkörper leicht vor, Arme seitlich vorn
+                    if (seg.StartsWith("Oberschenkel")) return Quaternion.Euler(-LandingHipFlex_deg, 0, 0);
+                    if (seg.StartsWith("Unterschenkel")) return Quaternion.Euler(LandingKneeFlex_deg, 0, 0);
+                    if (seg == "Abdomen") return Quaternion.Euler(8, 0, 0);
+                    if (seg.StartsWith("Oberarm")) return Quaternion.Euler(-30, 0, side * 25);
+                    if (seg.StartsWith("Unterarm")) return Quaternion.Euler(-30, 0, 0);
+                    return Quaternion.identity;
+                case RagdollPose.FallSitting:
+                    // Hüfte 80° gebeugt, Knie 15° gebeugt — Beine nach vorn, das Gesäß ist der tiefste Punkt
+                    if (seg.StartsWith("Oberschenkel")) return Quaternion.Euler(-FallSitHipFlex_deg, 0, 0);
+                    if (seg.StartsWith("Unterschenkel")) return Quaternion.Euler(FallSitKneeFlex_deg, 0, 0);
+                    if (seg.StartsWith("Oberarm")) return Quaternion.Euler(-25, 0, side * 30);
+                    if (seg.StartsWith("Unterarm")) return Quaternion.Euler(-30, 0, 0);
                     return Quaternion.identity;
                 default:
                     if (seg.StartsWith("Oberarm")) return Quaternion.Euler(0, 0, side * 4);
@@ -324,6 +344,17 @@ namespace NotfallSIM.Crash
                     kneeR = new Vector3(hipX + 0.06f * H, -0.03f * H, thigh * 0.95f); footR = new Vector3(hipX + 0.07f * H, -0.03f * H - shank * 0.9f, thigh * 0.95f - 0.05f * H);
                     elbowR = new Vector3(shoulderX + 0.02f * H, shoulderY - 0.12f * H, 0.12f * H); handR = new Vector3(shoulderX + 0.06f * H, shoulderY - 0.13f * H, 0.33f * H);
                     break;
+                case RagdollPose.Landing:
+                case RagdollPose.FallSitting:
+                {
+                    bool land = pose == RagdollPose.Landing;
+                    float hip = (land ? LandingHipFlex_deg : FallSitHipFlex_deg) * Mathf.Deg2Rad;
+                    float shankTilt = (land ? LandingKneeFlex_deg - LandingHipFlex_deg : FallSitKneeFlex_deg - FallSitHipFlex_deg) * Mathf.Deg2Rad; // > 0: nach hinten
+                    kneeR = new Vector3(hipX, -thigh * Mathf.Cos(hip), thigh * Mathf.Sin(hip));
+                    footR = kneeR + new Vector3(0, -shank * Mathf.Cos(shankTilt), -shank * Mathf.Sin(shankTilt));
+                    elbowR = new Vector3(shoulderX + 0.05f * H, shoulderY - 0.15f * H, 0.08f * H); handR = new Vector3(shoulderX + 0.08f * H, shoulderY - 0.30f * H, 0.20f * H);
+                    break;
+                }
                 default: // Sitzend: Oberschenkel waagerecht, Unterschenkel senkrecht, Hände Richtung Lenkrad
                     kneeR = new Vector3(hipX, 0, thigh); footR = new Vector3(hipX, -shank, thigh + 0.02f * H);
                     elbowR = new Vector3(shoulderX + 0.01f * H, shoulderY - 0.15f * H, 0.07f * H); handR = new Vector3(shoulderX - 0.01f * H, shoulderY - 0.17f * H, 0.22f * H);

@@ -25,7 +25,8 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 
 **Noch offen (gesehen)**
 - [x] Sturz 6 m (17.11., 23 Uhr, in Unity nachgemessen): Die Landelage ist zufällig (Füße voran, Seite, Rücken). Bei Seiten- und Rückenlage waren die „axialen“ Gelenkkräfte kurze Spitzen quer zur Achse (LWS 43 kN, über 3 ms nur 7 kN) — Kalkaneus/Pilon, LWK und Femur längs zählen beim Sturz jetzt nur bei Landung mit den Füßen voran; Femur längs auch nicht mehr beim Fußgänger (43 kN). Füße voran: Unterschenkel 39 kN, LWS 33 kN (3-ms-Wert 30 kN, also anhaltend) — passt zur steifbeinigen Landung mit 10,8 m/s (Rumpf ≈ 70 g); Fraktur dann sicher
-- [ ] Sturz: Knie beugen beim Aufsetzen nicht nach (Muskeltonus hält die Haltung) — eine federnde Landung würde die Kräfte senken; Landelage nur aus drei Vorgaben, kein Gesäß voran
+- [x] Sturz-Landemodell (15.12.): Füße voran jetzt mit gebeugter Hüfte (20°) und gebeugtem Knie (35°, `RagdollPose.Landing`) — gestreckt lief die Last nur längs durchs Bein; gebeugt gibt das Knie gegen den Kniestrecker (Muskeltonus) nach. Vierte Landelage „Gesäß voran“ (`RagdollPose.FallSitting`, Oberkörper 15° zurück): LWS längs gewertet, Beine nicht. Sandbox-Knopf „Landung: zufällig/Füße/Seite/Rücken/Gesäß“
+- [ ] Sturz-Landemodell in Unity nachmessen: Kniebeugung beim Aufsetzen, Unterschenkel-/LWS-Kraft Füße voran (vorher 39/33 kN), Gesäß voran (LWS, Becken); Vorzeichen der Beugung in der neuen Haltung
 - [ ] Wundort der Stichverletzungen ist in den Befundtexten fest vorgegeben (z. B. „4. ICR vordere Axillarlinie“), nicht aus dem Einstich
 - [ ] Gewalt: Messerstich drückt den liegenden Körper mit 3–5 kN in den Boden („Prellmarke Thorax seitlich (Bodenkontakt)“) — Wucht des Wurfs prüfen
 - [ ] Ergebnisliste der Sandbox lässt sich nach dem Crash nicht immer scrollen (Mausrad über der Liste)

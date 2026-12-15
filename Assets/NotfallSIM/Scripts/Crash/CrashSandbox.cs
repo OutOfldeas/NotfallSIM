@@ -78,6 +78,7 @@ namespace NotfallSIM.Crash
             _bodyText = MakeBodyButton();
             _contactText = MakeContactButton();
             _configText = MakeConfigButton();
+            _landingText = MakeLandingButton();
             _softText = MakeSoftButton();
             SandboxLayout.Attach(settingsText, resultText);
             rig.InjuryOracle = RolledInjuries;
@@ -238,6 +239,40 @@ namespace NotfallSIM.Crash
             return label;
         }
 
+        TMP_Text _landingText;
+
+        /// <summary>Knopf „Landung: …“ (zufällig, Füße, Seite, Rücken, Gesäß), nur beim Sturz sichtbar.</summary>
+        TMP_Text MakeLandingButton()
+        {
+            var src = _contactText != null ? _contactText.GetComponentInParent<UnityEngine.UI.Button>() : null;
+            if (src == null) return null;
+            var go = Instantiate(src.gameObject, src.transform.parent);
+            go.name = "Sturz-Landelage";
+            go.transform.SetSiblingIndex(src.transform.GetSiblingIndex() + 1);
+            var b = go.GetComponent<UnityEngine.UI.Button>();
+            for (int i = 0; i < b.onClick.GetPersistentEventCount(); i++)
+                b.onClick.SetPersistentListenerState(i, UnityEngine.Events.UnityEventCallState.Off);
+            b.onClick.AddListener(CycleLanding);
+            var label = go.GetComponentInChildren<TMP_Text>();
+            LandingLabel(label);
+            go.SetActive(false);
+            return label;
+        }
+
+        /// <summary>Landelage beim Sturz: zufällig → Füße voran → Seitenlage → Rückenlage → Gesäß voran → zufällig.</summary>
+        public void CycleLanding()
+        {
+            if (Defer(CycleLanding)) return;
+            int n = CrashRig.FallLandingLabels.Length;
+            _p.FallLanding = _p.FallLanding + 1 >= n ? -1 : _p.FallLanding + 1;
+            LandingLabel(_landingText);
+            ShowSettings();
+            Preview();
+        }
+
+        string LandingName => _p.FallLanding >= 0 && _p.FallLanding < CrashRig.FallLandingLabels.Length ? CrashRig.FallLandingLabels[_p.FallLanding] : "zufällig";
+        void LandingLabel(TMP_Text t) { if (t != null) t.text = "Landung: " + LandingName; }
+
         /// <summary>Nächste Anprallkonfiguration; setzt die dazu passende Geschwindigkeit (bei „PKW trifft Motorrad“ die des PKW).</summary>
         public void CycleMotoConfig()
         {
@@ -308,6 +343,7 @@ namespace NotfallSIM.Crash
             ShowScenarioPanel(id == "szenario");
             if (_beltRow != null) _beltRow.SetActive(id.StartsWith("pkw") || id == "szenario");
             if (_softText != null) _softText.GetComponentInParent<UnityEngine.UI.Button>(true).gameObject.SetActive(id != "sturz_hoehe" && id != "gewalt");
+            if (_landingText != null) _landingText.GetComponentInParent<UnityEngine.UI.Button>(true).gameObject.SetActive(id == "sturz_hoehe");
             if (_configText != null)
             {
                 _configText.GetComponentInParent<UnityEngine.UI.Button>(true).gameObject.SetActive(id == "motorrad");
@@ -527,6 +563,7 @@ namespace NotfallSIM.Crash
                             : $"\nPKW: {cfg.carSpeed_m_s * 3.6:0} km/h");
             }
             return $"<b>{m.label}</b>{moto}\n{(fall ? "Höhe" : "Geschwindigkeit")}: {_p.Speed_kmh:0.#} {m.unit}{fallInfo}" +
+                                (fall ? $"\nLandung: {LandingName}" : "") +
                                 (car ? $"\nGurt: {(_p.Belted ? "angelegt" : "nicht angelegt")}" : "") +
                                 (_p.MechanismId == "pkw_frontal" ? $"\nAirbag: {(_p.Airbag ? "ja" : "nein")}" : "") +
                                 $"\nInsasse: {MuscleTone.Label(_p.Occupant)}" +
