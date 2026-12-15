@@ -2867,6 +2867,11 @@ static class Tests
             Check(covered > 0, $"{s.Kind} {s.Segment}: färbt keine Haut");
             Check(wrong == 0, $"{s.Kind} {s.Segment}: färbt {wrong} Stellen der Gegenseite");
         }
+        // Schläger längs des Oberschenkels: Striemen längs, nicht quer
+        var along = new ContactSummary { Segment = "Oberschenkel links", Region = "Oberschenkel links", Surface = "object:baseballschlaeger", Impulse_Ns = 25, PeakForce_N = 3000,
+                                         ModelPoint = Add(femur, 0, 0, 0.08f), ModelInside = femur, PartnerAxis = new float[] { 0, -1, 0.1f } };
+        var tl = SkinDamage.FromCrash(data, r, new[] { along }, 0, 0, scale).Where(s => s.Kind == DamageKind.Tramline).ToList();
+        Check(tl.Count > 0 && tl.All(s => { float dy = Math.Abs(s.P1[1] - s.P0[1]), dx = Math.Abs(s.P1[0] - s.P0[0]); return dy > 2 * dx; }), "Doppelstriemen nicht in Richtung des Schlägers");
         var packed = SkinDamage.Pack(stamps);
         Check(packed.Length == SkinDamage.MaxStamps * SkinDamage.Float4PerStamp * 4 && packed[0 * 20 + 3] == (float)stamps[0].Kind, "Packen");
         Check(SkinDamage.BruiseAge(0) == 0 && SkinDamage.BruiseAge(30) < SkinDamage.BruiseAge(120) && SkinDamage.BruiseAge(600) < 1, "Farbalter");

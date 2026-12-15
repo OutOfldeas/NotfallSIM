@@ -35,6 +35,8 @@ namespace NotfallSIM.Crash
             /// <summary>Gleitweg (m) und impulsgewichtete Gleitrichtung im Segment (für die Schürfspur).</summary>
             public double SlideDistance_m, StepSlide;
             public Vector3 SlideVecLocal;
+            /// <summary>Längsachse des Gegenstands im stärksten Schritt (Kapsel/Box, Segmentkoordinaten); Null = unbekannt.</summary>
+            public Vector3 PartnerAxisLocal, StepPartnerAxis;
         }
         public readonly Dictionary<string, SurfaceContact> Contacts = new Dictionary<string, SurfaceContact>();
 
@@ -112,11 +114,24 @@ namespace NotfallSIM.Crash
             {
                 if (c.StepImpulse <= 0) continue;
                 c.PeakForce_N = System.Math.Max(c.PeakForce_N, c.StepImpulse / dt);
-                if (c.StepImpulse > c.BestStep) { c.BestStep = c.StepImpulse; c.BestPointWorld = c.StepPointWorld; c.BestPointLocal = transform.InverseTransformPoint(c.StepPointWorld); c.BestStepIndex = Accel_g.Count; c.BestTime_s = _elapsed; }
+                if (c.StepImpulse > c.BestStep) { c.BestStep = c.StepImpulse; c.BestPointWorld = c.StepPointWorld; c.BestPointLocal = transform.InverseTransformPoint(c.StepPointWorld); c.BestStepIndex = Accel_g.Count; c.BestTime_s = _elapsed; c.PartnerAxisLocal = c.StepPartnerAxis; }
                 c.SlideDistance_m += c.StepSlide * dt;
                 c.StepImpulse = 0; c.StepSlide = 0;
             }
             _elapsed += dt;
+        }
+
+        /// <summary>Längsachse eines Kolliders in Weltkoordinaten (Kapsel: ihre Richtung, Box: längste Kante); Null bei Kugeln.</summary>
+        static Vector3 LongAxis(Collider col)
+        {
+            var t = col.transform;
+            if (col is CapsuleCollider cc) return (cc.direction == 0 ? t.right : cc.direction == 1 ? t.up : t.forward).normalized;
+            if (col is BoxCollider bc)
+            {
+                var s = Vector3.Scale(bc.size, t.lossyScale);
+                return (s.x >= s.y && s.x >= s.z ? t.right : s.y >= s.z ? t.up : t.forward).normalized;
+            }
+            return Vector3.zero;
         }
 
         /// <summary>Bodenkontakt ab dieser Annäherungsgeschwindigkeit als Anprall gezählt (Annahme).</summary>
@@ -177,6 +192,7 @@ namespace NotfallSIM.Crash
                 sc.MaxSlide_m_s = System.Math.Max(sc.MaxSlide_m_s, slide);
                 sc.StepSlide = System.Math.Max(sc.StepSlide, slide);
                 sc.SlideVecLocal += transform.InverseTransformDirection(slideVec) * impulse;
+                if (kind.StartsWith("object:")) sc.StepPartnerAxis = transform.InverseTransformDirection(LongAxis(c.collider));
             }
             if (c.contactCount > 0 && _body != null)
             {

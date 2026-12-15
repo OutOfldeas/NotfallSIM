@@ -197,8 +197,14 @@ namespace NotfallSIM.Anatomy
                 {
                     if (pattern != null && pattern.pattern == "tramline" && pattern.width_m > 0)
                     {
-                        // Stab quer über das Glied (Richtung des Gegenstands ist nicht bekannt: quer zur Segmentachse)
-                        var across = c.PartnerAxis != null ? Norm(c.PartnerAxis) : Norm(Cross(n, axis));
+                        // Richtung des Gegenstands, auf die Haut gelegt; unbekannt: quer zur Segmentachse
+                        float[] across = null;
+                        if (c.PartnerAxis != null)
+                        {
+                            var pa = Sub(c.PartnerAxis, Mul(n, Dot(c.PartnerAxis, n)));
+                            if (Len(pa) > 0.2f) across = Norm(pa);
+                        }
+                        if (across == null) across = Norm(Cross(n, axis));
                         float half = 1.6f * pattern.width_m / scale;
                         var a = Add(hit, across, -half); var b = Add(hit, across, half);
                         list.AddRange(Chain(data, a, b, segs, scale, new DamageStamp

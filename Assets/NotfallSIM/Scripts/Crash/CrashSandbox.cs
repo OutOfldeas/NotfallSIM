@@ -738,11 +738,14 @@ namespace NotfallSIM.Crash
                     float[] slideDir = null;
                     if (c.SlideVecLocal.sqrMagnitude > 1e-12f && sensor.ToModelDirection(sensor.transform.TransformDirection(c.SlideVecLocal), out var sd))
                         slideDir = new[] { sd.x, sd.y, sd.z };
+                    float[] partnerAxis = null;
+                    if (c.PartnerAxisLocal.sqrMagnitude > 1e-6f && sensor.ToModelDirection(sensor.transform.TransformDirection(c.PartnerAxisLocal), out var pa))
+                        partnerAxis = new[] { pa.x, pa.y, pa.z };
                     contacts.Add(new Anatomy.ContactSummary
                     {
                         Segment = seg, Region = region, Surface = kv.Key, Impulse_Ns = c.Impulse_Ns, PeakForce_N = c.PeakForce_N, MaxSlide_m_s = c.MaxSlide_m_s,
                         ModelPoint = new[] { pt.x, pt.y, pt.z }, ModelInside = new[] { inside.x, inside.y, inside.z },
-                        Time_s = (Gewalt ? 0 : rig.CrashStart) + c.BestTime_s,   // Gewalt misst ab t = 0, die übrigen ab dem Aufprall SlideDistance_m = c.SlideDistance_m, SlideDir = slideDir
+                        Time_s = (Gewalt ? 0 : rig.CrashStart) + c.BestTime_s,   // Gewalt misst ab t = 0, die übrigen ab dem Aufprall SlideDistance_m = c.SlideDistance_m, SlideDir = slideDir, PartnerAxis = partnerAxis
                     });
                 }
             }
