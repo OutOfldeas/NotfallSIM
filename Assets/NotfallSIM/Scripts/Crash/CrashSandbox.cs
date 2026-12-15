@@ -712,7 +712,10 @@ namespace NotfallSIM.Crash
             else _damage = fresh;
             _damage = Anatomy.SkinDamage.Limit(_damage);
             Anatomy.SkinDamageView.Apply(rig.Ragdoll.Skin, _damage);
-            Debug.Log($"[Haut] {_damage.Count} Hautschäden: " + string.Join(", ", _damage.GroupBy(x => x.Kind).Select(g => $"{g.Key} {g.Count()}")));
+            var skinMat = rig.Ragdoll.Skin.sharedMaterials.Length > 0 ? rig.Ragdoll.Skin.sharedMaterials[0] : null;
+            Debug.Log($"[Haut] {_damage.Count} Hautschäden: " + string.Join(", ", _damage.GroupBy(x => x.Kind).Select(g => $"{g.Key} {g.Count()}")) +
+                      $" — Shader {(skinMat != null ? skinMat.shader.name : "?")}, Wiedergabe {rig.PlaybackTime:0.000} s" +
+                      string.Concat(_damage.Take(3).Select(d => $"\n  {d.Kind} {d.Segment} t {d.Time_s:0.000} s, P0 ({d.P0[0]:0.000}, {d.P0[1]:0.000}, {d.P0[2]:0.000}), n ({d.Normal[0]:0.0}, {d.Normal[1]:0.0}, {d.Normal[2]:0.0}), Breite {d.HalfWidth * 2 * scale * 100:0.0} cm, Fenster {d.Window * scale * 100:0.0} cm")));
         }
 
         /// <summary>Zeichen aus den Kontakten der Messaufnehmer (crash_marks.json); leer ohne Daten oder ohne Anatomiemodell.</summary>
