@@ -69,6 +69,10 @@ namespace NotfallSIM.Anatomy
 
         /// <summary>Im Crash-Simulator entstandene Zeichen für den nächsten Schockraum (danach geleert).</summary>
         public static List<CrashMark> PendingCrashMarks;
+        /// <summary>Hautschäden aus dem Crash als Formen für den Haut-Shader (SkinDamage); ersetzen dort die Auflagen der
+        /// Prellungen und Schürfungen.</summary>
+        public static List<DamageStamp> PendingDamage;
+        Material _damageMat;
         static readonly Dictionary<string, List<string>> _extraFindings = new Dictionary<string, List<string>>();
 
         /// <summary>Befundtexte der Crash-Zeichen je Körperregion (für die Untersuchung).</summary>
@@ -117,14 +121,24 @@ namespace NotfallSIM.Anatomy
                 // Stichwunden aus der Gewalt-Sandbox liegen am echten Einstich: die feste Wunde der Verletzung entfällt dort
                 var stabbed = new HashSet<string>(PendingCrashMarks.Where(cm => cm.Mark.kind == "stichwunde").SelectMany(cm => cm.Mark.segments ?? new string[0]));
                 if (stabbed.Count > 0) marks.RemoveAll(m => m.kind == "stichwunde" && m.injuryId != "" && (m.segments ?? new string[0]).Any(stabbed.Contains));
+                // Prellungen und Schürfungen des Crashs zeichnet der Haut-Shader (Formen), die Befundtexte bleiben
+                bool shaderMarks = PendingDamage != null && PendingDamage.Count > 0 && SkinDamageView.Supports(SkinDamageView.SkinOf(rig.Skin));
                 foreach (var cm in PendingCrashMarks)
                 {
-                    marks.Add(cm.Mark);
+                    bool drawnByShader = shaderMarks && string.IsNullOrEmpty(cm.Mark.injuryId) && (cm.Mark.kind == "prellmarke" || cm.Mark.kind == "schuerfung");
+                    if (!drawnByShader) marks.Add(cm.Mark);
                     if (!_extraFindings.TryGetValue(cm.Region ?? "", out var l)) _extraFindings[cm.Region ?? ""] = l = new List<string>();
                     if (!l.Contains(cm.Finding)) l.Add(cm.Finding);
                 }
                 PendingCrashMarks = null;
+                if (shaderMarks)
+                {
+                    _damageMat = SkinDamageView.SkinOf(rig.Skin);
+                    SkinDamageView.Apply(_damageMat, PendingDamage);
+                    SkinDamageView.SetTime(_damageMat, 1e6f, 0);
+                }
             }
+            PendingDamage = null;
 
             // 1) Amputationen: Haut kürzen, Stumpf, innere Teile distal ausblenden
             HashSet<int> removed = null;
@@ -602,6 +616,9 @@ namespace NotfallSIM.Anatomy
             };
             bool xray = _xray != null && _xray();
             var skin = _rig.Skin;
+            // Hautschäden altern mit (präklinische Zeit + Szenariozeit): Hämatom dunkler und bläulicher, Schürfung trocknet
+            if (_damageMat != null)
+                SkinDamageView.SetTime(_damageMat, 1e6f, (float)((t + (_file.drying != null ? _file.drying.preArrivalAge_min * 60 : 0)) / 60));
 
             foreach (var m in _marks)
             {

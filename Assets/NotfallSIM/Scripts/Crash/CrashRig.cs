@@ -868,6 +868,7 @@ namespace NotfallSIM.Crash
                 if (_tracked[i]) _tracked[i].SetPositionAndRotation(Vector3.LerpUnclamped(p0[i], p1[i], u), Quaternion.SlerpUnclamped(r0[i], r1[i], u));
             foreach (var v in _visuals) { v.Show(lo, hi, u); v.ShowEffects(t); }
             PlaybackTime = t;
+            if (Ragdoll != null && Ragdoll.Skin != null) Anatomy.SkinDamageView.SetTime(Anatomy.SkinDamageView.SkinOf(Ragdoll.Skin), t, 0);
         }
 
         /// <summary>Spielt den berechneten Crash ab (auch erneut, mit anderer Zeitlupe). Pause und Spulen über

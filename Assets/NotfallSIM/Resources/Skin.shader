@@ -86,6 +86,95 @@ Shader "NotfallSIM/Skin"
                             lerp(lerp(hash3(i + float3(0,0,1)), hash3(i + float3(1,0,1)), f.x), lerp(hash3(i + float3(0,1,1)), hash3(i + float3(1,1,1)), f.x), f.y), f.z);
             }
 
+            float fbm3(float3 x) { return 0.5 * vnoise(x) + 0.3 * vnoise(x * 2.07) + 0.2 * vnoise(x * 4.31); }
+
+            // ---- Hautschäden (SkinDamage.cs): Formen in der Ruhelage, je 5 float4:
+            // (P0, Art) (P1, halbe Breite) (Normale, Fenster) (Gleitrichtung, Stärke) (Zeit, Tiefe, Zufall, –)
+            // Außerhalb des Material-CBUFFER: Felder können keine Materialeigenschaften sein (Shader ist dann nicht SRP-Batcher-fähig).
+            float4 _Damage[320];
+            float _DamageCount;    // Anzahl Formen
+            float _DamageTime;     // Zeitachse der Wiedergabe (s); Formen erscheinen ab ihrer Zeit. Schockraum: groß
+            float _DamageAgeMin;   // Minuten seit dem Unfall (Hämatomfarbe, Eintrocknen)
+
+            struct Damage { float er, hb, ab, abDepth, dots, shreds, wet, height; };
+
+            void EvalDamage(float3 rest, inout Damage dm)
+            {
+                int count = (int)_DamageCount;
+                [loop] for (int i = 0; i < count; i++)
+                {
+                    float4 A = _Damage[5 * i], B = _Damage[5 * i + 1], C = _Damage[5 * i + 2], D = _Damage[5 * i + 3], E = _Damage[5 * i + 4];
+                    float since = _DamageTime - E.x;
+                    if (since < 0) continue;
+                    float3 n = C.xyz;
+                    float3 r = rest - A.xyz;
+                    float hn = dot(r, n);
+                    if (abs(hn) > C.w) continue;
+                    float3 rp = r - hn * n;
+                    float3 sg = B.xyz - A.xyz; sg -= dot(sg, n) * n;
+                    float l2 = dot(sg, sg);
+                    float t = l2 > 1e-10 ? saturate(dot(rp, sg) / l2) : 0;
+                    float u = length(rp - t * sg) / max(B.w, 1e-5);
+                    if (u > 1.7) continue;
+                    float fade = 1 - smoothstep(0.55 * C.w, C.w, abs(hn));
+                    int kind = (int)(A.w + 0.5);
+                    float inten = D.w * fade, seed = E.z;
+                    // Hämatom braucht Minuten (Blut tritt ins Gewebe aus); in der Wiedergabe nur Rötung
+                    float grow = 1 - exp(-(_DamageAgeMin + since / 60) / 8);
+                    if (kind == 0)          // Prellung
+                    {
+                        float e = u + (fbm3(rest * 45 + seed) - 0.5) * 0.55;
+                        float m = (1 - smoothstep(0.3, 1.0, e)) * (0.7 + 0.6 * vnoise(rest * 95 + seed));
+                        dm.er = max(dm.er, m * inten);
+                        dm.hb = max(dm.hb, m * inten * grow);
+                        dm.height += 0.003 * m * inten * grow;            // Schwellung
+                    }
+                    else if (kind == 2)     // Doppelstriemen: zwei Streifen, Mitte blass
+                    {
+                        float wob = (vnoise(rest * 160 + seed) - 0.5) * 0.12;
+                        float z = (u - 0.82 + wob) / 0.11;
+                        float m = exp(-z * z);
+                        m *= 0.75 + 0.5 * vnoise(rest * 260 + seed);
+                        dm.er = max(dm.er, m * inten);
+                        dm.hb = max(dm.hb, m * inten * (0.55 + 0.45 * grow));
+                        dm.height += 0.0012 * smoothstep(1.0, 0.4, u) * inten * grow;
+                    }
+                    else if (kind == 3)     // Gurtmarke: scharf begrenztes Band, Ränder kräftiger und geschürft
+                    {
+                        float e = u + (vnoise(rest * 130 + seed) - 0.5) * 0.07;
+                        float m = 1 - smoothstep(0.88, 1.0, e);
+                        float edge = smoothstep(0.62, 0.93, e) * m;
+                        float b = m * (0.35 + 0.65 * edge) * (0.8 + 0.4 * vnoise(rest * 70 + seed));
+                        dm.er = max(dm.er, b * inten);
+                        dm.hb = max(dm.hb, b * inten * grow);
+                        float burn = edge * E.y * step(0.45, vnoise(rest * 380 + seed));
+                        dm.ab = max(dm.ab, burn * inten);
+                        dm.abDepth = max(dm.abDepth, 0.2 * burn);
+                    }
+                    else                    // Schürfung: Streifen in Gleitrichtung, punktförmige Blutungen, Hautfetzen
+                    {
+                        float3 sd = normalize(D.xyz + 1e-6);
+                        float3 ac = cross(n, sd);
+                        float e = u + (fbm3(rest * 38 + seed) - 0.5) * 0.65;
+                        float m = 1 - smoothstep(0.45, 1.0, e);
+                        float streak = vnoise(float3(dot(rest, ac) * 650, dot(rest, sd) * 14, seed));
+                        float s2 = smoothstep(0.3, 0.8, streak);
+                        float cov = m * lerp(0.45, 1, s2);
+                        float depth = E.y * (0.55 + 0.45 * s2) * smoothstep(1.0, 0.2, e);
+                        float dots = step(0.86, hash3(floor(rest * 650) + seed)) * m * saturate(depth * 1.6);
+                        float shred = smoothstep(0.65, 0.92, e) * (1 - smoothstep(0.92, 1.12, e)) * step(0.55, vnoise(rest * 320 + seed));
+                        dm.ab = max(dm.ab, cov * fade);
+                        dm.abDepth = max(dm.abDepth, depth * fade);
+                        dm.dots = max(dm.dots, dots * fade);
+                        dm.shreds = max(dm.shreds, shred * fade);
+                        dm.er = max(dm.er, saturate(1.4 - e) * 0.6 * fade);  // Randrötung
+                        float dry = saturate((_DamageAgeMin + since / 60) / 120);
+                        dm.wet = max(dm.wet, cov * (1 - dry) * (0.4 + 0.6 * depth));
+                        dm.height -= (0.0005 * depth + 0.00025 * s2) * cov;  // Oberhaut fehlt, Rillen
+                    }
+                }
+            }
+
             // eigener Name: D_GGX gibt es schon in der Core-Bibliothek (BSDF.hlsl) — doppelt definiert = Shaderfehler (pink)
             float SkinGGX(float nh, float a) { float a2 = a * a; float d = nh * nh * (a2 - 1) + 1; return a2 / (PI * d * d + 1e-6); }
 
@@ -136,6 +225,33 @@ Shader "NotfallSIM/Skin"
 
                 float rough1 = lerp(_Rough.x, 0.18, _Sweat) * (0.9 + 0.2 * n0);
                 float rough2 = _Rough.y;
+
+                // Hautschäden
+                Damage dm = (Damage)0;
+                if (_DamageCount > 0) EvalDamage(i.rest, dm);
+                // Rötung (Hyperämie) sofort, Hämatom frisch dunkelrot-violett, nach Stunden blauviolett (Desoxygenierung)
+                albedo = lerp(albedo, albedo * half3(1.0, 0.62, 0.6), saturate(dm.er) * 0.55);
+                float ageB = 1 - exp(-_DamageAgeMin / 65);
+                half3 hbTint = lerp(half3(0.62, 0.24, 0.3), half3(0.42, 0.3, 0.55), ageB);
+                albedo = lerp(albedo, albedo * hbTint * 1.25, saturate(dm.hb) * 0.85);
+                // Schürfung: Lederhaut rosa bis tiefrot, Blutpunkte, Kruste nach Stunden, weißliche Oberhautfetzen
+                half3 raw = lerp(half3(0.82, 0.47, 0.42), half3(0.56, 0.1, 0.08), saturate(dm.abDepth));
+                raw = lerp(raw, half3(0.32, 0.03, 0.03), saturate(dm.dots));
+                float crust = saturate((_DamageAgeMin - 60) / 240);
+                raw = lerp(raw, half3(0.4, 0.15, 0.1), crust * 0.75);
+                raw = lerp(raw, half3(0.9, 0.84, 0.76), saturate(dm.shreds) * 0.85);
+                albedo = lerp(albedo, raw, saturate(dm.ab));
+                rough1 = lerp(rough1, 0.75, saturate(dm.ab) * 0.6);
+                rough1 = lerp(rough1, 0.1, saturate(dm.wet));
+                // Höhe (Schwellung, fehlende Oberhaut, Rillen) als Normale über den Oberflächengradienten
+                {
+                    float3 dpdx = ddx(i.positionWS), dpdy = ddy(i.positionWS);
+                    float3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);
+                    float det = dot(dpdx, r1);
+                    float hgt = dm.height;
+                    float3 grad = abs(det) > 1e-12 ? (ddx(hgt) * r1 + ddy(hgt) * r2) / det : 0;
+                    n = normalize(n - grad);
+                }
 
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);

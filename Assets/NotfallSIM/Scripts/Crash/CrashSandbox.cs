@@ -516,6 +516,7 @@ namespace NotfallSIM.Crash
             if (_result == null) return;
             CrashHandoff.Pending = _result.Scenario;
             Anatomy.InjuryVisuals.PendingCrashMarks = _crashMarks;   // sichtbare Zeichen gehen mit in den Schockraum
+            Anatomy.InjuryVisuals.PendingDamage = _damage.Count > 0 ? new List<Anatomy.DamageStamp>(_damage) : null;
             SceneManager.LoadScene(traumaRoomScene);
         }
 
@@ -690,6 +691,29 @@ namespace NotfallSIM.Crash
         }
 
         List<Anatomy.CrashMark> _crashMarks = new List<Anatomy.CrashMark>();
+        List<Anatomy.DamageStamp> _damage = new List<Anatomy.DamageStamp>();
+
+        /// <summary>Hautschäden der Gewalt-Sandbox löschen (neuer Körper).</summary>
+        public void ClearSkinDamage() { _damage.Clear(); if (rig.Ragdoll?.Skin != null) Anatomy.SkinDamageView.Apply(Anatomy.SkinDamageView.SkinOf(rig.Ragdoll.Skin), _damage); }
+
+        /// <summary>Hautschäden als Formen für den Haut-Shader (Ragdoll sofort, Schockraum beim Wechsel). Gewalt: Würfe sammeln sich,
+        /// frühere sind von Anfang an sichtbar.</summary>
+        void UpdateSkinDamage(Anatomy.CrashMarkRules rules, List<Anatomy.ContactSummary> contacts, bool belted)
+        {
+            if (!Anatomy.AnatomyBuilder.Available || rig.Ragdoll?.Skin == null) return;
+            var data = Anatomy.AnatomyBuilder.Load();
+            float scale = _p.Height_m / data.Header.modelHeight;
+            List<Anatomy.DamageStamp> fresh;
+            try { fresh = Anatomy.SkinDamage.FromCrash(data, rules, contacts, belted ? rig.ShoulderBeltImpulse_Ns : 0, belted ? rig.LapBeltImpulse_Ns : 0, scale); }
+            catch (System.Exception e) { Debug.LogWarning("[Haut] Schäden nicht berechnet: " + e.Message); return; }
+            // Gurt: der Zeitpunkt der größten Gurtkraft ist nicht gespeichert — mit dem Aufprall erscheinen lassen
+            foreach (var st in fresh) if (st.Kind == Anatomy.DamageKind.Belt) st.Time_s = rig.CrashStart + 0.03f;
+            if (Gewalt) { foreach (var old in _damage) old.Time_s = -1; _damage.AddRange(fresh); }
+            else _damage = fresh;
+            _damage = Anatomy.SkinDamage.Limit(_damage);
+            Anatomy.SkinDamageView.Apply(Anatomy.SkinDamageView.SkinOf(rig.Ragdoll.Skin), _damage);
+            Debug.Log($"[Haut] {_damage.Count} Hautschäden: " + string.Join(", ", _damage.GroupBy(x => x.Kind).Select(g => $"{g.Key} {g.Count()}")));
+        }
 
         /// <summary>Zeichen aus den Kontakten der Messaufnehmer (crash_marks.json); leer ohne Daten oder ohne Anatomiemodell.</summary>
         List<Anatomy.CrashMark> GenerateMarks(bool belted)
@@ -708,10 +732,14 @@ namespace NotfallSIM.Crash
                     if (c.Impulse_Ns <= 0 || !sensor.ToModel(sensor.transform.TransformPoint(c.BestPointLocal), out var pt, out var inside)) continue;
                     string seg = sensor.ModelSegment;
                     string region = header != null ? header.segments.FirstOrDefault(x => x.name == seg)?.region ?? sensor.Region : sensor.Region;
+                    float[] slideDir = null;
+                    if (c.SlideVecLocal.sqrMagnitude > 1e-12f && sensor.ToModelDirection(sensor.transform.TransformDirection(c.SlideVecLocal), out var sd))
+                        slideDir = new[] { sd.x, sd.y, sd.z };
                     contacts.Add(new Anatomy.ContactSummary
                     {
                         Segment = seg, Region = region, Surface = kv.Key, Impulse_Ns = c.Impulse_Ns, PeakForce_N = c.PeakForce_N, MaxSlide_m_s = c.MaxSlide_m_s,
-                        ModelPoint = new[] { pt.x, pt.y, pt.z }, ModelInside = new[] { inside.x, inside.y, inside.z }
+                        ModelPoint = new[] { pt.x, pt.y, pt.z }, ModelInside = new[] { inside.x, inside.y, inside.z },
+                        Time_s = rig.CrashStart + c.BestStepIndex * sensor.Dt_s, SlideDistance_m = c.SlideDistance_m, SlideDir = slideDir
                     });
                 }
             }
@@ -720,8 +748,10 @@ namespace NotfallSIM.Crash
             {
                 var best = g.OrderByDescending(x => x.Impulse_Ns).First();
                 best.Impulse_Ns = g.Sum(x => x.Impulse_Ns); best.PeakForce_N = g.Max(x => x.PeakForce_N); best.MaxSlide_m_s = g.Max(x => x.MaxSlide_m_s);
+                best.SlideDistance_m = g.Max(x => x.SlideDistance_m);
                 return best;
-            });
+            }).ToList();
+            UpdateSkinDamage(rules, merged, belted);
             var marks = Anatomy.CrashMarks.Generate(rules, merged, belted ? rig.ShoulderBeltImpulse_Ns : 0, belted ? rig.LapBeltImpulse_Ns : 0);
             marks.AddRange(rig.GlassMarks(rig.Ragdoll));   // Glaswürfel einer zerfallenen Seitenscheibe
             return marks;

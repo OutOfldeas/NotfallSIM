@@ -100,7 +100,7 @@ namespace NotfallSIM.Crash
             _rig.BuildGewalt(_p, _model);
             SkinChanged();
             ClearMarkers();
-            _blunt.Clear(); _cuts.Clear(); _maxHic = 0; _maxMeasure.Clear(); _actions.Clear(); _marks.Clear(); _allPenetrations.Clear(); _run = 0; _stabMarks = 0; _lastSummary = "";
+            _blunt.Clear(); _cuts.Clear(); _maxHic = 0; _maxMeasure.Clear(); _actions.Clear(); _marks.Clear(); _allPenetrations.Clear(); _run = 0; _stabMarks = 0; _lastSummary = ""; _host?.ClearSkinDamage();
             _host.SetGewaltResult(null, null, "Körper liegt bereit.\n\n" + Help());
         }
 

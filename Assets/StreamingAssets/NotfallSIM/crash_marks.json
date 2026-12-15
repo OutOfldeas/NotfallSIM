@@ -87,6 +87,22 @@
       0
     ]
   },
+  "patterns": [
+    {
+      "surface": "object:baseballschlaeger",
+      "pattern": "tramline",
+      "width_m": 0.065,
+      "sourceId": "madea2015",
+      "note": "Schlag mit rundem Gegenstand: zwei parallele Streifen im Abstand des Durchmessers, Mitte blass (Doppelstriemen). Durchmesser des Schlägers am dicken Ende ≈ 6,5 cm."
+    },
+    {
+      "surface": "object:bewehrungsstab",
+      "pattern": "tramline",
+      "width_m": 0.016,
+      "sourceId": "madea2015",
+      "note": "Bewehrungsstahl 16 mm."
+    }
+  ],
   "sources": [
     {
       "id": "desmoulin2007",
@@ -105,6 +121,12 @@
       "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
       "url": "",
       "note": "Gurtzeichen am Abdomen: Hinweis auf Hohlorgan- und Wirbelsäulenverletzung."
+    },
+    {
+      "id": "madea2015",
+      "citation": "Madea B (Hrsg.). Rechtsmedizin. Befunderhebung, Rekonstruktion, Begutachtung. 3. Aufl. Berlin: Springer; 2015. Kapitel stumpfe Gewalt (Doppelstriemen, Schürfung).",
+      "url": "",
+      "note": "Formen der Hautbefunde nach stumpfer Gewalt"
     }
   ]
 }

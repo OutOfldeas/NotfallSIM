@@ -31,6 +31,7 @@ namespace NotfallSIM.Anatomy
         public string[] abrasiveSurfaces;        // rauhe Flächen (Straße, Fahrzeugfront)
         public double bruiseRadius_m, lacerationRadius_m, abrasionRadius_m;
         public BeltTemplate shoulderBelt, lapBelt;
+        public DamagePattern[] patterns;         // Muster je Kontaktfläche (Doppelstriemen bei Stangen)
         public CrashMarkSource[] sources;
     }
 
@@ -41,6 +42,13 @@ namespace NotfallSIM.Anatomy
         public float[] ModelPoint;       // Ort des stärksten Kontakts in Modellkoordinaten (Ruhelage)
         public float[] ModelInside;      // Punkt auf der Segmentachse darunter (Strahl von innen nach außen)
         public double Impulse_Ns, PeakForce_N, MaxSlide_m_s;
+        /// <summary>Zeitpunkt des stärksten Schritts im Crash (s, Zeitachse der Wiedergabe).</summary>
+        public double Time_s;
+        /// <summary>Gleitweg der Fläche über die Haut (m) und mittlere Gleitrichtung (Modellkoordinaten); null = unbekannt.</summary>
+        public double SlideDistance_m;
+        public float[] SlideDir;
+        /// <summary>Längsachse des Gegenstands (Modellkoordinaten), z. B. Stange; null = unbekannt.</summary>
+        public float[] PartnerAxis;
     }
 
     /// <summary>Ein im Crash entstandenes Zeichen mit Befundtext und Region für die Untersuchung.</summary>

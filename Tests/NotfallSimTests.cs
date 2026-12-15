@@ -79,6 +79,7 @@ static class Tests
         Run("Lagerung und Hydrostatik: Höhe über dem Herzen, Druck −78 mmHg/m, venöse Blutung steht hochgelagert, Autotransfusion", PositioningPhysics);
         Run("Haut: Daten mit Quellen, Blässe/Schweiß nach Schockklasse, Zyanose aus Desoxy-Hb (Anämie maskiert)", SkinData);
         Run("Crash-Zeichen: Prellung/Platzwunde/Schürfung nach Schwellen, Ort an der Haut, Gurtmarken", CrashMarksData);
+        Run("Hautschäden im Shader: Formen auf der Haut, Gurtband, Schürfspur, Doppelstriemen, keine Gegenseite", SkinDamageChecks);
         Run("Verletzungszeichen: Ort an der Haut, Region, Befund, Schwellungsvolumen, Amputation, Blutlache", InjuryVisualsData);
         Run("Temperatur: kaltes EK kühlt, Wärmer verhindert das, Auskühlung entkleidet und in Narkose, Wärmeerhalt", TemperaturePhysics);
         Run("Gerinnung: Verdünnung durch Kristalloid, FFP und Fibrinogen, Hyperfibrinolyse ohne TXA, Kälte/Azidose/Calcium", CoagulationPhysics);
@@ -2788,6 +2789,87 @@ static class Tests
             if (!cm.Mark.id.StartsWith("crash_gurt")) Check(p.HitRegion == cm.Region, $"{cm.Mark.id}: Region {p.HitRegion} statt {cm.Region}");
         }
         Check(CrashMarks.FaceLabel(new float[] { 0, 0, 1 }) == "ventral" && CrashMarks.FaceLabel(new float[] { -1, 0, 0.2f }) == "links seitlich", "Seitenbezeichnung");
+    }
+
+
+    /// <summary>Gleiche Maske wie im Haut-Shader (Strecke in der Ebene, Fenster längs der Normale).</summary>
+    static float StampCover(DamageStamp s, float[] p)
+    {
+        float[] r = { p[0] - s.P0[0], p[1] - s.P0[1], p[2] - s.P0[2] };
+        float[] n = s.Normal;
+        float hn = r[0] * n[0] + r[1] * n[1] + r[2] * n[2];
+        if (Math.Abs(hn) > s.Window) return 0;
+        float[] rp = { r[0] - hn * n[0], r[1] - hn * n[1], r[2] - hn * n[2] };
+        float[] sg = { s.P1[0] - s.P0[0], s.P1[1] - s.P0[1], s.P1[2] - s.P0[2] };
+        float sn = sg[0] * n[0] + sg[1] * n[1] + sg[2] * n[2];
+        float[] sp = { sg[0] - sn * n[0], sg[1] - sn * n[1], sg[2] - sn * n[2] };
+        float l2 = sp[0] * sp[0] + sp[1] * sp[1] + sp[2] * sp[2];
+        float t = l2 > 1e-10f ? Math.Max(0, Math.Min(1, (rp[0] * sp[0] + rp[1] * sp[1] + rp[2] * sp[2]) / l2)) : 0;
+        float dx = rp[0] - t * sp[0], dy = rp[1] - t * sp[1], dz = rp[2] - t * sp[2];
+        float u = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz) / s.HalfWidth;
+        return u < 1 ? 1 - u : 0;
+    }
+
+    static void SkinDamageChecks()
+    {
+        var r = Load<CrashMarkRules>("crash_marks.json");
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        var skin = data.Meshes[0]; float scale = 1.75f / data.Header.modelHeight;
+        var nrm = SkinMarks.VertexNormals(skin.Positions, skin.Indices, skin.Indices.Length / 3);
+        Func<string, float[]> centroid = name => { var m = data.Meshes.First(x => x.Info.name == name); var c = new float[3]; for (int i = 0; i < m.Positions.Length; i++) c[i % 3] += m.Positions[i] / (m.Positions.Length / 3); return c; };
+        var femur = centroid("left femur");
+        var thighFront = new ContactSummary { Segment = "Oberschenkel links", Region = "Oberschenkel links", Surface = "vehicle", Impulse_Ns = 40, PeakForce_N = 2500, Time_s = 0.031,
+                                              ModelPoint = Add(femur, 0, 0, 0.08f), ModelInside = femur };
+        var thighSlide = new ContactSummary { Segment = "Oberschenkel rechts", Region = "Oberschenkel rechts", Surface = "ground", Impulse_Ns = 30, PeakForce_N = 1500, MaxSlide_m_s = 5,
+                                              SlideDistance_m = 0.18, SlideDir = new float[] { 0, -1, 0 }, Time_s = 0.4,
+                                              ModelPoint = Add(centroid("right femur"), 0.08f, 0, 0), ModelInside = centroid("right femur") };
+        var bat = new ContactSummary { Segment = "Unterarm rechts", Region = "Arm rechts", Surface = "object:baseballschlaeger", Impulse_Ns = 25, PeakForce_N = 3000,
+                                       ModelPoint = Add(centroid("right radius"), 0, 0, 0.05f), ModelInside = centroid("right radius") };
+        var stamps = SkinDamage.FromCrash(data, r, new[] { thighFront, thighSlide, bat }, 120, 80, scale);
+        Func<DamageKind, IEnumerable<DamageStamp>> of = k => stamps.Where(s => s.Kind == k);
+
+        Check(of(DamageKind.Contusion).Any(s => s.Segment == "Oberschenkel links" && Math.Abs(s.Time_s - 0.031f) < 1e-6), "Prellung am Oberschenkel fehlt (oder Zeit)");
+        // Schürfspur: Länge ≈ Gleitweg, entlang der Gleitrichtung
+        var abr = of(DamageKind.Abrasion).Where(s => s.Segment == "Oberschenkel rechts").ToList();
+        Check(abr.Count >= 2, $"Schürfspur nicht geteilt ({abr.Count} Stücke)");
+        float abrLen = abr.Sum(s => (float)Math.Sqrt(Enumerable.Range(0, 3).Sum(i => (s.P1[i] - s.P0[i]) * (s.P1[i] - s.P0[i])))) * scale;
+        Check(abrLen > 0.12 && abrLen < 0.24, $"Schürfspur {abrLen * 100:0} cm statt ≈ 18 cm");
+        Check(abr.All(s => Math.Abs(s.Slide[1]) > 0.8f), "Schürfspur nicht in Gleitrichtung");
+        // Doppelstriemen quer über den Unterarm
+        Check(of(DamageKind.Tramline).Any(s => s.Segment == "Unterarm rechts"), "Doppelstriemen beim Schlägerkontakt fehlen");
+        // Gurt: linke Schulter → rechter Rippenbogen, mehrere Stücke, 48 mm breit
+        var belt = of(DamageKind.Belt).ToList();
+        Check(belt.Count >= 6, $"Gurtbänder zu wenige Stücke ({belt.Count})");
+        var shoulder = belt.Where(s => Math.Abs(s.Seed - 11.3f) < 5).ToList();
+        Check(shoulder.Count > 0 && shoulder.First().P0[0] < 0 && shoulder.Last().P1[0] > 0 && shoulder.First().P0[1] > shoulder.Last().P1[1],
+              "Schultergurt nicht von links oben nach rechts unten");
+        Check(belt.All(s => Math.Abs(s.HalfWidth * scale - 0.024f) < 1e-4), "Gurtbreite");
+
+        // Alle Formpunkte liegen auf der Haut (nächster Hautvertex < 1,5 cm)
+        var pos = skin.Positions; int nv = skin.Info.vertexCount;
+        Func<float[], float> nearest = q => { float b = float.MaxValue; for (int v = 0; v < nv; v++) { float dx = pos[3 * v] - q[0], dy = pos[3 * v + 1] - q[1], dz = pos[3 * v + 2] - q[2]; b = Math.Min(b, dx * dx + dy * dy + dz * dz); } return (float)Math.Sqrt(b) * scale; };
+        foreach (var s in stamps) Check(nearest(s.P0) < 0.015f && nearest(s.P1) < 0.015f, $"{s.Kind} {s.Segment}: Form nicht auf der Haut ({nearest(s.P0) * 100:0.0} cm)");
+
+        // Keine Gegenseite: jede gefärbte Hautstelle schaut in Richtung der Form
+        foreach (var s in stamps)
+        {
+            int covered = 0, wrong = 0;
+            for (int v = 0; v < nv; v++)
+            {
+                if (StampCover(s, new[] { pos[3 * v], pos[3 * v + 1], pos[3 * v + 2] }) <= 0) continue;
+                covered++;
+                if (nrm[3 * v] * s.Normal[0] + nrm[3 * v + 1] * s.Normal[1] + nrm[3 * v + 2] * s.Normal[2] < -0.2f) wrong++;
+            }
+            Check(covered > 0, $"{s.Kind} {s.Segment}: färbt keine Haut");
+            Check(wrong == 0, $"{s.Kind} {s.Segment}: färbt {wrong} Stellen der Gegenseite");
+        }
+        var packed = SkinDamage.Pack(stamps);
+        Check(packed.Length == SkinDamage.MaxStamps * SkinDamage.Float4PerStamp * 4 && packed[0 * 20 + 3] == (float)stamps[0].Kind, "Packen");
+        Check(SkinDamage.BruiseAge(0) == 0 && SkinDamage.BruiseAge(30) < SkinDamage.BruiseAge(120) && SkinDamage.BruiseAge(600) < 1, "Farbalter");
     }
 
     static float[] Add(float[] a, float x, float y, float z) => new[] { a[0] + x, a[1] + y, a[2] + z };

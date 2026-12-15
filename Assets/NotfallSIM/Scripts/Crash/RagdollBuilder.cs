@@ -295,7 +295,8 @@ namespace NotfallSIM.Crash
             Debug.Log($"[Ragdoll] {cols.Length} Kollider, {ignored} Paare ignoriert (Gelenknachbarn oder Startüberlappung)");
 
             // Haut an die Segmente binden
-            rd.Skin = AnatomyBuilder.BuildSkinForBones(T, bones, k, CrashPhysics.Mat(new Color(0.86f, 0.67f, 0.55f)), CrashPhysics.Mat(new Color(0.12f, 0.15f, 0.22f)),
+            // Haut-Shader (Streuung, Poren) auch am Ragdoll — er zeigt die Hautschäden (SkinDamage) schon während der Wiedergabe
+            rd.Skin = AnatomyBuilder.BuildSkinForBones(T, bones, k, AnatomyBuilder.SkinMaterial(new Color(0.86f, 0.67f, 0.55f)), CrashPhysics.Mat(new Color(0.12f, 0.15f, 0.22f)),
                                                        Core.BodyComposition.Bmi(mass_kg, H * 100), male);
             return rd;
         }

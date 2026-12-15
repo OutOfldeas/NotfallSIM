@@ -28,6 +28,11 @@ namespace NotfallSIM.Crash
         {
             public double Impulse_Ns, PeakForce_N, MaxSlide_m_s, StepImpulse, BestStep;
             public Vector3 BestPointWorld, StepPointWorld, BestPointLocal;
+            /// <summary>Messschritt des stärksten Schritts (Zeit = Beginn der Messung + Index · dt).</summary>
+            public int BestStepIndex;
+            /// <summary>Gleitweg (m) und impulsgewichtete Gleitrichtung im Segment (für die Schürfspur).</summary>
+            public double SlideDistance_m, StepSlide;
+            public Vector3 SlideVecLocal;
         }
         public readonly Dictionary<string, SurfaceContact> Contacts = new Dictionary<string, SurfaceContact>();
 
@@ -102,8 +107,9 @@ namespace NotfallSIM.Crash
             {
                 if (c.StepImpulse <= 0) continue;
                 c.PeakForce_N = System.Math.Max(c.PeakForce_N, c.StepImpulse / dt);
-                if (c.StepImpulse > c.BestStep) { c.BestStep = c.StepImpulse; c.BestPointWorld = c.StepPointWorld; c.BestPointLocal = transform.InverseTransformPoint(c.StepPointWorld); }
-                c.StepImpulse = 0;
+                if (c.StepImpulse > c.BestStep) { c.BestStep = c.StepImpulse; c.BestPointWorld = c.StepPointWorld; c.BestPointLocal = transform.InverseTransformPoint(c.StepPointWorld); c.BestStepIndex = Accel_g.Count; }
+                c.SlideDistance_m += c.StepSlide * dt;
+                c.StepImpulse = 0; c.StepSlide = 0;
             }
         }
 
@@ -160,8 +166,11 @@ namespace NotfallSIM.Crash
                 var cp = c.GetContact(0);
                 sc.StepPointWorld = cp.point;
                 Vector3 rel = c.relativeVelocity;
-                float slide = (rel - Vector3.Dot(rel, cp.normal) * cp.normal).magnitude;   // Gleiten entlang der Fläche
+                Vector3 slideVec = rel - Vector3.Dot(rel, cp.normal) * cp.normal;          // Gleiten entlang der Fläche
+                float slide = slideVec.magnitude;
                 sc.MaxSlide_m_s = System.Math.Max(sc.MaxSlide_m_s, slide);
+                sc.StepSlide = System.Math.Max(sc.StepSlide, slide);
+                sc.SlideVecLocal += transform.InverseTransformDirection(slideVec) * impulse;
             }
             if (c.contactCount > 0 && _body != null)
             {
