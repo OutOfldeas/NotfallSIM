@@ -154,8 +154,8 @@ Shader "NotfallSIM/Skin"
                         float m = 1 - smoothstep(0.88, 1.0, e);
                         float edge = smoothstep(0.62, 0.93, e) * m;
                         float b = m * (0.6 + 0.4 * edge) * (0.8 + 0.4 * vnoise(rest * 70 + seed));
-                        dm.er = max(dm.er, b * inten);
-                        dm.hb = max(dm.hb, b * inten * grow);
+                        dm.er = max(dm.er, saturate(b * inten * 1.3));
+                        dm.hb = max(dm.hb, b * inten * grow * 0.9);
                         float burn = edge * E.y * step(0.45, vnoise(rest * 380 + seed));
                         dm.ab = max(dm.ab, burn * inten);
                         dm.abDepth = max(dm.abDepth, 0.2 * burn);
@@ -239,7 +239,7 @@ Shader "NotfallSIM/Skin"
                 Damage dm = (Damage)0;
                 if (_DamageCount > 0) EvalDamage(i.rest, dm);
                 // Rötung (Hyperämie) sofort, Hämatom frisch dunkelrot-violett, nach Stunden blauviolett (Desoxygenierung)
-                albedo = lerp(albedo, albedo * half3(1.0, 0.62, 0.6), saturate(dm.er) * 0.55);
+                albedo = lerp(albedo, albedo * half3(0.97, 0.52, 0.5), saturate(dm.er) * 0.7);
                 float ageB = 1 - exp(-_DamageAgeMin / 65);
                 half3 hbTint = lerp(half3(0.62, 0.24, 0.3), half3(0.42, 0.3, 0.55), ageB);
                 albedo = lerp(albedo, albedo * hbTint * 1.25, saturate(dm.hb) * 0.85);
