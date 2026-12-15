@@ -42,6 +42,15 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 - [ ] Ergebnisliste der Sandbox lässt sich nach dem Crash nicht immer scrollen (Mausrad über der Liste)
 - [ ] Schockraum bei kleinem Fenster: Maßnahmenknöpfe winzig/überlappend (bekannt)
 
+## Hautschäden im Haut-Shader (16.12.2026)
+
+- [x] Prellung, Schürfspur (Rillen in Gleitrichtung, Blutpunkte, Hautfetzen, feuchter Glanz, Kruste nach Stunden), Doppelstriemen (Stange/Schläger, `crash_marks.json › patterns`) und Gurtband als Formen in der Ruhelage (`SkinDamage.cs`, `Skin.shader`); Formen aus den Crash-Kontakten (Zeitpunkt, Gleitweg, Gleitrichtung), auf die Haut projiziert und der Krümmung folgend geteilt. Schultergurt über Schlüsselbein, Brustbein, Rippenbogen bis zur rechten Hüfte
+- [x] In Unity (Schockraum nach PKW frontal 50 km/h): Knieschürfungen vom Armaturenbrett, Schulter- und Beckengurt als Band; Ketten ohne Bögen an den Nahtstellen (behoben); Prellungen/Schürfungen des Crashs ersetzen dort die alten Auflagen
+- [ ] **Sandbox-Ragdoll zeigt die Formen noch nicht** (Gewalt: Baseballschläger auf den Oberschenkel, PKW frontal) — Shader ist richtig (Protokoll „Shader NotfallSIM/Skin, Wiedergabe 4 s“, 10 Formen), Übergabe über MaterialPropertyBlock hat nicht geholfen; Ursache offen
+- [ ] Doppelstriemen quer zur Segmentachse — Richtung des Gegenstands (Kapselachse des Kontaktpartners) in den Kontakt übernehmen; Schlag längs des Beins ergab Streifen quer
+- [ ] Platzwunde, Schnitt, Stich, Glassplitter weiter als Auflagen; Zeichen aus der Verletzungsdatenbank (ohne Crash) ebenfalls
+- [ ] Nächste Schritte Optik: Knochenbrüche mit Fragmenten und offener Fraktur, sichtbare Weichteilverformung, Wunden als Geometrie
+
 ## Stand 17.11.2026 — erledigt (nur offline geprüft, in Unity noch nicht nachgemessen)
 
 - [x] **Schädelbruch als Kraftplateau**: Übersteigt die Kontaktkraft am Kopf die Bruchkraft (Allsop 1991: 5 kN auf 5 cm², 12,5 kN auf 52 cm²), trägt die Kalotte nicht mehr. Die Auswertung bekommt weiter die geforderte Kraft (Bruchrisiko). Test: Kopf mit 7 m/s auf Asphalt 30,5 → 12,5 kN, HIC 12 051 → 5 798, Impression 0,9 cm; 3 m/s unverändert.
