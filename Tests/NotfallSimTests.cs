@@ -80,6 +80,7 @@ static class Tests
         Run("Haut: Daten mit Quellen, Blässe/Schweiß nach Schockklasse, Zyanose aus Desoxy-Hb (Anämie maskiert)", SkinData);
         Run("Crash-Zeichen: Prellung/Platzwunde/Schürfung nach Schwellen, Ort an der Haut, Gurtmarken", CrashMarksData);
         Run("Hautschäden im Shader: Formen auf der Haut, Gurtband, Schürfspur, Doppelstriemen, keine Gegenseite", SkinDamageChecks);
+        Run("Frakturen: Knochen an der Bruchfläche geteilt, Enden geschlossen, Fehlstellung je Bruch", BoneFractureChecks);
         Run("Verletzungszeichen: Ort an der Haut, Region, Befund, Schwellungsvolumen, Amputation, Blutlache", InjuryVisualsData);
         Run("Temperatur: kaltes EK kühlt, Wärmer verhindert das, Auskühlung entkleidet und in Narkose, Wärmeerhalt", TemperaturePhysics);
         Run("Gerinnung: Verdünnung durch Kristalloid, FFP und Fibrinogen, Hyperfibrinolyse ohne TXA, Kälte/Azidose/Calcium", CoagulationPhysics);
@@ -2875,6 +2876,57 @@ static class Tests
         var packed = SkinDamage.Pack(stamps);
         Check(packed.Length == SkinDamage.MaxStamps * SkinDamage.Float4PerStamp * 4 && packed[0 * 20 + 3] == (float)stamps[0].Kind, "Packen");
         Check(SkinDamage.BruiseAge(0) == 0 && SkinDamage.BruiseAge(30) < SkinDamage.BruiseAge(120) && SkinDamage.BruiseAge(600) < 1, "Farbalter");
+    }
+
+
+    static void BoneFractureChecks()
+    {
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        float scale = 1.75f / data.Header.modelHeight;
+        foreach (var spec in NotfallSIM.Crash.FractureSpecs.All)
+        {
+            var seg = data.Header.segments.First(x => x.name == spec.Segment);
+            var ax = new[] { seg.end[0] - seg.joint[0], seg.end[1] - seg.joint[1], seg.end[2] - seg.joint[2] };
+            float len = (float)Math.Sqrt(ax[0] * ax[0] + ax[1] * ax[1] + ax[2] * ax[2]);
+            var dir = new[] { ax[0] / len, ax[1] / len, ax[2] / len };
+            var pivot = new[] { seg.joint[0] + ax[0] * spec.Fraction, seg.joint[1] + ax[1] * spec.Fraction, seg.joint[2] + ax[2] * spec.Fraction };
+            var side = new float[] { 1, 0, 0 };
+            Check(spec.Bones != null && spec.Bones.Length > 0, spec.InjuryId + ": Knochen fehlen");
+            foreach (var name in spec.Bones)
+            {
+                var m = data.Meshes.FirstOrDefault(x => x.Info.name == name);
+                Check(m != null, spec.InjuryId + ": Netz " + name + " fehlt");
+                if (m == null) continue;
+                var whole = new BonePiece { Positions = m.Positions, Indices = m.Indices };
+                bool closed = BoneFracture.BoundaryLoops(m.Indices).Count == 0;
+                var parts = BoneFracture.Split(m.Positions, m.Indices, pivot, dir, side, spec.Pattern, scale, 1);
+                foreach (var pl in new[] { Tuple.Create(parts.Item1, "proximal"), Tuple.Create(parts.Item2, "distal") })
+                {
+                    var piece = pl.Item1; var label = pl.Item2;
+                    Check(piece.Indices.Length > 30, $"{name} {label}: zu klein");
+                    if (closed) Check(BoneFracture.BoundaryLoops(piece.Indices).Count == 0, $"{name} {label}: Bruchende offen");
+                    Check(piece.CapTriangles > 0, $"{name} {label}: keine Bruchfläche");
+                }
+                // distales Stück liegt jenseits der Bruchstelle
+                Func<BonePiece, float> meanAlong = b => { double sum = 0; int nv = b.VertexCount; for (int v = 0; v < nv; v++) sum += (b.Positions[3 * v] - pivot[0]) * dir[0] + (b.Positions[3 * v + 1] - pivot[1]) * dir[1] + (b.Positions[3 * v + 2] - pivot[2]) * dir[2]; return (float)(sum / nv); };
+                Check(meanAlong(parts.Item2) > 0 && meanAlong(parts.Item1) < 0, $"{name}: Stücke auf der falschen Seite");
+                if (closed)
+                {
+                    double v0 = BoneFracture.Volume(whole), v1 = BoneFracture.Volume(parts.Item1) + BoneFracture.Volume(parts.Item2);
+                    Check(v0 > 0 && Math.Abs(v1 - v0) < 0.1 * v0, $"{name}: Volumen {v1 * 1e6:0} statt {v0 * 1e6:0} cm³");
+                }
+                if (spec.Open && name.Contains("tibia"))
+                {
+                    var end = BoneFracture.EndPiece(parts.Item1, pivot, dir, 0.05f / scale, false);
+                    Check(end.Indices.Length > 30, "offene Fraktur: Knochenende fehlt");
+                }
+                Console.WriteLine($"        {name} ({spec.Pattern}): {(closed ? "geschlossen" : "offen")}, proximal {parts.Item1.VertexCount} / distal {parts.Item2.VertexCount} Ecken, Bruchflächen {parts.Item1.CapTriangles}/{parts.Item2.CapTriangles} Dreiecke");
+            }
+        }
     }
 
     static float[] Add(float[] a, float x, float y, float z) => new[] { a[0] + x, a[1] + y, a[2] + z };

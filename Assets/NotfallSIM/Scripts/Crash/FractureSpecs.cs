@@ -11,15 +11,31 @@ namespace NotfallSIM.Crash
     /// </summary>
     public static class FractureSpecs
     {
-        public class Spec { public string InjuryId, Segment, Label; public float Fraction, Angle_deg; public string[] Distal; }
+        public class Spec
+        {
+            public string InjuryId, Segment, Label; public float Fraction, Angle_deg; public string[] Distal;
+            // Fehlstellung im Schockraum (Dislokation nach den vier Richtungen): ad axim (Varus +), ad longitudinem cum
+            // contractione (Verkürzung), ad latus (Versatz medial/dorsal), ad peripheriam (Außenrotation +). Annahmen nach
+            // typischen Röntgenbildern; Muskelzug: Adduktoren → Varus, Quadrizeps/Ischiokrurale → Verkürzung.
+            public float Varus_deg, Shortening_m, ShiftMedial_m, ShiftPosterior_m, ExtRotation_deg;
+            public Anatomy.FracturePattern Pattern;
+            public string[] Bones;      // Knochen des Segments, die brechen (FMA-Namen)
+            public bool Open;           // proximales Fragment durchspießt die Haut
+        }
 
         public static readonly Spec[] All =
         {
-            new Spec { InjuryId = "femur_schaft_rechts", Segment = "Oberschenkel rechts", Label = "Femurschaft rechts", Fraction = 0.5f, Angle_deg = 18, Distal = new[] { "Unterschenkel rechts" } },
-            new Spec { InjuryId = "femur_schaft_links", Segment = "Oberschenkel links", Label = "Femurschaft links", Fraction = 0.5f, Angle_deg = 18, Distal = new[] { "Unterschenkel links" } },
-            new Spec { InjuryId = "unterschenkelfraktur_rechts", Segment = "Unterschenkel rechts", Label = "Unterschenkel rechts", Fraction = 0.55f, Angle_deg = 22, Distal = new string[0] },
-            new Spec { InjuryId = "unterschenkelfraktur_links", Segment = "Unterschenkel links", Label = "Unterschenkel links", Fraction = 0.55f, Angle_deg = 22, Distal = new string[0] },
-            new Spec { InjuryId = "unterschenkel_offen_rechts", Segment = "Unterschenkel rechts", Label = "Unterschenkel rechts (offen)", Fraction = 0.55f, Angle_deg = 28, Distal = new string[0] },
+            new Spec { InjuryId = "femur_schaft_rechts", Segment = "Oberschenkel rechts", Label = "Femurschaft rechts", Fraction = 0.5f, Angle_deg = 18, Distal = new[] { "Unterschenkel rechts" },
+                       Varus_deg = 12, Shortening_m = 0.03f, ShiftMedial_m = 0.02f, ShiftPosterior_m = 0.012f, ExtRotation_deg = 25, Pattern = Anatomy.FracturePattern.Transverse, Bones = new[] { "right femur" } },
+            new Spec { InjuryId = "femur_schaft_links", Segment = "Oberschenkel links", Label = "Femurschaft links", Fraction = 0.5f, Angle_deg = 18, Distal = new[] { "Unterschenkel links" },
+                       Varus_deg = 12, Shortening_m = 0.03f, ShiftMedial_m = 0.02f, ShiftPosterior_m = 0.012f, ExtRotation_deg = 25, Pattern = Anatomy.FracturePattern.Transverse, Bones = new[] { "left femur" } },
+            new Spec { InjuryId = "unterschenkelfraktur_rechts", Segment = "Unterschenkel rechts", Label = "Unterschenkel rechts", Fraction = 0.55f, Angle_deg = 22, Distal = new string[0],
+                       Varus_deg = 8, Shortening_m = 0.012f, ShiftMedial_m = -0.008f, ShiftPosterior_m = 0.01f, ExtRotation_deg = 15, Pattern = Anatomy.FracturePattern.Spiral, Bones = new[] { "right tibia", "right fibula" } },
+            new Spec { InjuryId = "unterschenkelfraktur_links", Segment = "Unterschenkel links", Label = "Unterschenkel links", Fraction = 0.55f, Angle_deg = 22, Distal = new string[0],
+                       Varus_deg = 8, Shortening_m = 0.012f, ShiftMedial_m = -0.008f, ShiftPosterior_m = 0.01f, ExtRotation_deg = 15, Pattern = Anatomy.FracturePattern.Spiral, Bones = new[] { "left tibia", "left fibula" } },
+            // offen: distales Fragment nach dorsolateral, das proximale Tibiaende (Schienbeinkante liegt direkt unter der Haut) spießt vorn medial durch
+            new Spec { InjuryId = "unterschenkel_offen_rechts", Segment = "Unterschenkel rechts", Label = "Unterschenkel rechts (offen)", Fraction = 0.55f, Angle_deg = 28, Distal = new string[0],
+                       Varus_deg = -10, Shortening_m = 0.025f, ShiftMedial_m = -0.025f, ShiftPosterior_m = 0.03f, ExtRotation_deg = 20, Pattern = Anatomy.FracturePattern.Oblique, Bones = new[] { "right tibia", "right fibula" }, Open = true },
         };
 
         /// <summary>Proximal zuerst (Oberschenkel vor Unterschenkel), damit sich Brüche am selben Bein addieren.</summary>

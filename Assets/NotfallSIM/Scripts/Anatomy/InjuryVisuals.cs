@@ -111,6 +111,8 @@ namespace NotfallSIM.Anatomy
                 for (int i = 0; i < heart.Positions.Length; i += 3) c += new Vector3(heart.Positions[i], heart.Positions[i + 1], heart.Positions[i + 2]);
                 _heartModel = c / (heart.Positions.Length / 3);
             }
+            // Frakturen mit Fehlstellung und geteilten Knochen — vor den Auflagen, die die Hautgewichte übernehmen
+            FractureView.Apply(rig, _onset.Keys.Where(k => !string.IsNullOrEmpty(k)));
             var mesh = rig.Skin.sharedMesh;
             var marks = _file.marks.Where(m => _onset.ContainsKey(m.injuryId)).ToList();
             // Zeichen aus dem Crash-Simulator: ohne eigene Verletzung, von Anfang an da

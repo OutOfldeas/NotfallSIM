@@ -49,7 +49,9 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 - [ ] **Sandbox-Ragdoll zeigt die Formen noch nicht** (Gewalt: Baseballschläger auf den Oberschenkel, PKW frontal) — Shader ist richtig (Protokoll „Shader NotfallSIM/Skin, Wiedergabe 4 s“, 10 Formen), Übergabe über MaterialPropertyBlock hat nicht geholfen; Ursache offen
 - [x] Doppelstriemen in Richtung des Gegenstands: Längsachse des Kontaktpartners (Kapsel bzw. längste Boxkante) wird im stärksten Schritt erfasst (16.12., nur offline geprüft)
 - [ ] Platzwunde, Schnitt, Stich, Glassplitter weiter als Auflagen; Zeichen aus der Verletzungsdatenbank (ohne Crash) ebenfalls
-- [ ] Nächste Schritte Optik: Knochenbrüche mit Fragmenten und offener Fraktur, sichtbare Weichteilverformung, Wunden als Geometrie
+- [x] Frakturen im Schockraum (16.12., nur offline geprüft): Femur, Tibia/Fibula an gezackter Bruchfläche geteilt (quer/schräg/spiral, nahe der Bruchfläche fein unterteilt, Enden geschlossen; `BoneFracture.cs`), distales Fragment samt distalen Segmenten an eigenem Knochen mit Fehlstellung: Varus, Verkürzung, Versatz medial/dorsal, Außenrotation (`FractureSpecs`, Annahmen); Haut und Muskeln distal der Bruchstelle folgen; offener Unterschenkelbruch: proximales Tibiaende ragt sichtbar durch die Haut (`FractureView.cs`)
+- [ ] In Unity prüfen: Fehlstellung am liegenden Patienten (Bein sinkt nicht in die Trage?), Bruchfragmente im Röntgenblick, Knochenende bei der offenen Fraktur außerhalb der Haut und an der Wunde; Hautübergang an der Bruchstelle
+- [ ] Nächste Schritte Optik: Fehlstellung auch im Sandbox-Ragdoll (statt nur Hautknick), Schwellung/Hämatom über der Fraktur, sichtbare Weichteilverformung, Wunden als Geometrie
 
 ## Stand 17.11.2026 — erledigt (nur offline geprüft, in Unity noch nicht nachgemessen)
 
