@@ -694,7 +694,7 @@ namespace NotfallSIM.Crash
         List<Anatomy.DamageStamp> _damage = new List<Anatomy.DamageStamp>();
 
         /// <summary>Hautschäden der Gewalt-Sandbox löschen (neuer Körper).</summary>
-        public void ClearSkinDamage() { _damage.Clear(); if (rig.Ragdoll?.Skin != null) Anatomy.SkinDamageView.Apply(Anatomy.SkinDamageView.SkinOf(rig.Ragdoll.Skin), _damage); }
+        public void ClearSkinDamage() { _damage.Clear(); if (rig.Ragdoll?.Skin != null) Anatomy.SkinDamageView.Apply(rig.Ragdoll.Skin, _damage); }
 
         /// <summary>Hautschäden als Formen für den Haut-Shader (Ragdoll sofort, Schockraum beim Wechsel). Gewalt: Würfe sammeln sich,
         /// frühere sind von Anfang an sichtbar.</summary>
@@ -711,7 +711,7 @@ namespace NotfallSIM.Crash
             if (Gewalt) { foreach (var old in _damage) old.Time_s = -1; _damage.AddRange(fresh); }
             else _damage = fresh;
             _damage = Anatomy.SkinDamage.Limit(_damage);
-            Anatomy.SkinDamageView.Apply(Anatomy.SkinDamageView.SkinOf(rig.Ragdoll.Skin), _damage);
+            Anatomy.SkinDamageView.Apply(rig.Ragdoll.Skin, _damage);
             Debug.Log($"[Haut] {_damage.Count} Hautschäden: " + string.Join(", ", _damage.GroupBy(x => x.Kind).Select(g => $"{g.Key} {g.Count()}")));
         }
 
@@ -739,7 +739,7 @@ namespace NotfallSIM.Crash
                     {
                         Segment = seg, Region = region, Surface = kv.Key, Impulse_Ns = c.Impulse_Ns, PeakForce_N = c.PeakForce_N, MaxSlide_m_s = c.MaxSlide_m_s,
                         ModelPoint = new[] { pt.x, pt.y, pt.z }, ModelInside = new[] { inside.x, inside.y, inside.z },
-                        Time_s = rig.CrashStart + c.BestStepIndex * sensor.Dt_s, SlideDistance_m = c.SlideDistance_m, SlideDir = slideDir
+                        Time_s = (Gewalt ? 0 : rig.CrashStart) + c.BestTime_s,   // Gewalt misst ab t = 0, die übrigen ab dem Aufprall SlideDistance_m = c.SlideDistance_m, SlideDir = slideDir
                     });
                 }
             }

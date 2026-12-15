@@ -72,7 +72,7 @@ namespace NotfallSIM.Anatomy
         /// <summary>Hautschäden aus dem Crash als Formen für den Haut-Shader (SkinDamage); ersetzen dort die Auflagen der
         /// Prellungen und Schürfungen.</summary>
         public static List<DamageStamp> PendingDamage;
-        Material _damageMat;
+        Renderer _damageSkin;
         static readonly Dictionary<string, List<string>> _extraFindings = new Dictionary<string, List<string>>();
 
         /// <summary>Befundtexte der Crash-Zeichen je Körperregion (für die Untersuchung).</summary>
@@ -122,7 +122,7 @@ namespace NotfallSIM.Anatomy
                 var stabbed = new HashSet<string>(PendingCrashMarks.Where(cm => cm.Mark.kind == "stichwunde").SelectMany(cm => cm.Mark.segments ?? new string[0]));
                 if (stabbed.Count > 0) marks.RemoveAll(m => m.kind == "stichwunde" && m.injuryId != "" && (m.segments ?? new string[0]).Any(stabbed.Contains));
                 // Prellungen und Schürfungen des Crashs zeichnet der Haut-Shader (Formen), die Befundtexte bleiben
-                bool shaderMarks = PendingDamage != null && PendingDamage.Count > 0 && SkinDamageView.Supports(SkinDamageView.SkinOf(rig.Skin));
+                bool shaderMarks = PendingDamage != null && PendingDamage.Count > 0 && SkinDamageView.Supports(rig.Skin);
                 foreach (var cm in PendingCrashMarks)
                 {
                     bool drawnByShader = shaderMarks && string.IsNullOrEmpty(cm.Mark.injuryId) && (cm.Mark.kind == "prellmarke" || cm.Mark.kind == "schuerfung");
@@ -133,9 +133,9 @@ namespace NotfallSIM.Anatomy
                 PendingCrashMarks = null;
                 if (shaderMarks)
                 {
-                    _damageMat = SkinDamageView.SkinOf(rig.Skin);
-                    SkinDamageView.Apply(_damageMat, PendingDamage);
-                    SkinDamageView.SetTime(_damageMat, 1e6f, 0);
+                    _damageSkin = rig.Skin;
+                    SkinDamageView.Apply(_damageSkin, PendingDamage);
+                    SkinDamageView.SetTime(_damageSkin, 1e6f, 0);
                 }
             }
             PendingDamage = null;
@@ -617,8 +617,8 @@ namespace NotfallSIM.Anatomy
             bool xray = _xray != null && _xray();
             var skin = _rig.Skin;
             // Hautschäden altern mit (präklinische Zeit + Szenariozeit): Hämatom dunkler und bläulicher, Schürfung trocknet
-            if (_damageMat != null)
-                SkinDamageView.SetTime(_damageMat, 1e6f, (float)((t + (_file.drying != null ? _file.drying.preArrivalAge_min * 60 : 0)) / 60));
+            if (_damageSkin != null)
+                SkinDamageView.SetTime(_damageSkin, 1e6f, (float)((t + (_file.drying != null ? _file.drying.preArrivalAge_min * 60 : 0)) / 60));
 
             foreach (var m in _marks)
             {

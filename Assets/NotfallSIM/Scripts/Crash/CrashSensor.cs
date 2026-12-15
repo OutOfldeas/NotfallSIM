@@ -30,6 +30,8 @@ namespace NotfallSIM.Crash
             public Vector3 BestPointWorld, StepPointWorld, BestPointLocal;
             /// <summary>Messschritt des stärksten Schritts (Zeit = Beginn der Messung + Index · dt).</summary>
             public int BestStepIndex;
+            /// <summary>Zeit des stärksten Schritts seit Beginn der Messung (s) — auch bei wechselnder Schrittweite (Gewalt).</summary>
+            public double BestTime_s;
             /// <summary>Gleitweg (m) und impulsgewichtete Gleitrichtung im Segment (für die Schürfspur).</summary>
             public double SlideDistance_m, StepSlide;
             public Vector3 SlideVecLocal;
@@ -80,8 +82,11 @@ namespace NotfallSIM.Crash
 
         /// <param name="dt">Physikschritt (CrashRig rechnet die Physik selbst, siehe <see cref="CrashRig.Run"/>).</param>
         /// <param name="expectedSteps">Erwartete Schrittzahl, damit die Listen nicht wachsen müssen.</param>
+        double _elapsed;
+
         public void StartRecording(float dt, int expectedSteps = 0)
         {
+            _elapsed = 0;
             Accel_g.Clear(); Force_kN.Clear(); CushionForce_kN.Clear(); _stepCushion = 0; LateralImpulse = TotalImpulse = 0; Contacts.Clear(); PeakImpulse_Ns = 0; PeakPartner = null;
             if (expectedSteps > Accel_g.Capacity) { Accel_g.Capacity = expectedSteps; Force_kN.Capacity = expectedSteps; }
             _prevV = CrashPhysics.Velocity(_rb);
@@ -107,10 +112,11 @@ namespace NotfallSIM.Crash
             {
                 if (c.StepImpulse <= 0) continue;
                 c.PeakForce_N = System.Math.Max(c.PeakForce_N, c.StepImpulse / dt);
-                if (c.StepImpulse > c.BestStep) { c.BestStep = c.StepImpulse; c.BestPointWorld = c.StepPointWorld; c.BestPointLocal = transform.InverseTransformPoint(c.StepPointWorld); c.BestStepIndex = Accel_g.Count; }
+                if (c.StepImpulse > c.BestStep) { c.BestStep = c.StepImpulse; c.BestPointWorld = c.StepPointWorld; c.BestPointLocal = transform.InverseTransformPoint(c.StepPointWorld); c.BestStepIndex = Accel_g.Count; c.BestTime_s = _elapsed; }
                 c.SlideDistance_m += c.StepSlide * dt;
                 c.StepImpulse = 0; c.StepSlide = 0;
             }
+            _elapsed += dt;
         }
 
         /// <summary>Bodenkontakt ab dieser Annäherungsgeschwindigkeit als Anprall gezählt (Annahme).</summary>
