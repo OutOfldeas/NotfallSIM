@@ -113,11 +113,20 @@ Shader "NotfallSIM/Skin"
                     float3 rp = r - hn * n;
                     float3 sg = B.xyz - A.xyz; sg -= dot(sg, n) * n;
                     float l2 = dot(sg, sg);
-                    float t = l2 > 1e-10 ? saturate(dot(rp, sg) / l2) : 0;
-                    float u = length(rp - t * sg) / max(B.w, 1e-5);
-                    if (u > 1.7) continue;
-                    float fade = 1 - smoothstep(0.55 * C.w, C.w, abs(hn));
                     int kind = (int)(A.w + 0.5);
+                    float tu = l2 > 1e-10 ? dot(rp, sg) / l2 : 0;
+                    float u, along = 1;
+                    if (kind == 0 || l2 <= 1e-10) u = length(rp - saturate(tu) * sg) / max(B.w, 1e-5);   // Prellung: runde Enden
+                    else
+                    {
+                        // Ketten (Gurt, Schürfspur, Striemen): Abstand zur Geraden, Enden quer abgeschnitten — runde Enden zeichneten an
+                        // jeder Nahtstelle einen Bogen. Das Rauschen am Ende hängt nur vom Ort ab, Nachbarstücke schließen also lückenlos.
+                        u = length(rp - tu * sg) / max(B.w, 1e-5);
+                        float rag = kind == 3 ? 0 : (vnoise(rest * 55) - 0.5) * 0.25;
+                        along = smoothstep(-0.04, 0.0, tu + rag) * (1 - smoothstep(1.0, 1.04, tu + rag));
+                    }
+                    if (u > 1.7 || along <= 0) continue;
+                    float fade = (1 - smoothstep(0.55 * C.w, C.w, abs(hn))) * along;
                     float inten = D.w * fade, seed = E.z;
                     // Hämatom braucht Minuten (Blut tritt ins Gewebe aus); in der Wiedergabe nur Rötung
                     float grow = 1 - exp(-(_DamageAgeMin + since / 60) / 8);
@@ -144,7 +153,7 @@ Shader "NotfallSIM/Skin"
                         float e = u + (vnoise(rest * 130 + seed) - 0.5) * 0.07;
                         float m = 1 - smoothstep(0.88, 1.0, e);
                         float edge = smoothstep(0.62, 0.93, e) * m;
-                        float b = m * (0.35 + 0.65 * edge) * (0.8 + 0.4 * vnoise(rest * 70 + seed));
+                        float b = m * (0.6 + 0.4 * edge) * (0.8 + 0.4 * vnoise(rest * 70 + seed));
                         dm.er = max(dm.er, b * inten);
                         dm.hb = max(dm.hb, b * inten * grow);
                         float burn = edge * E.y * step(0.45, vnoise(rest * 380 + seed));

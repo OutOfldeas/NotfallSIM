@@ -130,10 +130,19 @@ namespace NotfallSIM.Anatomy
             float len_m = Len(Sub(b, a)) * scale;
             int n = Math.Max(1, (int)Math.Ceiling(len_m / ChainStep_m));
             var pts = new List<float[]>(); var nrm = new List<float[]>();
+            // Teilpunkte vor dem Projizieren nach außen schieben (mittlere Normale der Enden): sonst liegt die Mitte einer
+            // Sehne quer durch den Körper nahe der Segmentachse, und der Strahl zeigt in eine beliebige Richtung (Rücken)
+            float[] push = null;
+            if (ProjectToSkin(data, a, segs, out _, out var na) && ProjectToSkin(data, b, segs, out _, out var nb))
+            {
+                var m = new[] { na[0] + nb[0], na[1] + nb[1], na[2] + nb[2] };
+                if (Len(m) > 0.2f) push = Mul(Norm(m), 0.10f / scale);
+            }
             for (int i = 0; i <= n; i++)
             {
                 float u = (float)i / n;
                 var q = new[] { a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u };
+                if (push != null && i > 0 && i < n) q = Add(q, push, 1);
                 if (ProjectToSkin(data, q, segs, out var h, out var hn)) { pts.Add(h); nrm.Add(hn); }
             }
             for (int i = 0; i + 1 < pts.Count; i++)
@@ -241,21 +250,30 @@ namespace NotfallSIM.Anatomy
         /// 48 mm breit (Gurtband nach UN-R16 mindestens 46 mm).</summary>
         public static List<DamageStamp> Belt(AnatomyData data, BeltTemplate t, float scale, double ratio, float seed)
         {
-            if (t.anchor?.meshes == null || t.anchor.meshes.Length < 2) return new List<DamageStamp>();
-            var off = t.anchor.offset != null && t.anchor.offset.Length == 3 ? t.anchor.offset : new float[3];
-            Func<string, float[]> at = name => SkinMarks.AnchorPoint(data, new MarkAnchor { meshes = new[] { name }, offset = off }, scale);
-            var a = at(t.anchor.meshes[0]); var b = at(t.anchor.meshes[t.anchor.meshes.Length - 1]);
-            if (a == null || b == null) return new List<DamageStamp>();
-            var segs = new HashSet<int>((t.segments ?? new string[0]).Select(data.SegmentIndex).Where(i => i >= 0));
-            // Anker liegen im Körper (Knochen): zuerst auf die Haut, dann über ein Stück Abstand nach vorn verlängern
-            if (!ProjectToSkin(data, a, segs.Count > 0 ? segs : null, out var ha, out _) ||
-                !ProjectToSkin(data, b, segs.Count > 0 ? segs : null, out var hb, out _)) return new List<DamageStamp>();
-            float intensity = (float)Math.Max(0.35, Math.Min(1, 0.45 + 0.3 * Math.Log10(Math.Max(1, ratio))));
-            return Chain(data, ha, hb, segs.Count > 0 ? segs : null, scale, new DamageStamp
+            bool usePath = t.path != null && t.path.Length >= 2;
+            var names = usePath ? t.path : t.anchor?.meshes;
+            if (names == null || names.Length < 2) return new List<DamageStamp>();
+            var off = t.anchor?.offset != null && t.anchor.offset.Length == 3 ? t.anchor.offset : new float[3];
+            var segNames = (t.segments ?? new string[0]).ToList();
+            if (usePath && !segNames.Contains("Becken")) segNames.Add("Becken");   // Schultergurt endet an der Hüfte
+            var segs = new HashSet<int>(segNames.Select(data.SegmentIndex).Where(i => i >= 0));
+            var use = segs.Count > 0 ? segs : null;
+            // Anker liegen im Körper (Knochen): zuerst auf die Haut
+            var pts = new List<float[]>();
+            foreach (var name in names)
             {
-                Kind = DamageKind.Belt, HalfWidth = 0.024f / scale, Window = Window_m / scale, Intensity = intensity,
-                Depth = 0.2f, Seed = seed, Segment = t.segments?.FirstOrDefault(), Region = t.segments?.FirstOrDefault()
-            });
+                var p = SkinMarks.AnchorPoint(data, new MarkAnchor { meshes = new[] { name }, offset = usePath ? new float[3] : off }, scale);
+                if (p != null && ProjectToSkin(data, p, use, out var h, out _)) pts.Add(h);
+            }
+            float intensity = (float)Math.Max(0.35, Math.Min(1, 0.45 + 0.3 * Math.Log10(Math.Max(1, ratio))));
+            var list = new List<DamageStamp>();
+            for (int i = 0; i + 1 < pts.Count; i++)
+                list.AddRange(Chain(data, pts[i], pts[i + 1], use, scale, new DamageStamp
+                {
+                    Kind = DamageKind.Belt, HalfWidth = 0.024f / scale, Window = Window_m / scale, Intensity = intensity,
+                    Depth = 0.2f, Seed = seed + 3.1f * i, Segment = t.segments?.FirstOrDefault(), Region = t.segments?.FirstOrDefault()
+                }));
+            return list;
         }
 
         static float[] SegmentAxis(AnatomyData data, int si)

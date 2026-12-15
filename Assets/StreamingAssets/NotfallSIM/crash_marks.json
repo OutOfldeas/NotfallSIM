@@ -52,6 +52,12 @@
       1,
       -1.25,
       0
+    ],
+    "path": [
+      "left clavicle",
+      "body of sternum",
+      "right seventh costal cartilage",
+      "right hip bone"
     ]
   },
   "lapBelt": {
@@ -85,7 +91,8 @@
       1,
       0,
       0
-    ]
+    ],
+    "path": []
   },
   "patterns": [
     {

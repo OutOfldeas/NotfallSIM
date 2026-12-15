@@ -18,6 +18,8 @@ namespace NotfallSIM.Anatomy
         public string[] segments;
         public float radius_m, stretch;
         public float[] stretchAxis;
+        /// <summary>Verlauf des Gurtbands über diese Strukturen (Haut-Shader); leer: die Anker-Strukturen.</summary>
+        [System.Runtime.Serialization.OptionalField] public string[] path;
     }
 
     [Serializable]
