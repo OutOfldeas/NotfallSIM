@@ -26,7 +26,17 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 **Noch offen (gesehen)**
 - [x] Sturz 6 m (17.11., 23 Uhr, in Unity nachgemessen): Die Landelage ist zufällig (Füße voran, Seite, Rücken). Bei Seiten- und Rückenlage waren die „axialen“ Gelenkkräfte kurze Spitzen quer zur Achse (LWS 43 kN, über 3 ms nur 7 kN) — Kalkaneus/Pilon, LWK und Femur längs zählen beim Sturz jetzt nur bei Landung mit den Füßen voran; Femur längs auch nicht mehr beim Fußgänger (43 kN). Füße voran: Unterschenkel 39 kN, LWS 33 kN (3-ms-Wert 30 kN, also anhaltend) — passt zur steifbeinigen Landung mit 10,8 m/s (Rumpf ≈ 70 g); Fraktur dann sicher
 - [x] Sturz-Landemodell (15.12.): Füße voran jetzt mit gebeugter Hüfte (20°) und gebeugtem Knie (35°, `RagdollPose.Landing`) — gestreckt lief die Last nur längs durchs Bein; gebeugt gibt das Knie gegen den Kniestrecker (Muskeltonus) nach. Vierte Landelage „Gesäß voran“ (`RagdollPose.FallSitting`, Oberkörper 15° zurück): LWS längs gewertet, Beine nicht. Sandbox-Knopf „Landung: zufällig/Füße/Seite/Rücken/Gesäß“
-- [ ] Sturz-Landemodell in Unity nachmessen: Kniebeugung beim Aufsetzen, Unterschenkel-/LWS-Kraft Füße voran (vorher 39/33 kN), Gesäß voran (LWS, Becken); Vorzeichen der Beugung in der neuen Haltung
+- [x] Sturz-Landemodell in Unity nachgemessen (15.12., 23:40): Haltungen sehen richtig aus (Landung: Knie gebeugt, Arme vorn; Gesäß: Beine gestreckt nach vorn, Oberkörper zurück). Das Knie gibt nach und geht bis in die tiefe Hocke (−122…−125°, über die weiche Grenze von 109°), keine Überstreckung
+  | Fall | Unterschenkel längs | LWS längs (3 ms) | Becken Kontakt | Femur längs |
+  |---|---|---|---|---|
+  | 6 m Füße voran, vorher gestreckt | 39 kN | 33 kN (30) | – | – |
+  | 6 m Füße voran, gebeugt, entspannt | 24 kN | 29,5 kN (19,6) | 28 kN | 18 kN |
+  | 3 m Füße voran, entspannt | 18,6 kN | 22,9 kN (12,6) | 14,9 kN | 13 kN |
+  | 3 m Füße voran, angespannt | 18,8 kN | 11,5 kN (11,1) | 14,3 kN | 9,2 kN |
+  | 6 m Gesäß voran | (nicht gewertet) | 47,6 kN (36) | 39,5 kN | – |
+  Gesäß voran: zusätzlich HIC 815 (Kopf schlägt nach hinten auf), LWK-Fraktur sicher
+- [ ] Sturz: Unterschenkelkraft beim Fersenaufprall hängt kaum von der Höhe ab (3 m 18,8 kN, 6 m 24 kN) und nicht vom Muskeltonus → Spitze beim ersten Bodenkontakt von Fuß/Ferse, kein Fersenpolster (Fettpolster, ca. 1 cm) im Kontakt. Folge: Kalkaneus/Pilon schon aus 3 m sicher (real eher 30–50 %)
+- [ ] Sturz: Nach der Hocke schlägt das Gesäß auf (Becken 14–15 kN schon aus 3 m → AIS3+ 97 %); reale Landungen fangen oft mit Abrollen ab. Wer den Sturz kommen sieht, ist angespannt — Voreinstellung „angespannt“ beim Sturz erwägen
 - [ ] Wundort der Stichverletzungen ist in den Befundtexten fest vorgegeben (z. B. „4. ICR vordere Axillarlinie“), nicht aus dem Einstich
 - [ ] Gewalt: Messerstich drückt den liegenden Körper mit 3–5 kN in den Boden („Prellmarke Thorax seitlich (Bodenkontakt)“) — Wucht des Wurfs prüfen
 - [ ] Ergebnisliste der Sandbox lässt sich nach dem Crash nicht immer scrollen (Mausrad über der Liste)
