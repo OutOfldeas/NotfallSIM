@@ -41,6 +41,19 @@ namespace NotfallSIM.UI
             _scenarios = Directory.GetFiles(Path.Combine(InjuryDatabase.Root, "scenarios"), "*.json")
                 .Select(f => JsonUtility.FromJson<ScenarioDefinition>(File.ReadAllText(f))).OrderBy(s => s.title).ToList();
             _mechanisms = InjuryDatabase.LoadMechanisms();
+            _bodyIndex = System.Math.Max(0, System.Array.FindIndex(BodyComposition.BodyTypes, t => t.bmi == SessionSetup.BodyBmi));
+            if (Toolkit.UiHost.Available)
+            {
+                try { BuildToolkit(); return; }
+                catch (System.Exception e) { Debug.LogWarning("[Menü] Neue Oberfläche fehlgeschlagen, nutze die alte: " + e); }
+            }
+            BuildLegacy();
+        }
+
+        // ---------------------------------------------------------------- alte Oberfläche (uGUI), Rückfall
+
+        void BuildLegacy()
+        {
 
             var left = RuntimeUi.Panel(root, "Auswahl", Bg);
             RuntimeUi.Place(left, new Vector2(0, 0), new Vector2(0.45f, 1), new Vector2(40, 40), new Vector2(-15, -40));
@@ -84,6 +97,161 @@ namespace NotfallSIM.UI
 
             _choice = _choices.Count > 0 ? _choices[0].key : null;
             Refresh();
+        }
+
+        // ---------------------------------------------------------------- neue Oberfläche (UI Toolkit, Entwurf 16.12.2026)
+
+        UnityEngine.UIElements.VisualElement _detail, _cases, _mechTiles;
+        UnityEngine.UIElements.Label _warnTk, _bodyValue;
+        readonly List<(UnityEngine.UIElements.VisualElement el, string key, string cls)> _tkChoices = new List<(UnityEngine.UIElements.VisualElement, string, string)>();
+
+        void BuildToolkit()
+        {
+            // alte Leinwand der Szene ausblenden — nicht deaktivieren: an ihr hängt dieses Skript
+            var oldCanvas = root != null ? root.GetComponent<Canvas>() : null;
+            if (oldCanvas != null) oldCanvas.enabled = false;
+            var ns = Toolkit.UiHost.Create(null, "Hauptmenü (neu)");
+
+            // Kopfzeile
+            var header = Toolkit.Ui.Row(ns, "ns-header");
+            var logo = Toolkit.Ui.Div(header, "ns-logo");
+            Toolkit.Ui.Text(logo, "+", "ns-logo-cross");
+            Toolkit.Ui.Text(header, "NotfallSIM", "ns-h2");
+            Toolkit.Ui.Text(header, "Polytrauma-Simulator für den Schockraum", "ns-header-sub");
+            Toolkit.Ui.Div(header, "ns-spacer");
+            Toolkit.Ui.Button(header, "Unfall-Sandbox", OpenSandbox);
+
+            // Inhalt: Fälle links, ausgewählter Fall rechts
+            var main = Toolkit.Ui.Row(ns);
+            main.style.flexGrow = 1; main.style.paddingLeft = 32; main.style.paddingRight = 32; main.style.paddingTop = 28; main.style.paddingBottom = 28;
+
+            var left = new UnityEngine.UIElements.ScrollView(UnityEngine.UIElements.ScrollViewMode.Vertical);
+            left.style.width = 540; left.style.flexShrink = 0; left.style.marginRight = 24;
+            main.Add(left);
+            Toolkit.Ui.Section(left, "Fälle");
+            _cases = Toolkit.Ui.Div(left);
+            foreach (var sc in _scenarios)
+            {
+                string key = "scenario:" + sc.id;
+                var card = Toolkit.Ui.Row(_cases, "ns-card");
+                card.RegisterCallback<UnityEngine.UIElements.ClickEvent>(_ => { _choice = key; RefreshToolkit(); });
+                var body = Toolkit.Ui.Div(card, "ns-card-body");
+                Toolkit.Ui.Text(body, sc.title, "ns-card-title");
+                Toolkit.Ui.Text(body, PatientLine(sc), "ns-card-sub");
+                if (!string.IsNullOrEmpty(sc.focus)) Toolkit.Ui.Text(card, sc.focus, "ns-tag");
+                _tkChoices.Add((card, key, "ns-card--selected"));
+            }
+            Toolkit.Ui.Gap(left, 14);
+            Toolkit.Ui.Section(left, "Zufallsfall aus Unfallmechanismus");
+            _mechTiles = Toolkit.Ui.Row(left);
+            _mechTiles.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
+            int mi = 0;
+            foreach (var m in _mechanisms.mechanisms)
+            {
+                string key = "random:" + m.id;
+                var t = new UnityEngine.UIElements.Button(() => { _choice = key; RefreshToolkit(); }) { text = m.label };
+                t.AddToClassList("ns-tile");
+                if (++mi % 3 == 0) t.AddToClassList("ns-tile--last");
+                _mechTiles.Add(t);
+                _tkChoices.Add((t, key, "ns-tile--selected"));
+            }
+
+            var right = Toolkit.Ui.Div(main, "ns-panel");
+            right.style.flexGrow = 1;
+            _detail = Toolkit.Ui.Div(right);
+            _detail.style.flexGrow = 1;
+
+            // Einstellungen für den Durchlauf
+            Toolkit.Ui.Div(right, "ns-divider");
+            var grid1 = Toolkit.Ui.Row(right); grid1.style.marginBottom = 16;
+            var a = Toolkit.Ui.Segmented(grid1, "Physiologie", new[] { "Lehrbuch (ATLS)", "Realität (Register)" },
+                () => SessionSetup.Mode == PhysiologyMode.Textbook ? 0 : 1, i => SessionSetup.Mode = i == 0 ? PhysiologyMode.Textbook : PhysiologyMode.Registry);
+            var b = Toolkit.Ui.Segmented(grid1, "CT-Standort", new[] { "Radiologie (Transport)", "Im Schockraum" },
+                () => SessionSetup.CtInTraumaRoom ? 1 : 0, i => SessionSetup.CtInTraumaRoom = i == 1);
+            Half(a.Root, true); Half(b.Root, false);
+            var grid2 = Toolkit.Ui.Row(right); grid2.style.marginBottom = 20;
+            var bodyBox = Toolkit.Ui.Div(grid2);
+            _bodyValue = Toolkit.Ui.Stepper(bodyBox, "Körperbau", () => StepBody(-1), () => StepBody(1));
+            var c = Toolkit.Ui.Segmented(grid2, "Präklinischer Zugang", new[] { "Liegt", "Keiner – im Schockraum legen" },
+                () => SessionSetup.NoPrehospitalAccess ? 1 : 0, i => SessionSetup.NoPrehospitalAccess = i == 1);
+            Half(bodyBox, true); Half(c.Root, false);
+
+            var actions = Toolkit.Ui.Row(right);
+            actions.style.alignItems = UnityEngine.UIElements.Align.Center;
+            Toolkit.Ui.Button(actions, "▶  Schockraum starten", StartTraumaRoom, "ns-btn--primary");
+            Toolkit.Ui.Button(actions, "Fall in der Unfall-Sandbox erzeugen", OpenSandbox, "ns-btn--large").style.marginLeft = 12;
+            Toolkit.Ui.Div(actions, "ns-spacer");
+            var note = Toolkit.Ui.Text(actions, "Lernsimulation, kein Medizinprodukt\nAnatomie: BodyParts3D, CC BY-SA 2.1 JP", "ns-faint");
+            note.style.unityTextAlign = TextAnchor.MiddleRight;
+            _warnTk = Toolkit.Ui.Text(right, "", "ns-small");
+            _warnTk.style.color = new Color(1f, 0.55f, 0.5f);
+            _warnTk.style.marginTop = 8;
+
+            _choice = _scenarios.Count > 0 ? "scenario:" + _scenarios[0].id : (_mechanisms.mechanisms.Length > 0 ? "random:" + _mechanisms.mechanisms[0].id : null);
+            RefreshToolkit();
+        }
+
+        static void Half(UnityEngine.UIElements.VisualElement e, bool first)
+        {
+            e.style.flexGrow = 1; e.style.flexBasis = 0;
+            if (first) e.style.marginRight = 24;
+        }
+
+        void StepBody(int d)
+        {
+            int n = BodyComposition.BodyTypes.Length;
+            _bodyIndex = ((_bodyIndex + d) % n + n) % n;
+            SessionSetup.BodyBmi = BodyComposition.BodyTypes[_bodyIndex].bmi;
+            RefreshToolkit();
+        }
+
+        static string PatientLine(ScenarioDefinition s) =>
+            $"{s.patient.age} J., {(s.patient.sex == "female" ? "weiblich" : "männlich")}, {s.patient.weight_kg:0} kg" + (s.patient.betaBlocker ? " · Betablocker" : "");
+
+        void RefreshToolkit()
+        {
+            foreach (var c in _tkChoices) Toolkit.Ui.SetSelected(c.el, c.cls, c.key == _choice);
+            if (_bodyValue != null) _bodyValue.text = BodyComposition.BodyTypes[_bodyIndex].label;
+            _detail.Clear();
+            if (_choice == null) return;
+            if (_choice.StartsWith("scenario:"))
+            {
+                var s = _scenarios.First(x => "scenario:" + x.id == _choice);
+                double w = SessionSetup.BodyBmi > 0 ? BodyComposition.WeightForBmi(SessionSetup.BodyBmi, s.patient.height_cm) : s.patient.weight_kg;
+                Toolkit.Ui.Text(_detail, "AUSGEWÄHLTER FALL", "ns-eyebrow");
+                Toolkit.Ui.Gap(_detail, 8);
+                Toolkit.Ui.Text(_detail, s.title, "ns-h1");
+                Toolkit.Ui.Gap(_detail, 10);
+                Toolkit.Ui.Text(_detail, s.description, "ns-text");
+                Toolkit.Ui.Gap(_detail, 16);
+                var chips = Toolkit.Ui.Row(_detail);
+                chips.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
+                foreach (var ch in new[] { s.patient.age + " J.", s.patient.sex == "female" ? "weiblich" : "männlich", $"{w:0} kg · {s.patient.height_cm:0} cm",
+                                           BodyComposition.Describe(w, s.patient.height_cm, s.patient.age, s.patient.sex != "female") }
+                         .Concat(s.patient.betaBlocker ? new[] { "Betablocker" } : new string[0]))
+                    Toolkit.Ui.Text(chips, ch, "ns-chip");
+                Toolkit.Ui.Gap(_detail, 12);
+                Toolkit.Ui.Section(_detail, "Lernziele");
+                foreach (var g in s.learningGoals ?? new string[0]) Toolkit.Ui.Bullet(_detail, g);
+            }
+            else
+            {
+                var m = _mechanisms.mechanisms.First(x => "random:" + x.id == _choice);
+                Toolkit.Ui.Text(_detail, "ZUFALLSFALL", "ns-eyebrow");
+                Toolkit.Ui.Gap(_detail, 8);
+                Toolkit.Ui.Text(_detail, m.label, "ns-h1");
+                Toolkit.Ui.Gap(_detail, 10);
+                Toolkit.Ui.Text(_detail, "Patient, Verletzungsmuster und präklinischer Blutverlust werden bei jedem Start neu gewürfelt. " +
+                                         "Welche Verletzungen vorliegen, zeigt erst das Debriefing — leite sie aus Mechanismus, Untersuchung und Bildgebung ab.", "ns-text");
+            }
+        }
+
+        void OpenSandbox()
+        {
+            // gewählten Zufallsfall-Mechanismus in der Sandbox vorwählen
+            string m = _choice != null && _choice.StartsWith("random:") ? _choice.Substring(7) : null;
+            SessionSetup.SandboxMechanism = m == "messerangriff" ? "gewalt" : m;
+            Load(SessionSetup.CrashScene);
         }
 
         void AddChoice(Transform parent, string label, string key)
@@ -135,8 +303,10 @@ namespace NotfallSIM.UI
         {
             if (!Application.CanStreamedLevelBeLoaded(scene))
             {
-                _warning.text = $"Szene „{scene}“ fehlt in der Build-Liste. Im Editor: NotfallSIM › Alle Szenen erstellen " +
-                                "oder NotfallSIM › Szenen in Build-Liste eintragen.";
+                string msg = $"Szene „{scene}“ fehlt in der Build-Liste. Im Editor: NotfallSIM › Alle Szenen erstellen " +
+                             "oder NotfallSIM › Szenen in Build-Liste eintragen.";
+                if (_warning != null) _warning.text = msg;
+                if (_warnTk != null) _warnTk.text = msg;
                 return;
             }
             SceneManager.LoadScene(scene);

@@ -1,6 +1,7 @@
 {
   "id": "pkw_spannungspneu",
   "title": "PKW-Unfall mit Thoraxtrauma",
+  "focus": "Spannungspneu",
   "description": "45-jähriger PKW-Fahrer, Frontalkollision mit ca. 50 km/h, Gurt angelegt, Airbag ausgelöst. Bei Übergabe wach, klagt über Schmerzen links thorakal. Präklinisch stabil.",
   "mechanism": "Frontalkollision, Gurt- und Lenkradanprall links thorakal",
   "patient": {

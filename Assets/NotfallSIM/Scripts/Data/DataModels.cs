@@ -151,6 +151,8 @@ namespace NotfallSIM.Data
     {
         public string id;
         public string title;
+        /// <summary>Lernschwerpunkt in zwei, drei Worten (Marke im Hauptmenü).</summary>
+        [System.Runtime.Serialization.OptionalField] public string focus;
         public string description;
         public string mechanism;
         public PatientProfile patient;

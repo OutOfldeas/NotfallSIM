@@ -1,0 +1,172 @@
+/* NotfallSIM — Oberfläche „klinisch-modern“ (Entwurf vom 16.12.2026, Design-Canvas „NotfallSIM – neue Oberfläche“).
+   Maße in px bei 1440 × 900 (PanelSettings skaliert auf die Fenstergröße). */
+
+/* Variablen am Wurzelelement der Oberfläche (die Stilvorlage hängt dort, nicht am Panel) */
+.ns-root {
+    --bg: #0B0F14;
+    --bg-raised: #0E131A;
+    --surface: #121821;
+    --surface-2: #1B2431;
+    --line: #1E2733;
+    --line-strong: #243041;
+    --text: #E7ECF3;
+    --text-2: #C9D3E0;
+    --muted: #95A3B5;
+    --faint: #7D8A9C;
+    --accent: #F59E3B;
+    --accent-ink: #1A1108;
+    --accent-soft: #2A1C0E;
+    --warn: #FFD166;
+    --danger: #F2545B;
+    --ok: #3DDC84;
+}
+
+.ns-root {
+    flex-grow: 1;
+    width: 100%; height: 100%;
+    background-color: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+}
+
+/* ---- Text */
+.ns-h1 { font-size: 30px; -unity-font-style: bold; color: var(--text); white-space: normal; margin: 0; }
+.ns-h2 { font-size: 19px; -unity-font-style: bold; color: var(--text); }
+.ns-label { font-size: 12px; -unity-font-style: bold; color: var(--muted); letter-spacing: 1px; margin-bottom: 8px; }
+.ns-text { font-size: 15px; color: var(--text-2); white-space: normal; }
+.ns-small { font-size: 13px; color: var(--muted); white-space: normal; }
+.ns-faint { font-size: 12px; color: var(--faint); white-space: normal; }
+.ns-eyebrow { font-size: 12px; -unity-font-style: bold; color: var(--accent); letter-spacing: 1px; }
+
+/* ---- Kopfzeile */
+.ns-header {
+    height: 64px;
+    flex-direction: row;
+    align-items: center;
+    padding-left: 32px; padding-right: 32px;
+    border-bottom-width: 1px; border-color: var(--line);
+    flex-shrink: 0;
+}
+.ns-logo { width: 28px; height: 28px; border-radius: 7px; background-color: var(--danger); margin-right: 12px; align-items: center; justify-content: center; }
+.ns-logo-cross { font-size: 20px; -unity-font-style: bold; color: #FFFFFF; -unity-text-align: middle-center; }
+.ns-header-sub { font-size: 13px; color: var(--muted); margin-left: 12px; padding-left: 12px; border-left-width: 1px; border-color: var(--line-strong); }
+.ns-spacer { flex-grow: 1; }
+
+/* ---- Knöpfe */
+.ns-btn {
+    height: 40px;
+    padding-left: 16px; padding-right: 16px;
+    margin: 0 0 0 8px;
+    border-radius: 8px;
+    border-width: 1px; border-color: var(--line-strong);
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--text-2);
+    font-size: 14px;
+    -unity-text-align: middle-center;
+    transition-property: background-color, border-color;
+    transition-duration: 0.12s;
+}
+.ns-btn:hover { background-color: var(--surface-2); }
+.ns-btn--primary {
+    height: 52px; padding-left: 28px; padding-right: 28px; margin-left: 0;
+    border-radius: 12px; border-width: 0;
+    background-color: var(--accent); color: var(--accent-ink);
+    font-size: 16px; -unity-font-style: bold;
+}
+.ns-btn--primary:hover { background-color: #FFB04F; }
+.ns-btn--large { height: 52px; border-radius: 12px; font-size: 15px; padding-left: 22px; padding-right: 22px; }
+.ns-btn--danger { border-color: #5A2A2E; background-color: #2A1517; color: #FFB4B8; -unity-font-style: bold; }
+
+/* ---- Karten (Fälle, Mechanismen) */
+.ns-card {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 68px;
+    padding: 12px 16px;
+    margin: 0 0 8px 0;
+    border-radius: 12px;
+    border-width: 1px; border-color: var(--line);
+    background-color: var(--surface);
+    transition-property: background-color, border-color;
+    transition-duration: 0.12s;
+}
+.ns-card:hover { border-color: var(--line-strong); background-color: #151C26; }
+.ns-card--selected, .ns-card--selected:hover { border-color: var(--accent); background-color: var(--accent-soft); }
+.ns-card-title { font-size: 15px; -unity-font-style: bold; color: var(--text); white-space: normal; }
+.ns-card-sub { font-size: 13px; color: var(--muted); margin-top: 3px; white-space: normal; }
+.ns-card-body { flex-shrink: 1; flex-grow: 1; margin-right: 12px; }
+
+.ns-tile {
+    width: 32%; min-height: 52px;
+    margin: 0 2% 8px 0;
+    padding: 8px 12px;
+    border-radius: 10px;
+    border-width: 1px; border-color: var(--line-strong);
+    background-color: var(--surface);
+    color: var(--text-2); font-size: 13px;
+    -unity-text-align: middle-left;
+    white-space: normal;
+}
+.ns-tile:hover { background-color: #151C26; }
+.ns-tile--last { margin-right: 0; }
+.ns-tile--selected, .ns-tile--selected:hover { border-color: var(--accent); background-color: var(--accent-soft); color: var(--text); }
+
+/* ---- Marken */
+.ns-tag {
+    font-size: 12px; color: var(--text-2);
+    background-color: var(--surface-2);
+    border-width: 1px; border-color: #2A3647; border-radius: 999px;
+    padding: 4px 10px;
+    flex-shrink: 0;
+}
+.ns-chip {
+    font-size: 13px; color: var(--text);
+    background-color: var(--surface-2);
+    border-radius: 8px;
+    padding: 6px 12px;
+    margin: 0 8px 8px 0;
+}
+
+/* ---- Segmentschalter */
+.ns-seg {
+    flex-direction: row;
+    background-color: var(--bg);
+    border-width: 1px; border-color: var(--line-strong); border-radius: 10px;
+    padding: 3px;
+}
+.ns-seg-item {
+    flex-grow: 1; flex-basis: 0;
+    height: 38px; margin: 0;
+    border-width: 0; border-radius: 8px;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--muted); font-size: 13px;
+    -unity-text-align: middle-center;
+}
+.ns-seg-item:hover { color: var(--text); }
+.ns-seg-item--on, .ns-seg-item--on:hover { background-color: var(--line-strong); color: #FFFFFF; -unity-font-style: bold; }
+
+.ns-stepper { flex-direction: row; align-items: center; background-color: var(--bg); border-width: 1px; border-color: var(--line-strong); border-radius: 10px; padding: 3px; }
+.ns-stepper-btn { width: 38px; height: 38px; margin: 0; border-width: 0; border-radius: 8px; background-color: rgba(0, 0, 0, 0); color: var(--text-2); font-size: 16px; -unity-text-align: middle-center; }
+.ns-stepper-btn:hover { background-color: var(--surface-2); }
+.ns-stepper-value { flex-grow: 1; font-size: 13px; color: #FFFFFF; -unity-text-align: middle-center; }
+
+/* ---- Flächen */
+.ns-panel {
+    background-color: var(--surface);
+    border-width: 1px; border-color: var(--line); border-radius: 16px;
+    padding: 28px 32px;
+}
+.ns-divider { height: 1px; background-color: var(--line); margin: 16px 0; flex-shrink: 0; }
+
+/* ---- Aufzählung */
+.ns-bullet-row { flex-direction: row; margin-bottom: 8px; }
+.ns-bullet { width: 6px; height: 6px; border-radius: 3px; background-color: var(--accent); margin: 7px 10px 0 0; flex-shrink: 0; }
+.ns-bullet-text { font-size: 14px; color: var(--text-2); white-space: normal; flex-shrink: 1; flex-grow: 1; }
+
+/* ---- Rollbalken dezent */
+.ns-root ScrollView #unity-content-container { padding-right: 4px; }
+.ns-root .unity-scroller--vertical { width: 8px; }
+.ns-root .unity-scroller__slider .unity-base-slider__dragger { background-color: var(--line-strong); border-width: 0; border-radius: 4px; }
+.ns-root .unity-scroller__slider .unity-base-slider__tracker { background-color: rgba(0, 0, 0, 0); border-width: 0; }
+.ns-root .unity-scroller__low-button, .ns-root .unity-scroller__high-button { display: none; }

@@ -1,6 +1,7 @@
 {
   "id": "motorrad_beckenfraktur",
   "title": "Motorradunfall mit Beckenfraktur",
+  "focus": "Hämorrhagischer Schock",
   "description": "35-jähriger Motorradfahrer, mit ca. 70 km/h gegen eine Leitplanke geprallt. Rettungszeit ca. 25 min. Bei Eintreffen wach, blass, klagt über Schmerzen im Becken und rechten Oberschenkel. Präklinisch geschätzter Blutverlust ca. 650 mL.",
   "mechanism": "Hochrasanztrauma, Anprall gegen Leitplanke, Sturz vom Motorrad",
   "patient": {

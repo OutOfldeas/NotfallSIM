@@ -1,6 +1,7 @@
 {
   "id": "pkw_polytrauma",
   "title": "Polytrauma nach Frontalkollision",
+  "focus": "Zielkonflikt Blutdruck",
   "description": "42-jähriger PKW-Fahrer, Frontalkollision mit ca. 70 km/h, nicht angeschnallt, Kopfanprall an der Windschutzscheibe. Eingeklemmt, Rettungszeit ca. 60 min. Bei Eintreffen eingetrübt (öffnet die Augen auf Ansprache), blass, Schmerzen im Becken, rechtes Bein fehlgestellt.",
   "mechanism": "Frontalkollision, ungesichert: Kopf gegen Windschutzscheibe, Knie und Becken gegen das Armaturenbrett, Thorax gegen das Lenkrad",
   "patient": {
