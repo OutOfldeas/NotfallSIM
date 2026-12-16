@@ -176,6 +176,7 @@ namespace NotfallSIM.Anatomy
                 mesh.AddBlendShapeFrame(md.Info.blendShapes[s], 100f, deltas, null, null);
             }
             mesh.SetUVs(0, new List<Vector3>(mesh.vertices)); // Ruhelage für den Haut-Shader (Poren, Marmorierung)
+            mesh.SetUVs(2, new List<Vector3>(mesh.normals));  // Normale der Ruhelage (Hautschäden: nur zugewandte Haut)
 
             var go = new GameObject("Haut");
             go.transform.SetParent(rig.Root.transform, false);
@@ -215,6 +216,7 @@ namespace NotfallSIM.Anatomy
             mesh.bindposes = bind;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
+            mesh.SetUVs(2, new List<Vector3>(mesh.normals));  // Normale der Ruhelage (Hautschäden: nur zugewandte Haut)
             var go = new GameObject("Haut");
             go.transform.SetParent(parent, false);
             var smr = go.AddComponent<SkinnedMeshRenderer>();

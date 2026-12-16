@@ -2794,8 +2794,9 @@ static class Tests
 
 
     /// <summary>Gleiche Maske wie im Haut-Shader (Strecke in der Ebene, Fenster längs der Normale).</summary>
-    static float StampCover(DamageStamp s, float[] p)
+    static float StampCover(DamageStamp s, float[] p, float[] restN = null)
     {
+        if (restN != null && restN[0] * s.Normal[0] + restN[1] * s.Normal[1] + restN[2] * s.Normal[2] < 0) return 0;   // wie der Shader
         float[] r = { p[0] - s.P0[0], p[1] - s.P0[1], p[2] - s.P0[2] };
         float[] n = s.Normal;
         float hn = r[0] * n[0] + r[1] * n[1] + r[2] * n[2];
@@ -2873,6 +2874,28 @@ static class Tests
                                          ModelPoint = Add(femur, 0, 0, 0.08f), ModelInside = femur, PartnerAxis = new float[] { 0, -1, 0.1f } };
         var tl = SkinDamage.FromCrash(data, r, new[] { along }, 0, 0, scale).Where(s => s.Kind == DamageKind.Tramline).ToList();
         Check(tl.Count > 0 && tl.All(s => { float dy = Math.Abs(s.P1[1] - s.P0[1]), dx = Math.Abs(s.P1[0] - s.P0[0]); return dy > 2 * dx; }), "Doppelstriemen nicht in Richtung des Schlägers");
+        // Zeichen der Verletzungsdatenbank (Prellmarke, Hämatom, Schürfung) als Formen: auf der Haut, keine Gegenseite
+        var vis = Load<InjuryVisualsFile>("injury_visuals.json");
+        int tc = skin.Info.submeshes[0] / 3; var adj = SkinMarks.Adjacency(skin.Info.vertexCount, skin.Indices, tc);
+        int dbStamps = 0;
+        foreach (var mk in vis.marks.Where(SkinDamage.ShaderKind))
+        {
+            var p = SkinMarks.Select(data, mk, scale, tc, nrm, adj);
+            if (p == null || p.HiddenByShorts) continue;
+            var st = SkinDamage.FromPatch(data, mk, p, scale);
+            Check(st != null, mk.id + ": keine Form");
+            if (st == null) continue;
+            dbStamps++;
+            int wrong = 0, cov = 0;
+            for (int v = 0; v < nv; v++)
+            {
+                if (StampCover(st, new[] { pos[3 * v], pos[3 * v + 1], pos[3 * v + 2] }, new[] { nrm[3 * v], nrm[3 * v + 1], nrm[3 * v + 2] }) <= 0) continue;
+                cov++;
+                if (nrm[3 * v] * st.Normal[0] + nrm[3 * v + 1] * st.Normal[1] + nrm[3 * v + 2] * st.Normal[2] < -0.2f) wrong++;
+            }
+            Check(cov > 0 && wrong == 0, $"{mk.id}: Form färbt {cov} Stellen, davon {wrong} auf der Gegenseite");
+        }
+        Check(dbStamps >= 3, $"nur {dbStamps} Zeichen der Datenbank als Formen");
         var packed = SkinDamage.Pack(stamps);
         Check(packed.Length == SkinDamage.MaxStamps * SkinDamage.Float4PerStamp * 4 && packed[0 * 20 + 3] == (float)stamps[0].Kind, "Packen");
         Check(SkinDamage.BruiseAge(0) == 0 && SkinDamage.BruiseAge(30) < SkinDamage.BruiseAge(120) && SkinDamage.BruiseAge(600) < 1, "Farbalter");

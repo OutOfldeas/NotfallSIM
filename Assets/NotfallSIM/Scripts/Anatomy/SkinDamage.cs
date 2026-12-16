@@ -282,6 +282,36 @@ namespace NotfallSIM.Anatomy
             return list;
         }
 
+        /// <summary>Arten aus injury_visuals.json, die der Haut-Shader zeichnet (statt einer Auflage).</summary>
+        public static bool ShaderKind(SkinMark m) => m != null && !m.wrap && !m.amputation && (m.kind == "prellmarke" || m.kind == "haematom" || m.kind == "schuerfung");
+
+        /// <summary>
+        /// Form für ein Zeichen der Verletzungsdatenbank am getroffenen Hautort: Halbachsen Radius (längs) und Radius/Streckung
+        /// (quer), Achse wie die Auflage (stretchAxis oder Längsachse des Segments).
+        /// </summary>
+        public static DamageStamp FromPatch(AnatomyData data, SkinMark m, SkinPatch p, float scale)
+        {
+            if (p == null || p.HitPoint == null || p.HitTriangle < 0) return null;
+            var skin = data.Meshes[0];
+            int si = SkinMarks.DominantSegment(skin.Bones, skin.Weight0, skin.Indices[3 * p.HitTriangle]);
+            var axis = m.stretchAxis != null && m.stretchAxis.Length == 3 ? Norm(m.stretchAxis) : SegmentAxis(data, si);
+            var n = Norm(p.HitNormal);
+            axis = Norm(Sub(axis, Mul(n, Dot(axis, n))));
+            float r = m.radius_m / scale, st = Math.Max(1f, m.stretch);
+            float w = r / st, half = Math.Max(0, r - w);
+            float window = Window_m / scale;
+            if (si >= 0 && data.Header.segments[si].radius > 0) window = Math.Min(window, 0.6f * data.Header.segments[si].radius);
+            bool abrasion = m.kind == "schuerfung";
+            return new DamageStamp
+            {
+                Kind = abrasion ? DamageKind.Abrasion : DamageKind.Contusion,
+                P0 = Add(p.HitPoint, axis, -half), P1 = Add(p.HitPoint, axis, half), Normal = n,
+                Slide = abrasion ? axis : new float[3], HalfWidth = w, Window = window,
+                Intensity = 1, Depth = abrasion ? 0.4f : 0, Time_s = 0, Seed = (m.id ?? "").Length * 1.37f,
+                Segment = si >= 0 ? data.Header.segments[si].name : null, Region = p.HitRegion
+            };
+        }
+
         static float[] SegmentAxis(AnatomyData data, int si)
         {
             if (si < 0) return new float[] { 0, 1, 0 };

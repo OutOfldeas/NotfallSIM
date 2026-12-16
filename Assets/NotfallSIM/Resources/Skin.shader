@@ -60,11 +60,12 @@ Shader "NotfallSIM/Skin"
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float3 rest : TEXCOORD0; };
+            // TEXCOORD2: Normale in der Ruhelage (für die Hautschäden: nur Haut, die zur Form schaut)
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float3 rest : TEXCOORD0; float3 restN : TEXCOORD2; };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float3 normalWS : TEXCOORD1;
-                float3 rest : TEXCOORD2; float fog : TEXCOORD3;
+                float3 rest : TEXCOORD2; float fog : TEXCOORD3; float3 restN : TEXCOORD4;
             };
 
             Varyings vert (Attributes i)
@@ -74,6 +75,7 @@ Shader "NotfallSIM/Skin"
                 o.positionCS = p.positionCS; o.positionWS = p.positionWS;
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.rest = i.rest;
+                o.restN = i.restN;
                 o.fog = ComputeFogFactor(p.positionCS.z);
                 return o;
             }
@@ -98,7 +100,7 @@ Shader "NotfallSIM/Skin"
 
             struct Damage { float er, hb, ab, abDepth, dots, shreds, wet, height; };
 
-            void EvalDamage(float3 rest, inout Damage dm)
+            void EvalDamage(float3 rest, float3 restN, inout Damage dm)
             {
                 int count = (int)_DamageCount;
                 [loop] for (int i = 0; i < count; i++)
@@ -110,6 +112,9 @@ Shader "NotfallSIM/Skin"
                     float3 r = rest - A.xyz;
                     float hn = dot(r, n);
                     if (abs(hn) > C.w) continue;
+                    // Gegenseite (z. B. Innenseite des Oberarms neben einer Prellmarke am Brustkorb) bleibt frei
+                    float facing = dot(restN, n);
+                    if (dot(restN, restN) > 0.25 && facing < 0) continue;
                     float3 rp = r - hn * n;
                     float3 sg = B.xyz - A.xyz; sg -= dot(sg, n) * n;
                     float l2 = dot(sg, sg);
@@ -172,14 +177,14 @@ Shader "NotfallSIM/Skin"
                         float depth = E.y * (0.55 + 0.45 * s2) * smoothstep(1.0, 0.2, e);
                         float dots = step(0.86, hash3(floor(rest * 650) + seed)) * m * saturate(depth * 1.6);
                         float shred = smoothstep(0.65, 0.92, e) * (1 - smoothstep(0.92, 1.12, e)) * step(0.55, vnoise(rest * 320 + seed));
-                        dm.ab = max(dm.ab, cov * fade);
-                        dm.abDepth = max(dm.abDepth, depth * fade);
-                        dm.dots = max(dm.dots, dots * fade);
-                        dm.shreds = max(dm.shreds, shred * fade);
-                        dm.er = max(dm.er, saturate(1.4 - e) * 0.6 * fade);  // Randrötung
+                        dm.ab = max(dm.ab, cov * inten);
+                        dm.abDepth = max(dm.abDepth, depth * inten);
+                        dm.dots = max(dm.dots, dots * inten);
+                        dm.shreds = max(dm.shreds, shred * inten);
+                        dm.er = max(dm.er, saturate(1.4 - e) * 0.6 * inten);  // Randrötung
                         float dry = saturate((_DamageAgeMin + since / 60) / 120);
-                        dm.wet = max(dm.wet, cov * (1 - dry) * (0.4 + 0.6 * depth));
-                        dm.height -= (0.0005 * depth + 0.00025 * s2) * cov;  // Oberhaut fehlt, Rillen
+                        dm.wet = max(dm.wet, cov * inten * (1 - dry) * (0.4 + 0.6 * depth));
+                        dm.height -= (0.0005 * depth + 0.00025 * s2) * cov * inten;  // Oberhaut fehlt, Rillen
                     }
                 }
             }
@@ -237,7 +242,7 @@ Shader "NotfallSIM/Skin"
 
                 // Hautschäden
                 Damage dm = (Damage)0;
-                if (_DamageCount > 0) EvalDamage(i.rest, dm);
+                if (_DamageCount > 0) EvalDamage(i.rest, normalize(i.restN + 1e-6), dm);
                 // Rötung (Hyperämie) sofort, Hämatom frisch dunkelrot-violett, nach Stunden blauviolett (Desoxygenierung)
                 albedo = lerp(albedo, albedo * half3(0.97, 0.52, 0.5), saturate(dm.er) * 0.7);
                 float ageB = 1 - exp(-_DamageAgeMin / 65);

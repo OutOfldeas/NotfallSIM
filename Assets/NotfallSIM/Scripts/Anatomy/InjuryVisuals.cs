@@ -21,6 +21,7 @@ namespace NotfallSIM.Anatomy
 
         class Mark
         {
+            public DamageStamp Stamp; public float StampWidth;   // vom Haut-Shader gezeichnet (statt Auflage)
             public SkinMark Def; public MarkKind Kind;
             public SkinnedMeshRenderer Overlay; public MaterialPropertyBlock Mpb;
             public int Shape = -1; public double ShapeVolume_mL;
@@ -73,6 +74,8 @@ namespace NotfallSIM.Anatomy
         /// Prellungen und Schürfungen.</summary>
         public static List<DamageStamp> PendingDamage;
         Renderer _damageSkin;
+        readonly List<DamageStamp> _stamps = new List<DamageStamp>();
+        bool _stampsDirty;
         static readonly Dictionary<string, List<string>> _extraFindings = new Dictionary<string, List<string>>();
 
         /// <summary>Befundtexte der Crash-Zeichen je Körperregion (für die Untersuchung).</summary>
@@ -133,12 +136,7 @@ namespace NotfallSIM.Anatomy
                     if (!l.Contains(cm.Finding)) l.Add(cm.Finding);
                 }
                 PendingCrashMarks = null;
-                if (shaderMarks)
-                {
-                    _damageSkin = rig.Skin;
-                    SkinDamageView.Apply(_damageSkin, PendingDamage);
-                    SkinDamageView.SetTime(_damageSkin, 1e6f, 0);
-                }
+                if (shaderMarks) _stamps.AddRange(PendingDamage);
             }
             PendingDamage = null;
 
@@ -194,7 +192,9 @@ namespace NotfallSIM.Anatomy
                     mk.Shape = mesh.GetBlendShapeIndex("Schwellung " + m.id);
                     mk.ShapeVolume_mL = m.swellingFromLoss ? NominalLoss(m.injuryId) : m.swelling_mL;
                 }
-                if (mk.Kind != null && p.Triangles.Length > 0)
+                var stamp = SkinDamageView.Supports(rig.Skin) && SkinDamage.ShaderKind(m) && !p.HiddenByShorts ? SkinDamage.FromPatch(data, m, p, rig.Scale) : null;
+                if (stamp != null) { mk.Stamp = stamp; mk.StampWidth = stamp.HalfWidth; stamp.Intensity = 0; _stamps.Add(stamp); }
+                else if (mk.Kind != null && p.Triangles.Length > 0)
                     mk.Overlay = BuildSkinned("Verletzung " + m.id, p.Pos, p.Nrm, p.RFalloff, SkinMarks.Colors(mk.Kind, p), p.Src, p.W,
                                               p.Triangles, mesh, mk.Kind, (_file.surfaceOffset_m > 0 ? _file.surfaceOffset_m : 0.0006f) * (1 + mk.Kind.layer) / rig.Scale);
                 if (m.bleeding) mk.Bleed = MakeBleeding(m, p.HitPoint, p.HitNormal, SegmentAt(skin, p.Vertices.Length > 0 ? p.Vertices[0] : 0));
@@ -203,6 +203,14 @@ namespace NotfallSIM.Anatomy
                 _marks.Add(mk);
             }
             foreach (var mk in _marks) if (mk.Bleed != null && mk.Bleed.Owner == null) { mk.Bleed.Owner = mk; UpdatePoolPlacement(mk.Bleed); }
+            if (_stamps.Count > 0 && SkinDamageView.Supports(rig.Skin))
+            {
+                _damageSkin = rig.Skin;
+                var keep = SkinDamage.Limit(_stamps);
+                _stamps.Clear(); _stamps.AddRange(keep);
+                SkinDamageView.Apply(_damageSkin, _stamps);
+                SkinDamageView.SetTime(_damageSkin, 1e6f, 0);
+            }
         }
 
         /// <summary>Nach einer Umlagerung: Rinnsale neu nach der Schwerkraft verlegen (Fortschritt bleibt), Lachen neu platzieren.</summary>
@@ -622,6 +630,7 @@ namespace NotfallSIM.Anatomy
             bool xray = _xray != null && _xray();
             var skin = _rig.Skin;
             // Hautschäden altern mit (präklinische Zeit + Szenariozeit): Hämatom dunkler und bläulicher, Schürfung trocknet
+            if (_damageSkin != null && _stampsDirty) { SkinDamageView.Apply(_damageSkin, _stamps); _stampsDirty = false; }
             if (_damageSkin != null)
                 SkinDamageView.SetTime(_damageSkin, 1e6f, (float)((t + (_file.drying != null ? _file.drying.preArrivalAge_min * 60 : 0)) / 60));
 
@@ -635,6 +644,12 @@ namespace NotfallSIM.Anatomy
                     double w = !started ? 0 : m.Def.swellingFromLoss
                         ? 100 * eng.InjuryBloodLoss_mL(m.Def.injuryId) / m.ShapeVolume_mL : 100 * amount;
                     skin.SetBlendShapeWeight(m.Shape, Mathf.Clamp((float)w, 0, 100));
+                }
+                if (m.Stamp != null)
+                {
+                    // wächst mit der Ausprägung (Hämatom mit dem Blutverlust): Stärke und Größe
+                    float a = (float)amount, w = m.StampWidth * (0.45f + 0.55f * Mathf.Sqrt(a));
+                    if (Mathf.Abs(m.Stamp.Intensity - a) > 0.01f || Mathf.Abs(m.Stamp.HalfWidth - w) > 1e-4f) { m.Stamp.Intensity = a; m.Stamp.HalfWidth = w; _stampsDirty = true; }
                 }
                 if (m.Overlay != null)
                 {
