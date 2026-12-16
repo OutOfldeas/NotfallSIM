@@ -297,7 +297,7 @@ namespace NotfallSIM.Crash
                 double pick = rng.Next();
                 if (pick >= d.Probability || chosen.Any(c => c.injuryId == d.InjuryId)) continue;
                 if (ScenarioGenerator.Conflicts(mechDb, chosen, d.InjuryId)) continue;
-                chosen.Add(new ScenarioInjury { injuryId = d.InjuryId, severity = ScenarioGenerator.Round2(Math.Max(0.1, Math.Min(1, d.Severity))), onsetTime_s = 0 });
+                chosen.Add(new ScenarioInjury { injuryId = d.InjuryId, severity = ScenarioGenerator.Round2(Math.Max(0.1, Math.Min(1, d.Severity))), onsetTime_s = 0, texts = d.Texts });
             }
 
             var mech = mechDb.mechanisms.FirstOrDefault(m => m.id == setup.MechanismId);

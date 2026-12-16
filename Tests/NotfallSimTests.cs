@@ -100,6 +100,7 @@ static class Tests
         Run("Verformbares Fahrzeug (Punkte und Balken): Fließen, Energie, Kennlinie, Zelle, versetzter Anprall, Haut", SoftBodyChecks);
         Run("Zielen auf die Haut (Strahl gegen Dreiecksnetz)", MeshPickChecks);
         Run("Stichkanal: getroffene Strukturen aus dem Anatomiemodell", StabChannelChecks);
+        Run("Wundort aus dem Einstich: Zwischenrippenraum, Orientierungslinie, Bauchregion, Oberschenkel", WoundSiteChecks);
         Run("Gelenkanschläge: Winkel aus der Drehung, Überschreitung, Überstreckung; Risiko Knie/Schulter", JointStopChecks);
         Run("Verformbares Fahrzeug in allen Modi: Dellen aus dem Knautschweg (Seite, Front, Haube), Seitenaufprall zweier Gerüste", SoftImpactChecks);
         Run("Motorrad: Gabel, Nicken über das Vorderrad, PKW-Delle in Reihe; ISO-13232-Konfigurationen", MotorcycleChecks);
@@ -1958,6 +1959,124 @@ static class Tests
         for (int i = 0; i < mesh.Count; i++) { frontMax = Math.Max(frontMax, mesh.V[3 * i + 2]); rearMin = Math.Min(rearMin, mesh.V[3 * i + 2]); }
         double len = frontMax - rearMin;
         Check(frontMax < c56.Body.WallZ + 0.05 && len < pkw.length_m - 0.35 && len > pkw.length_m - 0.9, $"Haut: Fahrzeug nach 56 km/h {len:0.00} m lang (vorher {pkw.length_m:0.00} m), nichts ragt durch die Wand");
+    }
+
+    static void WoundSiteChecks()
+    {
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        var skin = data.Meshes[0];
+        Func<string, AnatomyMeshData> mesh = n => data.Meshes.First(m => m.Info.name == n);
+        Func<AnatomyMeshData, IEnumerable<float[]>> verts = m => Enumerable.Range(0, m.Positions.Length / 3).Select(i => new[] { m.Positions[3 * i], m.Positions[3 * i + 1], m.Positions[3 * i + 2] });
+        Func<float[], float[], float[]> toSkin = (o, d) =>
+        {
+            NotfallSIM.Crash.MeshPick.Raycast(skin.Positions, skin.Indices, o[0], o[1], o[2], d[0], d[1], d[2], out double t, out _, out _, out _, out _);
+            return new[] { o[0] + d[0] * (float)t, o[1] + d[1] * (float)t, o[2] + d[2] * (float)t };
+        };
+        // unabhängig: Höhe einer Rippe dort, wo sie die Linie x = const (vorn) bzw. z = const (seitlich) kreuzt
+        Func<string, Func<float[], bool>, double> ribY = (name, sel) => { var ys = verts(mesh(name)).Where(sel).Select(v => (double)v[1]).OrderBy(v => v).ToList(); return ys.Count > 0 ? ys[ys.Count / 2] : double.NaN; };
+        float czT = (verts(mesh("body of sternum")).Average(v => v[2]) + verts(mesh("sixth thoracic vertebra")).Average(v => v[2])) / 2;
+        string[] ord = { "", "first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth" };
+        // Mitte der Lücke zwischen Unterkante der oberen und Oberkante der unteren Rippe in der Projektion
+        Func<string, int, Func<float[], bool>, double> gapMid = (side, n, sel) =>
+        {
+            var up = verts(mesh($"{side} {ord[n]} rib")).Where(sel).Select(v => v[1]).ToList();
+            var lo = verts(mesh($"{side} {ord[n + 1]} rib")).Where(sel).Select(v => v[1]).ToList();
+            return (up.Min() + lo.Max()) / 2.0;
+        };
+
+        // 1) links, Medioklavikularlinie, zwischen 4. und 5. Rippe (Knorpel bzw. Rippe bei x = MCL, vorn)
+        var clav = verts(mesh("left clavicle")).ToList();
+        float mcl = -(clav.Min(v => Math.Abs(v[0])) + clav.Max(v => Math.Abs(v[0]))) / 2;
+        double y45 = gapMid("left", 4, v => Math.Abs(v[0] - mcl) < 0.006 && v[2] > czT);
+        var p1 = toSkin(new[] { mcl, (float)y45, czT }, new[] { 0f, 0f, 1f });
+        var w1 = WoundSite.Describe(data, p1, "Thorax");
+        Console.WriteLine($"        MCL links, 4./5. Rippe: {w1}");
+        Check(w1 != null && w1.Icr == 4 && w1.Ort.Contains("links") && w1.Ort.Contains("Medioklavikularlinie"), $"4. ICR links MCL erkannt ({w1})");
+        Check(w1.Durch == "den 4. ICR", "Durchtritt „den 4. ICR“");
+
+        // 2) rechts, mittlere Axillarlinie (seitlich, z = Mitte), zwischen 6. und 7. Rippe
+        double y67 = gapMid("right", 6, v => Math.Abs(v[2] - czT) < 0.006 && v[0] > 0);
+        var p2 = toSkin(new[] { 0.05f, (float)y67, czT }, new[] { 1f, 0f, 0f });
+        var w2 = WoundSite.Describe(data, p2, "Thorax");
+        Console.WriteLine($"        MAL rechts, 6./7. Rippe: {w2}");
+        Check(w2 != null && w2.Icr == 6 && w2.Ort.Contains("rechts") && w2.Ort.Contains("mittleren Axillarlinie"), $"6. ICR rechts mittlere Axillarlinie ({w2})");
+
+        // 3) Brustbein
+        var stern = verts(mesh("body of sternum")).ToList();
+        var p3 = toSkin(new[] { 0.001f, (float)stern.Average(v => v[1]), czT }, new[] { 0f, 0f, 1f });
+        var w3 = WoundSite.Describe(data, p3, "Thorax");
+        Console.WriteLine($"        Brustbein: {w3}");
+        Check(w3 != null && w3.Ort.StartsWith("über dem Brustbein in Höhe") && !w3.Ort.Contains("rechts") && w3.Durch == "das Brustbein", $"über dem Brustbein in Höhe eines ICR bzw. einer Rippe ({w3})");
+
+        // 4) Bauch: rechter Oberbauch (unterhalb der Rippen vorn, außerhalb der MCL, über dem tiefsten Punkt der 10. Rippe)
+        double sub = verts(mesh("right tenth rib")).Min(v => v[1]), crest = verts(mesh("right hip bone")).Max(v => v[1]);
+        var l2 = verts(mesh("second lumbar vertebra")).Average(v => v[2]);
+        var p4 = toSkin(new[] { 0.10f, (float)(sub + 0.01), (float)l2 + 0.05f }, new[] { 0f, 0f, 1f });
+        var w4 = WoundSite.Describe(data, p4, "Abdomen");
+        var p5 = toSkin(new[] { 0.0f, (float)((sub + crest) / 2), (float)l2 + 0.05f }, new[] { 0f, 0f, 1f });
+        var w5 = WoundSite.Describe(data, p5, "Abdomen");
+        var p6 = toSkin(new[] { 0.02f, (float)((sub + crest) / 2), (float)l2 + 0.05f }, new[] { 1f, 0f, 0f });
+        var w6 = WoundSite.Describe(data, p6, "Abdomen");
+        var p7 = toSkin(new[] { -0.06f, (float)((sub + crest) / 2), (float)l2 }, new[] { 0f, 0f, -1f });
+        var w7 = WoundSite.Describe(data, p7, "Abdomen");
+        Console.WriteLine($"        Bauch: {w4} · {w5} · {w6} · {w7}");
+        Check(w4?.Ort == "im rechten Oberbauch", $"rechter Oberbauch ({w4})");
+        Check(w5?.Ort == "periumbilikal", $"periumbilikal ({w5})");
+        Check(w6?.Ort == "in der rechten Flanke", $"rechte Flanke ({w6})");
+        Check(w7?.Ort == "in der Lendenregion links", $"Lendenregion links ({w7})");
+
+        // 5) Rücken links paravertebral auf BWK-6-Höhe
+        var t6 = verts(mesh("sixth thoracic vertebra")).ToList();
+        var p8 = toSkin(new[] { -0.045f, (float)t6.Average(v => v[1]), czT }, new[] { 0f, 0f, -1f });
+        var w8 = WoundSite.Describe(data, p8, "Thorax");
+        Console.WriteLine($"        Rücken links: {w8}");
+        Check(w8 != null && w8.Ort.Contains("links") && (w8.Ort.Contains("paravertebral") || w8.Ort.Contains("Paravertebrallinie")), $"paravertebral links ({w8})");
+
+        // 6) Oberschenkel rechts innen, proximales Drittel
+        var hipJ = data.Header.joints.First(j => j.name == "Hüfte rechts").pos; var kneeJ = data.Header.joints.First(j => j.name == "Knie rechts").pos;
+        float[] q = { hipJ[0] + (kneeJ[0] - hipJ[0]) * 0.25f, hipJ[1] + (kneeJ[1] - hipJ[1]) * 0.25f, hipJ[2] + (kneeJ[2] - hipJ[2]) * 0.25f };
+        var p9 = toSkin(q, new[] { -1f, 0f, 0f });
+        var w9 = WoundSite.Describe(data, p9, "Oberschenkel rechts");
+        Console.WriteLine($"        Oberschenkel: {w9}");
+        Check(w9?.Ort == "an der Innenseite des rechten Oberschenkels, proximales Drittel", $"Oberschenkel innen proximal ({w9})");
+
+        // 7) Lappen aus den erreichten Strukturen
+        var w10 = WoundSite.Describe(data, p1, "Thorax", new[] { new ChannelHit { Label = "Unterlappen linke Lunge", Layer = "organ" } });
+        Check(w10.Lappen == "Unterlappen", "Lungenlappen aus dem Stichkanal");
+
+        // 8) Ende zu Ende: Stich seitlich links (mittlere Axillarlinie, 6./7. Rippe) → Verletzung → Wundort → Befundtexte des Falls
+        var pl = toSkin(new[] { -0.05f, (float)gapMid("left", 6, v => Math.Abs(v[2] - czT) < 0.006 && v[0] < 0), czT }, new[] { -1f, 0f, 0f });
+        var inside = new[] { pl[0] + 0.02f, pl[1], pl[2] };   // Kontaktpunkt 2 cm unter der Haut (wie auf einer Kapsel)
+        var chan = StabChannel.TraceFromSkin(data, inside, new[] { 1f, 0f, 0f }, 0.2);
+        var im = Load<NotfallSIM.Crash.ImpactModelFile>("impact_model.json");
+        var pen = new NotfallSIM.Crash.PenetrationResult { Region = "Thorax", Segment = "Thorax", Side = -1, Depth_m = 0.12, ObjectId = "messer",
+                                                           ModelPoint = inside, ModelDir = new[] { 1f, 0f, 0f }, Channel = chan };
+        var direct = NotfallSIM.Crash.ImpactModel.Evaluate(im, null, new[] { pen }, null, () => 0.0);
+        var injDb = Load<InjuryDatabaseFile>("injuries.json");
+        Func<string, InjuryDefinition> get = id => injDb.injuries.First(x => x.id == id);
+        NotfallSIM.Crash.ImpactModel.AnnotateStabSites(direct, data, get);
+        Console.WriteLine($"        Stich links seitlich: {string.Join(" | ", direct.Select(x => x.InjuryId + ": " + x.Reason))}");
+        var thx = direct.FirstOrDefault(x => x.InjuryId == "stichverletzung_thorax_links");
+        Check(thx != null && thx.Source == pen && thx.Texts != null, "Thoraxstich: Verletzung mit Quelle und Fall-Texten");
+        var caseDef = CaseTexts.Apply(get(thx.InjuryId), thx.Texts);
+        Console.WriteLine($"        Befund: {caseDef.clinicalFindings[0]} · {caseDef.imaging.First(i => i.finding.Contains("Stichkanal")).finding}");
+        Check(caseDef.clinicalFindings[0] == "Stichwunde im 6. Zwischenrippenraum links in der mittleren Axillarlinie", $"Wundort im Befund ({caseDef.clinicalFindings[0]})");
+        Check(caseDef.imaging.Any(i => i.finding.Contains("durch den 6. ICR")) && !caseDef.imaging.Any(i => i.finding.Contains("4. ICR")), "CT: Stichkanal durch den 6. ICR");
+        string lobe = chan.FirstOrDefault(h => h.Label.Contains("lappen") && h.Label.Contains("Lunge"))?.Label.Split(' ')[0];
+        Check(lobe == null || caseDef.imaging.Any(i => i.finding.Contains("Lungenlazeration im " + lobe)), $"Lappen aus dem Stichkanal ({lobe ?? "keiner"})");
+        Check(get(thx.InjuryId).clinicalFindings[0].Contains("4. Zwischenrippenraum"), "Datenbank selbst unverändert");
+        // alle Ortsstellen der Datenbank kommen in den Texten ihrer Verletzung vor
+        foreach (var def in injDb.injuries.Where(x => x.siteTexts != null))
+            foreach (var st in def.siteTexts)
+            {
+                var all = (def.clinicalFindings ?? new string[0]).Concat((def.dynamicFindings ?? new DynamicFinding[0]).Select(x => x.text))
+                          .Concat((def.imaging ?? new ImagingFinding[0]).SelectMany(x => new[] { x.finding ?? "", x.resolvedFinding ?? "" }));
+                Check(all.Any(t => t.Contains(st.find)), $"{def.id}: Ortsstelle „{st.find}“ kommt vor");
+            }
     }
 
     static void StabChannelChecks()

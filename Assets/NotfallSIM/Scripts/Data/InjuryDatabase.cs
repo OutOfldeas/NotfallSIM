@@ -63,6 +63,16 @@ namespace NotfallSIM.Data
 
         public IEnumerable<InjuryDefinition> All => _byId.Values;
 
+        /// <summary>Fallbezogene Befundtexte (Wundort aus der Simulation) in diese Datenbank-Instanz übernehmen. Jede Sitzung lädt
+        /// ihre eigene Instanz, daher bleibt die Änderung auf diesen Fall beschränkt.</summary>
+        public void ApplyCaseTexts(ScenarioDefinition scenario)
+        {
+            if (scenario?.injuries == null) return;
+            foreach (var si in scenario.injuries)
+                if (si.texts != null && si.texts.Length > 0 && _byId.TryGetValue(si.injuryId, out var def))
+                    _byId[si.injuryId] = CaseTexts.Apply(def, si.texts);
+        }
+
         public static ScenarioDefinition LoadScenario(string scenarioId)
         {
             string json = File.ReadAllText(Path.Combine(Root, "scenarios", scenarioId + ".json"));

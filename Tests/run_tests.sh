@@ -13,6 +13,7 @@ mcs -nologo -warnaserror- \
     -out:"$OUT/tests.exe" \
     $SCRIPTS/Core/*.cs \
     $SCRIPTS/Data/DataModels.cs \
+    $SCRIPTS/Data/CaseTexts.cs \
     $SCRIPTS/Data/ScenarioGenerator.cs \
     $SCRIPTS/Data/Examination.cs \
     $SCRIPTS/Data/DiagnosisEvaluation.cs \
@@ -31,6 +32,7 @@ mcs -nologo -warnaserror- \
     $SCRIPTS/Anatomy/SkinDamage.cs \
     $SCRIPTS/Anatomy/BoneFracture.cs \
     $SCRIPTS/Anatomy/StabChannel.cs \
+    $SCRIPTS/Anatomy/WoundSite.cs \
     $SCRIPTS/Crash/InjuryRisk.cs \
     $SCRIPTS/Crash/OrganMechanics.cs \
     $SCRIPTS/Crash/MuscleTone.cs \

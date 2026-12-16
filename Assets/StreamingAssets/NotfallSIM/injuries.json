@@ -1599,6 +1599,12 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "im linken Oberbauch",
+          "template": "{ort}"
+        }
       ]
     },
     {
@@ -2277,6 +2283,21 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "im 4. Zwischenrippenraum links vordere Axillarlinie",
+          "template": "{ort}"
+        },
+        {
+          "find": "mit Stichkanal durch den 4. ICR",
+          "template": "mit Stichkanal durch {durch}",
+          "fallback": "mit Stichkanal durch die Brustwand"
+        },
+        {
+          "find": "Lungenlazeration im Oberlappen",
+          "template": "Lungenlazeration im {lappen}"
+        }
       ]
     },
     {
@@ -2477,6 +2498,21 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "im 4. Zwischenrippenraum rechts vordere Axillarlinie",
+          "template": "{ort}"
+        },
+        {
+          "find": "mit Stichkanal durch den 4. ICR",
+          "template": "mit Stichkanal durch {durch}",
+          "fallback": "mit Stichkanal durch die Brustwand"
+        },
+        {
+          "find": "Lungenlazeration im Oberlappen",
+          "template": "Lungenlazeration im {lappen}"
+        }
       ]
     },
     {
@@ -2624,6 +2660,12 @@
           "untilTag": "intervention:HemorrhageControl:Spleen,Liver",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "im rechten Oberbauch",
+          "template": "{ort}"
+        }
       ]
     },
     {
@@ -2724,6 +2766,12 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "an der Innenseite des rechten Oberschenkels",
+          "template": "{ort}"
+        }
       ]
     },
     {
@@ -2823,6 +2871,12 @@
           "requiresTagDelay_s": 0,
           "untilTag": "",
           "untilTagDelay_s": 0
+        }
+      ],
+      "siteTexts": [
+        {
+          "find": "an der Innenseite des linken Oberschenkels",
+          "template": "{ort}"
         }
       ]
     },
@@ -3368,6 +3422,12 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "Stichwunde am Thorax",
+          "template": "Stichwunde {ort}"
+        }
       ]
     },
     {
@@ -3526,6 +3586,12 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "Stichwunde in der Flanke rechts",
+          "template": "Stichwunde {ort}"
+        }
       ]
     },
     {
@@ -3683,6 +3749,12 @@
           "requiresTagDelay_s": 0,
           "untilTag": "",
           "untilTagDelay_s": 0
+        }
+      ],
+      "siteTexts": [
+        {
+          "find": "Stichwunde in der Flanke links",
+          "template": "Stichwunde {ort}"
         }
       ]
     },
@@ -3882,6 +3954,12 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "Stichwunde am oberen Thorax bzw. in der Thoraxapertur",
+          "template": "Stichwunde {ort}"
+        }
       ]
     },
     {
@@ -4080,6 +4158,12 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "Stichwunde am oberen Thorax bzw. in der Thoraxapertur",
+          "template": "Stichwunde {ort}"
+        }
       ]
     },
     {
@@ -4234,6 +4318,12 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "Stichwunde am Bauch",
+          "template": "Stichwunde {ort}"
+        }
       ]
     },
     {
@@ -4366,6 +4456,12 @@
           "untilTag": "",
           "untilTagDelay_s": 0
         }
+      ],
+      "siteTexts": [
+        {
+          "find": "Stichwunde seitlich am Hals rechts",
+          "template": "Stichwunde {ort}"
+        }
       ]
     },
     {
@@ -4497,6 +4593,12 @@
           "requiresTagDelay_s": 900,
           "untilTag": "",
           "untilTagDelay_s": 0
+        }
+      ],
+      "siteTexts": [
+        {
+          "find": "Stichwunde seitlich am Hals links",
+          "template": "Stichwunde {ort}"
         }
       ]
     },

@@ -212,6 +212,10 @@ namespace NotfallSIM.Crash
         public string InjuryId;
         public double Probability, Severity;
         public string Reason;
+        /// <summary>Stich, aus dem die Verletzung folgt (Wundort), sonst null.</summary>
+        public PenetrationResult Source;
+        /// <summary>Fallbezogene Befundtexte (Wundort statt Beispielort), siehe <see cref="AnnotateStabSites"/>.</summary>
+        public Data.TextReplacement[] Texts;
         public override string ToString() => $"{InjuryId} {Probability:P0} ({Reason})";
     }
 
@@ -588,6 +592,27 @@ namespace NotfallSIM.Crash
         /// Direkte Verletzungen: Schädelfraktur (Kraft und Fläche), Röhrenknochen (Biegemoment), Rippen (Kompression nach Kroell),
         /// Stichkanäle (Tiefe hinter der Körperwand). <paramref name="draw"/> liefert Zufallszahlen 0..1 (reproduzierbar).
         /// </summary>
+        /// <summary>
+        /// Wundort je Stichverletzung aus dem Einstich (Anatomiemodell): Befundtexte des Falls bekommen den berechneten Ort statt des
+        /// Beispielorts aus injuries.json (siteTexts), der Grund nennt ihn. Ohne Modell oder Einstich bleibt alles, wie es ist.
+        /// </summary>
+        public static void AnnotateStabSites(IEnumerable<DirectInjury> direct, Anatomy.AnatomyData anatomy, Func<string, Data.InjuryDefinition> getDef)
+        {
+            if (direct == null || anatomy == null) return;
+            foreach (var d in direct)
+            {
+                var pen = d.Source;
+                if (pen?.ModelPoint == null) continue;
+                var entry = Anatomy.StabChannel.SkinEntry(anatomy, pen.ModelPoint, pen.ModelDir);
+                var site = Anatomy.WoundSite.Describe(anatomy, entry, pen.Region, pen.Reached);
+                if (site == null) continue;
+                Data.InjuryDefinition def = null;
+                try { def = getDef?.Invoke(d.InjuryId); } catch (KeyNotFoundException) { }
+                d.Texts = Data.CaseTexts.Build(def, new Dictionary<string, string> { { "ort", site.Ort }, { "durch", site.Durch }, { "lappen", site.Lappen } });
+                if (!d.Reason.Contains("Einstich ")) d.Reason += $", Einstich {site.Ort}";
+            }
+        }
+
         public static List<DirectInjury> Evaluate(ImpactModelFile m, IEnumerable<BluntContact> blunt, IEnumerable<PenetrationResult> penetrations, Func<double> draw)
             => Evaluate(m, blunt, penetrations, null, draw);
 
@@ -595,12 +620,17 @@ namespace NotfallSIM.Crash
                                                   IEnumerable<CutResult> cuts, Func<double> draw)
         {
             var result = new List<DirectInjury>();
+            PenetrationResult source = null;   // gesetzt, solange ein Stich ausgewertet wird
             Action<string, double, double, string> add = (id, p, sev, why) =>
             {
                 if (string.IsNullOrEmpty(id) || p <= 0.005) return;
                 var old = result.FirstOrDefault(x => x.InjuryId == id);
-                if (old == null) result.Add(new DirectInjury { InjuryId = id, Probability = Math.Min(1, p), Severity = sev, Reason = why });
-                else { old.Probability = 1 - (1 - old.Probability) * (1 - Math.Min(1, p)); old.Severity = Math.Max(old.Severity, sev); old.Reason += "; " + why; }
+                if (old == null) result.Add(new DirectInjury { InjuryId = id, Probability = Math.Min(1, p), Severity = sev, Reason = why, Source = source });
+                else
+                {
+                    old.Probability = 1 - (1 - old.Probability) * (1 - Math.Min(1, p)); old.Severity = Math.Max(old.Severity, sev); old.Reason += "; " + why;
+                    if (old.Source == null) old.Source = source;
+                }
             };
             foreach (var b in blunt ?? new BluntContact[0])
             {
@@ -627,6 +657,7 @@ namespace NotfallSIM.Crash
             }
             foreach (var pen in penetrations ?? new PenetrationResult[0])
             {
+                source = pen;
                 var rule = PenetrationRule(m, pen.Region);
                 if (pen.Channel != null)
                 {
@@ -664,6 +695,7 @@ namespace NotfallSIM.Crash
                 double extra = Math.Min(1, (pen.Depth_m - rule.wall_m - Math.Max(0, pen.FatExtra_m)) / 0.08);
                 add(id, p, 0.5 + 0.4 * extra, $"Stichkanal {pen.Region} {pen.Depth_m * 100:0} cm tief" + (pen.BonePierced ? " durch die Rippe" : "") + (pen.Embedded ? " (Fremdkörper steckt)" : ""));
             }
+            source = null;
             foreach (var c in cuts ?? new CutResult[0])
             {
                 var rule = m.cutting?.rules?.FirstOrDefault(r => c.Segment != null && c.Segment.StartsWith(r.segmentPrefix));

@@ -146,6 +146,7 @@ namespace NotfallSIM.Simulation
                 Scenario = ScenarioGenerator.Generate(InjuryDatabase.LoadMechanisms(), randomMechanism, Database.All, seed);
                 Debug.Log($"[Sim] Zufallsszenario {Scenario.id}: {Scenario.expectedCourse}");
             }
+            Database.ApplyCaseTexts(Scenario);   // Wundort aus der Simulation statt Beispielort (Stichverletzungen)
             if (Scenario.defaultTimeScale > 0) timeScale = (float)Scenario.defaultTimeScale;
             if (SessionSetup.Active && Scenario.patient != null && !fromCrash)
             {

@@ -485,6 +485,8 @@ namespace NotfallSIM.Crash
             }
 
             var db = InjuryDatabase.Load();
+            // Wundort aus dem Einstich in die Befundtexte des Falls (statt „4. ICR vordere Axillarlinie“ aus der Datenbank)
+            ImpactModel.AnnotateStabSites(direct, _rig.Penetrations?.Anatomy, db.Get);
             var mech = InjuryDatabase.LoadMechanisms();
             var risk = JsonUtility.FromJson<InjuryRiskDatabaseFile>(File.ReadAllText(Path.Combine(InjuryDatabase.Root, "injury_risk.json")));
             var setup = new CrashSetup { MechanismId = "gewalt", Male = _p.Male, Age = _p.Age, Variants = InjuryDatabase.LoadBodyVariants(), Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100, Rescue_min = 15 };

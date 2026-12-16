@@ -44,6 +44,28 @@ namespace NotfallSIM.Data
         public string reviewNotes;
         public AssessmentCriterion[] criteria; // Bewertungsvorlagen für generierte Szenarien
         public DynamicFinding[] dynamicFindings; // Befunde, die vom Verlauf oder von Maßnahmen abhängen
+        /// <summary>Ortsabhängige Textstellen (Stichverletzungen): im Fall durch den berechneten Wundort ersetzt (CaseTexts).</summary>
+        [System.Runtime.Serialization.OptionalField] public SiteText[] siteTexts;
+        public InjuryDefinition Clone() => (InjuryDefinition)MemberwiseClone();
+    }
+
+    /// <summary>
+    /// Ortsabhängige Textstelle: <see cref="find"/> wird in allen Befundtexten durch <see cref="template"/> ersetzt; Platzhalter
+    /// {ort} (z. B. „im 5. Zwischenrippenraum links in der vorderen Axillarlinie“), {durch} („den 5. ICR“), {lappen} („Unterlappen“).
+    /// Fehlt ein Platzhalterwert, gilt <see cref="fallback"/> (leer = Text bleibt).
+    /// </summary>
+    [Serializable]
+    public class SiteText
+    {
+        public string find, template;
+        [System.Runtime.Serialization.OptionalField] public string fallback;
+    }
+
+    /// <summary>Textersetzung für eine Verletzung in einem bestimmten Fall (Wundort aus der Simulation).</summary>
+    [Serializable]
+    public class TextReplacement
+    {
+        public string find, replace;
     }
 
     /// <summary>
@@ -63,6 +85,7 @@ namespace NotfallSIM.Data
         public double requiresTagDelay_s; // … und so viele Sekunden danach (z. B. Wirkung der OP)
         public string untilTag;           // nicht mehr nach diesem Ereignis …
         public double untilTagDelay_s;    // … sobald so viele Sekunden vergangen sind (z. B. bis die OP wirkt)
+        public DynamicFinding Clone() => (DynamicFinding)MemberwiseClone();
     }
 
     [Serializable]
@@ -74,6 +97,7 @@ namespace NotfallSIM.Data
         public string resolvedFinding;
         public string image;           // optional: Dateiname eines lizenzierten Bildes
         public string imageCredit;     // Urheber und Lizenz
+        public ImagingFinding Clone() => (ImagingFinding)MemberwiseClone();
     }
 
     [Serializable]
@@ -144,6 +168,8 @@ namespace NotfallSIM.Data
         public string injuryId;
         public double onsetTime_s;
         public double severity;
+        /// <summary>Fallbezogene Texte (z. B. Wundort aus dem Einstich), angewendet beim Start des Falls.</summary>
+        [System.Runtime.Serialization.OptionalField] public TextReplacement[] texts;
     }
 
     [Serializable]
