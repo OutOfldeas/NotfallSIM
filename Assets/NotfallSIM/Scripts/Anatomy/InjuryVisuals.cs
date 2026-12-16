@@ -497,6 +497,9 @@ namespace NotfallSIM.Anatomy
                 if (m.HasProperty("_Irregular")) m.SetFloat("_Irregular", k.irregularity);
                 if (m.HasProperty("_NoiseScale") && k.noiseScale > 0) m.SetFloat("_NoiseScale", k.noiseScale);
                 if (m.HasProperty("_Depth")) m.SetFloat("_Depth", k.depth);
+                if (m.HasProperty("_Layers")) m.SetFloat("_Layers", k.layers);
+                if (m.HasProperty("_Bridges")) m.SetFloat("_Bridges", k.bridges);
+                if (m.HasProperty("_Margin")) m.SetFloat("_Margin", k.margin);
                 if (m.HasProperty("_AgeColor") && k.ageColor != null && k.ageColor.Length >= 3) m.SetColor("_AgeColor", new Color(k.ageColor[0], k.ageColor[1], k.ageColor[2]));
             }
             _materials[key] = m;

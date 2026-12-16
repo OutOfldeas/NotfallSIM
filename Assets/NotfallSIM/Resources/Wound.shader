@@ -19,6 +19,9 @@ Shader "NotfallSIM/Wound"
         _Age ("Farbalter (Prellung)", Range(0, 1)) = 0
         _AgeColor ("Farbe gealtert", Color) = (0.30, 0.14, 0.36, 1)
         _DryColor ("Trockenes Blut", Color) = (0.24, 0.05, 0.04, 1)
+        _Layers ("Gewebeschichten im Wundgrund", Range(0, 1)) = 0
+        _Bridges ("Gewebebrücken (stumpfe Gewalt)", Range(0, 1)) = 0
+        _Margin ("Quetsch-/Schürfsaum", Range(0, 1)) = 0
     }
     SubShader
     {
@@ -55,6 +58,9 @@ Shader "NotfallSIM/Wound"
                 half4 _DryColor;
                 half _Age;
                 half4 _AgeColor;
+                half _Layers;
+                half _Bridges;
+                half _Margin;
             CBUFFER_END
 
             struct Attributes
@@ -124,6 +130,41 @@ Shader "NotfallSIM/Wound"
                 // Verschattung im Wundgrund, Rand leicht gerötet/erhaben
                 baseCol *= lerp(1, 0.45, bed * _Depth);
                 baseCol = lerp(baseCol, baseCol * half3(1.25, 0.9, 0.9), rim * _Depth);
+
+                // Wundgrund mit Gewebeschichten: Lederhaut-Rand (weißlich-rosa), Unterhautfett (gelb, gelappt, glänzend),
+                // Muskel (dunkelrot, Fasern), Blut sammelt sich in Mulden. Stumpfe Gewalt: Gewebebrücken quer durch den
+                // Wundspalt (Nerven, Gefäße, Bindegewebe bleiben stehen) und ein gequetschter, geschürfter Saum um die Wunde.
+                if (_Layers > 0.001)
+                {
+                    float t = saturate((f - 0.32) / 0.68);                    // 0 Wundrand … 1 tiefster Punkt
+                    float inside = smoothstep(0.30, 0.36, f);
+                    float3 m = i.model * _NoiseScale;
+                    half3 dermis = half3(0.86, 0.70, 0.64);
+                    float lob = vnoise(m * 1.7);                               // Fettläppchen
+                    half3 fat = lerp(half3(0.93, 0.78, 0.36), half3(0.80, 0.58, 0.22), smoothstep(0.35, 0.8, lob));
+                    float fiber = 0.5 + 0.5 * sin(dot(i.model, float3(0.0, 1.0, 0.3)) * _NoiseScale * 6 + 3 * vnoise(m * 0.6));
+                    half3 muscle = lerp(half3(0.42, 0.05, 0.06), half3(0.58, 0.12, 0.10), fiber);
+                    half3 tissue = lerp(dermis, fat, smoothstep(0.06, 0.16, t));
+                    tissue = lerp(tissue, muscle, smoothstep(0.42, 0.6, t));
+                    // Blut in den Mulden des Wundgrunds (frisch glänzend), deckt einen Teil
+                    float pool = smoothstep(0.45, 0.7, vnoise(m * 0.8) + 0.35 * t);
+                    tissue = lerp(tissue, half3(0.30, 0.02, 0.03), pool * 0.85);
+                    // Gewebebrücken: helle Stränge im Wundspalt
+                    float ridge = 1 - abs(2 * vnoise(m * float3(0.6, 2.2, 0.6)) - 1);
+                    float bridge = smoothstep(0.86, 0.95, ridge) * smoothstep(0.15, 0.35, t) * (1 - smoothstep(0.85, 1.0, t)) * _Bridges;
+                    tissue = lerp(tissue, half3(0.82, 0.62, 0.58), bridge);
+                    baseCol = lerp(baseCol, tissue, inside * _Layers);
+                    // nass glänzend im Wundgrund
+                    bed = max(bed, inside * 0.6);
+                }
+                if (_Margin > 0.001)
+                {
+                    // Saum außerhalb des Wundrands: blau-rot unterblutet, geschürft (rau, fleckig)
+                    float ring = smoothstep(0.05, 0.22, f) * (1 - smoothstep(0.28, 0.36, f));
+                    float grit = smoothstep(0.4, 0.75, vnoise(i.model * _NoiseScale * 3.1));
+                    half3 bruise = lerp(half3(0.45, 0.16, 0.26), half3(0.60, 0.22, 0.20), grit);
+                    baseCol = lerp(baseCol, bruise, ring * _Margin * 0.85);
+                }
 
                 // Prellung: frisch rot, mit der Zeit blau-violett (Desoxygenierung des ausgetretenen Bluts), zur Mitte zuerst
                 baseCol = lerp(baseCol, _AgeColor.rgb * (0.8 + 0.4 * n), _Age * saturate(0.4 + falloff));

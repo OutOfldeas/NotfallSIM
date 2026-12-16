@@ -25,6 +25,10 @@ namespace NotfallSIM.Anatomy
         public float[] ageColor;                 // Farbe nach ageTime_min (frisch rot → blau-violett), leer = keine
         public double ageTime_min;
         public string evidence, sourceId, note;
+        // Wundgrund (Wound.shader): Gewebeschichten, Gewebebrücken (stumpfe Gewalt), Quetsch-/Schürfsaum — je 0..1
+        [System.Runtime.Serialization.OptionalField] public float layers;
+        [System.Runtime.Serialization.OptionalField] public float bridges;
+        [System.Runtime.Serialization.OptionalField] public float margin;
     }
 
     [Serializable]
