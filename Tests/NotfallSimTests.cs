@@ -80,6 +80,7 @@ static class Tests
         Run("Haut: Daten mit Quellen, Blässe/Schweiß nach Schockklasse, Zyanose aus Desoxy-Hb (Anämie maskiert)", SkinData);
         Run("Crash-Zeichen: Prellung/Platzwunde/Schürfung nach Schwellen, Ort an der Haut, Gurtmarken", CrashMarksData);
         Run("Hautschäden im Shader: Formen auf der Haut, Gurtband, Schürfspur, Doppelstriemen, keine Gegenseite", SkinDamageChecks);
+        Run("Körpervielfalt: Altersstufen, Referenzmaße, Vitalnormen, Hypotonie, Blutvolumen, APLS-Gewicht, Verletzungsgrenzen", BodyVariantChecks);
         Run("Frakturen: Knochen an der Bruchfläche geteilt, Enden geschlossen, Fehlstellung je Bruch", BoneFractureChecks);
         Run("Verletzungszeichen: Ort an der Haut, Region, Befund, Schwellungsvolumen, Amputation, Blutlache", InjuryVisualsData);
         Run("Temperatur: kaltes EK kühlt, Wärmer verhindert das, Auskühlung entkleidet und in Narkose, Wärmeerhalt", TemperaturePhysics);
@@ -2810,6 +2811,57 @@ static class Tests
         float dx = rp[0] - t * sp[0], dy = rp[1] - t * sp[1], dz = rp[2] - t * sp[2];
         float u = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz) / s.HalfWidth;
         return u < 1 ? 1 - u : 0;
+    }
+
+    static void BodyVariantChecks()
+    {
+        var d = Load<BodyVariantsFile>("body_variants.json");
+        var ids = new HashSet<string>(d.sources.Select(x => x.id));
+        Func<string, bool> src = id => string.IsNullOrEmpty(id) || ids.Contains(id);
+        Check(d.growth.All(x => src(x.sourceId)) && d.vitals.All(v => src(v.sourceId)) && d.bloodVolume.All(b => src(b.sourceId))
+              && src(d.injuryScaling.thoraxDeflection.sourceId) && d.injuryScaling.headHic15.All(h => src(h.sourceId))
+              && src(d.injuryScaling.femaleSevereInjuryOdds.sourceId) && d.hypotension.sourceIds.All(src), "jede Quellen-ID bekannt");
+        // Altersstufen lückenlos
+        var g = d.ageGroups;
+        Check(g.Length == 4 && Enumerable.Range(1, g.Length - 1).All(i => g[i].ageMin == g[i - 1].ageMax + 1) && g.All(x => x.defaultAge >= x.ageMin && x.defaultAge <= x.ageMax), "Altersstufen lückenlos, Standardalter in der Stufe");
+        Check(BodyVariants.Group(d, 6).id == "kind" && BodyVariants.Group(d, 11.5).id == "kind" && BodyVariants.Group(d, 12).id == "jugendlich"
+              && BodyVariants.Group(d, 40).id == "erwachsen" && BodyVariants.Group(d, 65).id == "aelter" && BodyVariants.Group(d, 0.5).id == "kind", "Zuordnung zur Altersstufe");
+        // Referenzmaße wachsen mit dem Alter, Mädchen/Frauen kleiner im Erwachsenenalter
+        foreach (bool m in new[] { true, false })
+        {
+            double prevH = 0;
+            foreach (int a in new[] { 1, 3, 6, 10, 14, 17 }) { var r = BodyVariants.Reference(d, a, m); Check(r.height_cm > prevH, $"Größe steigt ({(m ? "m" : "w")}, {a} J.)"); prevH = r.height_cm; }
+        }
+        Check(BodyVariants.Reference(d, 35, false).height_cm < BodyVariants.Reference(d, 35, true).height_cm - 10, "Frauen im Mittel > 10 cm kleiner");
+        var r8 = BodyVariants.Reference(d, 8, true);
+        Check(r8.height_cm > 116 && r8.height_cm < 138 && Math.Abs(r8.weight_kg - (20.5 + 31.2) / 2) < 0.01, $"Zwischenwert 8 J.: {r8.height_cm:0} cm, {r8.weight_kg:0.0} kg");
+        foreach (var gp in d.growth) { double bmi = BodyComposition.Bmi(gp.weight_kg, gp.height_cm); Check(bmi > 13.5 && bmi < 28, $"BMI plausibel ({gp.age} J.): {bmi:0.0}"); }
+        // Schätzgewicht nach APLS gegen Referenzgewicht (Formeln für 1–12 J.: innerhalb 25 %)
+        foreach (int a in new[] { 1, 3, 6, 10 })
+        {
+            double ref_ = (BodyVariants.Reference(d, a, true).weight_kg + BodyVariants.Reference(d, a, false).weight_kg) / 2, est = BodyVariants.ApplsWeight_kg(a);
+            Check(Math.Abs(est / ref_ - 1) < 0.25, $"APLS {a} J.: {est:0} kg gegen Median {ref_:0.0} kg");
+        }
+        Check(BodyVariants.ApplsWeight_kg(0.5) == 7 && BodyVariants.ApplsWeight_kg(4) == 16 && BodyVariants.ApplsWeight_kg(8) == 31, "APLS-Formeln");
+        // Vitalnormen und Hypotonie
+        Check(BodyVariants.Vitals(d, 1).hrMax == 190 && BodyVariants.Vitals(d, 8).rrMin == 18 && BodyVariants.Vitals(d, 40).hrMax == 100, "Normbereiche je Alter");
+        Check(BodyVariants.HypotensionLimit_mmHg(0.01) == 60 && BodyVariants.HypotensionLimit_mmHg(0.5) == 70 && BodyVariants.HypotensionLimit_mmHg(5) == 80
+              && BodyVariants.HypotensionLimit_mmHg(9.9) == 88 && BodyVariants.HypotensionLimit_mmHg(30) == 90 && BodyVariants.HypotensionLimit_mmHg(70) == 110, "Hypotonie-Grenzen PALS/ATLS und geriatrisch");
+        // Blutvolumen
+        Check(BodyVariants.BloodVolumePerKg(d, 3, true) == 75 && BodyVariants.BloodVolumePerKg(d, 30, false) == 65 && BodyVariants.BloodVolumePerKg(d, 0.5, true) == 80, "Blutvolumen je kg nach Alter");
+        Check(Math.Abs(BodyVariants.BloodVolume_mL(d, 6, 20, 116, true) - 1500) < 1e-6, "6-jähriges Kind 20 kg: 1,5 L Blut");
+        Check(Math.Abs(BodyVariants.BloodVolume_mL(d, 35, 70, 180, true) - BodyComposition.BloodVolume_mL(70, BodyComposition.Bmi(70, 180), true)) < 1e-9, "Erwachsene wie bisher (Lemmens)");
+        // Profil
+        var pk = BodyVariants.Profile(d, 6, false);
+        Check(pk.sex == "female" && pk.age == 6 && pk.weight_kg > 15 && pk.weight_kg < 25 && pk.EstimatedBloodVolume_mL < 2000, $"Profil Mädchen 6 J.: {pk.height_cm} cm, {pk.weight_kg} kg");
+        // Verletzungsgrenzen
+        double t70 = BodyVariants.ThoraxToleranceFactor(d, 70, false), r70 = BodyVariants.ThoraxToleranceFactor(d, 70, true), t20 = BodyVariants.ThoraxToleranceFactor(d, 20, false);
+        Check(Math.Abs(BodyVariants.AgeLineValue(d.injuryScaling.thoraxDeflection, 30) - 0.43) < 1e-9 && Math.Abs(BodyVariants.AgeLineValue(d.injuryScaling.ribFracture, 70) - 0.13) < 1e-9, "Kent/Patrie-Stützstellen");
+        Check(t70 < 0.85 && r70 < 0.5 && t20 > 1 && BodyVariants.ThoraxToleranceFactor(d, 95, true) > 0, $"Thoraxtoleranz 70 J.: schwer ×{t70:0.00}, Rippe ×{r70:0.00}; 20 J. ×{t20:0.00}");
+        Check(BodyVariants.HicLimit(d, 1) == 390 && BodyVariants.HicLimit(d, 2) == 390 && BodyVariants.HicLimit(d, 4) == 570 && BodyVariants.HicLimit(d, 30) == 700, "HIC15-Grenzen je Alter");
+        double pw = BodyVariants.SexAdjustedRisk(d, 0.10, false, true);
+        Check(Math.Abs(pw / (1 - pw) / (0.10 / 0.90) - 1.47) < 1e-9 && BodyVariants.SexAdjustedRisk(d, 0.10, true, true) == 0.10 && BodyVariants.SexAdjustedRisk(d, 0.10, false, false) == 0.10, $"Frau angegurtet: 10 % → {pw:P1}");
+        Check(BodyVariants.ApplyOdds(0, 2) == 0 && BodyVariants.ApplyOdds(1, 2) == 1, "Odds an den Rändern");
     }
 
     static void SkinDamageChecks()

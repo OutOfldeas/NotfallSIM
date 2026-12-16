@@ -432,7 +432,7 @@ namespace NotfallSIM.Engines
             _weight_kg = patient.weight_kg > 0 ? patient.weight_kg : 75;
             _temp = patient.initialTemperature_C > 0 ? patient.initialTemperature_C : 36.5;
             _factors = 1; _fib = 1; _calciumGiven_g = 0;
-            _height_m = patient.height_cm > 100 ? patient.height_cm / 100 : 1.8;
+            _height_m = patient.height_cm > 40 ? patient.height_cm / 100 : 1.8;
             // Körperbau: BMI für Dosiswirkung und Brustwanddicke, Oberfläche/Masse für die Auskühlung
             _male = patient.IsMale;
             _bmi = BodyComposition.Bmi(_weight_kg, _height_m * 100);

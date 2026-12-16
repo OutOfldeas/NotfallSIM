@@ -250,14 +250,14 @@
   }
   // ---------------------------------------------------------------- Körperbau (Core/BodyComposition.cs)
   const Body = {
-    bmi: (w, hcm) => { const h = hcm > 100 ? hcm / 100 : 1.8; return w / (h * h); },
+    bmi: (w, hcm) => { const h = hcm > 40 ? hcm / 100 : 1.8; return w / (h * h); },
     bodyFat: (bmi, age, male) => Math.max(3, Math.min(65, 1.2 * bmi + 0.23 * age - 10.8 * (male ? 1 : 0) - 5.4)),
     leanWeight: (w, bmi, male) => (male ? 9270 * w / (6680 + 216 * bmi) : 9270 * w / (8780 + 244 * bmi)),
     idealWeight: (hcm, male) => Math.max(30, (male ? 50 : 45.5) + 0.91 * (hcm - 152.4)),
     bsa: (w, hcm) => Math.sqrt(Math.max(1, hcm) * Math.max(1, w) / 3600),
     bloodVolume: (w, bmi, male) => w * (male ? 70 : 65) * Math.sqrt(22 / Math.max(22, bmi)),
     coolingFactor(w, hcm) {
-      w = w > 0 ? w : 75; hcm = hcm > 100 ? hcm : 180;
+      w = w > 0 ? w : 75; hcm = hcm > 40 ? hcm : 180;
       return Body.bsa(w, hcm) / Body.bsa(75, 180) * (75 / w);
     },
     leanDoseFactor: (bmi, male) => (male ? (6680 + 216 * bmi) / (6680 + 216 * 22) : (8780 + 244 * bmi) / (8780 + 244 * 22)),
@@ -278,7 +278,7 @@
       if (bmi <= 45) return 247 + (163 - 247) * (bmi - 31) / 14;
       return 163;
     },
-    weightForBmi: (bmi, hcm) => { const h = hcm > 100 ? hcm / 100 : 1.8; return Math.round(bmi * h * h); },
+    weightForBmi: (bmi, hcm) => { const h = hcm > 40 ? hcm / 100 : 1.8; return Math.round(bmi * h * h); },
     describe(w, hcm, age, male) {
       const bmi = Body.bmi(w, hcm);
       const cls = bmi < 18.5 ? "Untergewicht" : bmi < 25 ? "Normalgewicht" : bmi < 30 ? "Übergewicht"
@@ -313,7 +313,7 @@
       this.weight = patient.weight_kg > 0 ? patient.weight_kg : 75;
       this.temp = patient.initialTemperature_C > 0 ? patient.initialTemperature_C : 36.5;
       this.factors = 1; this.fib = 1; this.calciumGiven = 0;
-      this.height = patient.height_cm > 100 ? patient.height_cm / 100 : 1.8;
+      this.height = patient.height_cm > 40 ? patient.height_cm / 100 : 1.8;
       this.male = isMale(patient);
       this.bmi = Body.bmi(this.weight, this.height * 100);
       this.coolingFactor = Body.coolingFactor(this.weight, this.height * 100);

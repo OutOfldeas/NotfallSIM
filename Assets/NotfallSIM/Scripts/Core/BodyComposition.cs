@@ -11,7 +11,7 @@ namespace NotfallSIM.Core
     {
         public static double Bmi(double weight_kg, double height_cm)
         {
-            double h = height_cm > 100 ? height_cm / 100 : 1.8;
+            double h = height_cm > 40 ? height_cm / 100 : 1.8;
             return weight_kg / (h * h);
         }
 
@@ -46,7 +46,7 @@ namespace NotfallSIM.Core
         /// </summary>
         public static double CoolingFactor(double weight_kg, double height_cm)
         {
-            double w = weight_kg > 0 ? weight_kg : RefWeight_kg, h = height_cm > 100 ? height_cm : RefHeight_cm;
+            double w = weight_kg > 0 ? weight_kg : RefWeight_kg, h = height_cm > 40 ? height_cm : RefHeight_cm;
             return BodySurfaceArea_m2(w, h) / BodySurfaceArea_m2(RefWeight_kg, RefHeight_cm) * (RefWeight_kg / w);
         }
 
@@ -131,7 +131,7 @@ namespace NotfallSIM.Core
         /// <summary>Gewicht (kg, gerundet) für einen BMI bei gegebener Größe.</summary>
         public static double WeightForBmi(double bmi, double height_cm)
         {
-            double h = height_cm > 100 ? height_cm / 100 : 1.8;
+            double h = height_cm > 40 ? height_cm / 100 : 1.8;
             return Math.Round(bmi * h * h, MidpointRounding.AwayFromZero);
         }
 

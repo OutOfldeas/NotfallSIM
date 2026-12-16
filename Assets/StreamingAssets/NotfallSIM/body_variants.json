@@ -1,0 +1,83 @@
+{
+  "version": "1",
+  "note": "Körpervielfalt nach Alter und Geschlecht: Altersstufen, Referenzgrößen, Normwerte der Vitalzeichen, Blutvolumen, Gewichtsschätzung und Skalierung der Verletzungsgrenzen. Werte mit Quelle; 'check' markiert Werte, die gegen das Original zu prüfen sind. Noch nicht an Physik und Physiologie angeschlossen (Roadmap: Grafik und Körpervielfalt, Schritt 4).",
+  "ageGroups": [
+    { "id": "kind", "label": "Kind", "ageMin": 1, "ageMax": 11, "defaultAge": 6, "note": "Kleinkind und Schulkind; Untergrenze 1 Jahr (Säuglinge brauchen eigene Anatomie)" },
+    { "id": "jugendlich", "label": "Jugendlich", "ageMin": 12, "ageMax": 17, "defaultAge": 15, "note": "" },
+    { "id": "erwachsen", "label": "Erwachsen", "ageMin": 18, "ageMax": 64, "defaultAge": 35, "note": "" },
+    { "id": "aelter", "label": "Älter", "ageMin": 65, "ageMax": 95, "defaultAge": 78, "note": "Geriatrisches Trauma: Schwelle 65 Jahre wie im Triageprotokoll (Brown 2015)" }
+  ],
+  "growth": [
+    { "age": 1,  "male": true,  "height_cm": 75.7,  "weight_kg": 9.6,  "sourceId": "who2006", "check": "Gewicht aus der WHO-Tabelle bestätigt, Größe aus dem Gedächtnis" },
+    { "age": 3,  "male": true,  "height_cm": 96.1,  "weight_kg": 14.3, "sourceId": "who2006", "check": "aus dem Gedächtnis, gegen WHO-Tabelle prüfen" },
+    { "age": 6,  "male": true,  "height_cm": 116.0, "weight_kg": 20.5, "sourceId": "who2007", "check": "aus dem Gedächtnis, gegen WHO-Tabelle prüfen" },
+    { "age": 10, "male": true,  "height_cm": 137.8, "weight_kg": 31.2, "sourceId": "who2007", "check": "aus dem Gedächtnis, gegen WHO-Tabelle prüfen" },
+    { "age": 14, "male": true,  "height_cm": 163.2, "weight_kg": 50.6, "sourceId": "who2007", "check": "Gewicht = BMI-Median 19,0 × Größe²; aus dem Gedächtnis, prüfen" },
+    { "age": 17, "male": true,  "height_cm": 175.2, "weight_kg": 64.4, "sourceId": "who2007", "check": "Gewicht = BMI-Median 21,0 × Größe²; aus dem Gedächtnis, prüfen" },
+    { "age": 1,  "male": false, "height_cm": 74.0,  "weight_kg": 8.9,  "sourceId": "who2006", "check": "aus dem Gedächtnis, gegen WHO-Tabelle prüfen" },
+    { "age": 3,  "male": false, "height_cm": 95.1,  "weight_kg": 13.9, "sourceId": "who2006", "check": "aus dem Gedächtnis, gegen WHO-Tabelle prüfen" },
+    { "age": 6,  "male": false, "height_cm": 115.1, "weight_kg": 20.2, "sourceId": "who2007", "check": "aus dem Gedächtnis, gegen WHO-Tabelle prüfen" },
+    { "age": 10, "male": false, "height_cm": 138.6, "weight_kg": 31.9, "sourceId": "who2007", "check": "aus dem Gedächtnis, gegen WHO-Tabelle prüfen" },
+    { "age": 14, "male": false, "height_cm": 159.8, "weight_kg": 50.0, "sourceId": "who2007", "check": "Gewicht = BMI-Median 19,6 × Größe²; aus dem Gedächtnis, prüfen" },
+    { "age": 17, "male": false, "height_cm": 163.7, "weight_kg": 55.5, "sourceId": "who2007", "check": "Gewicht = BMI-Median 20,7 × Größe²; aus dem Gedächtnis, prüfen" },
+    { "age": 35, "male": true,  "height_cm": 180.0, "weight_kg": 82.0, "sourceId": "mikrozensus2021", "check": "gerundete Mittelwerte Erwachsene 18–64, aus dem Gedächtnis, prüfen" },
+    { "age": 35, "male": false, "height_cm": 166.0, "weight_kg": 67.0, "sourceId": "mikrozensus2021", "check": "gerundete Mittelwerte Erwachsene 18–64, aus dem Gedächtnis, prüfen" },
+    { "age": 78, "male": true,  "height_cm": 174.0, "weight_kg": 80.0, "sourceId": "mikrozensus2021", "check": "Altersgruppe 75+, aus dem Gedächtnis, prüfen" },
+    { "age": 78, "male": false, "height_cm": 161.0, "weight_kg": 68.0, "sourceId": "mikrozensus2021", "check": "Altersgruppe 75+, aus dem Gedächtnis, prüfen" }
+  ],
+  "vitals": [
+    { "ageMin": 0,  "ageMax": 0.25, "hrMin": 85, "hrMax": 205, "rrMin": 30, "rrMax": 60, "sourceId": "pals2010" },
+    { "ageMin": 0.25, "ageMax": 2,  "hrMin": 100, "hrMax": 190, "rrMin": 24, "rrMax": 40, "sourceId": "pals2010" },
+    { "ageMin": 2,  "ageMax": 6,    "hrMin": 60, "hrMax": 140, "rrMin": 22, "rrMax": 34, "sourceId": "pals2010" },
+    { "ageMin": 6,  "ageMax": 10,   "hrMin": 60, "hrMax": 140, "rrMin": 18, "rrMax": 30, "sourceId": "pals2010" },
+    { "ageMin": 10, "ageMax": 18,   "hrMin": 60, "hrMax": 100, "rrMin": 12, "rrMax": 16, "sourceId": "pals2010" },
+    { "ageMin": 18, "ageMax": 120,  "hrMin": 60, "hrMax": 100, "rrMin": 12, "rrMax": 20, "sourceId": "", "check": "Erwachsene: übliche Lehrbuchwerte, Quelle ergänzen" }
+  ],
+  "vitalsNote": "Wachzustand. Die PALS-Bereiche sind Konsensuswerte; Fleming 2011 zeigt teils deutliche Abweichungen von den evidenzbasierten Perzentilen (z. B. Median-Herzfrequenz 145/min mit 1 Monat, 113/min mit 2 Jahren) — für den Realitätsmodus die Perzentilen übernehmen.",
+  "hypotension": {
+    "note": "Systolische Hypotonie-Grenze (mmHg): Neugeborene < 60, Säuglinge < 70, 1–10 Jahre < 70 + 2 × Alter, ab 10 Jahren < 90 (PALS/ATLS); ab 65 Jahren < 110 (geriatrische Triage).",
+    "sourceIds": ["pals2010", "brown2015"]
+  },
+  "bloodVolume": [
+    { "ageMin": 0,  "ageMax": 0.08, "male_mL_kg": 85, "female_mL_kg": 85, "sourceId": "iowa2017" },
+    { "ageMin": 0.08, "ageMax": 1,  "male_mL_kg": 80, "female_mL_kg": 80, "sourceId": "iowa2017" },
+    { "ageMin": 1,  "ageMax": 12,   "male_mL_kg": 75, "female_mL_kg": 75, "sourceId": "iowa2017" },
+    { "ageMin": 12, "ageMax": 65,   "male_mL_kg": 70, "female_mL_kg": 65, "sourceId": "hazinski2012" },
+    { "ageMin": 65, "ageMax": 120,  "male_mL_kg": 70, "female_mL_kg": 65, "sourceId": "lemmens2006", "check": "im Alter (Frauen, mehr Fett) eher niedriger; Wert prüfen" }
+  ],
+  "weightEstimate": {
+    "note": "APLS (seit 2011, drei Formeln): < 12 Monate 0,5 × Monate + 4; 1–5 Jahre 2 × Alter + 8; 6–12 Jahre 3 × Alter + 7 (kg). Für Dosierung nach Schätzgewicht, wenn das Gewicht nicht bekannt ist.",
+    "sourceId": "apls2011"
+  },
+  "injuryScaling": {
+    "thoraxDeflection": { "age1": 30, "tol1": 0.43, "age2": 70, "tol2": 0.33, "sourceId": "kent2004",
+      "note": "50 % Risiko schwerer Thoraxverletzung bei 43 % Brustkorbeindrückung (30 J.) bzw. 33 % (70 J.); beliebige Rippenfraktur 35 % bzw. 13 %. Zwischen und jenseits der Stützstellen linear, begrenzt." },
+    "ribFracture": { "age1": 30, "tol1": 0.35, "age2": 70, "tol2": 0.13, "sourceId": "kent2004" },
+    "headHic15": [
+      { "age": 1, "limit": 390, "sourceId": "fmvss208", "check": "390 aus NHTSA-Testbericht bestätigt" },
+      { "age": 3, "limit": 570, "sourceId": "fmvss208", "check": "aus dem Gedächtnis, gegen FMVSS 208 S6 prüfen" },
+      { "age": 6, "limit": 700, "sourceId": "fmvss208", "check": "aus dem Gedächtnis, gegen FMVSS 208 S6 prüfen" },
+      { "age": 18, "limit": 700, "sourceId": "fmvss208", "check": "" }
+    ],
+    "femaleSevereInjuryOdds": { "oddsRatio": 1.47, "sourceId": "bose2011", "note": "Angegurtete Fahrerinnen: Chance schwerer Verletzung 47 % höher als bei Fahrern in vergleichbarem Unfall (US-Unfalldaten 1998–2008). Als Faktor auf die Chance (odds) der Risikokurven." },
+    "childThorax": { "ribFractureFactor": 0.3, "pulmonaryContusionFactor": 1.5, "sourceId": "rch_trauma", "check": "Faktoren sind Annahmen; qualitativ belegt: elastischer Brustkorb, Lungenkontusion ohne Rippenfraktur häufig, Rippenfrakturen selten und Zeichen hoher Energie" }
+  },
+  "segmentMasses": { "note": "Kinder 4–20 Jahre: Jensen 1989 (J Biomech 22:529–536), Anteile an der Gesamtmasse und an der Segmentlänge — Werte aus dem Volltext noch zu übernehmen. Erwachsene: de Leva 1996 (im Code).", "sourceId": "jensen1989" },
+  "sources": [
+    { "id": "who2006", "citation": "WHO Multicentre Growth Reference Study Group. WHO Child Growth Standards based on length/height, weight and age. Acta Paediatr Suppl. 2006;450:76–85.", "url": "https://www.who.int/tools/child-growth-standards", "note": "0–5 Jahre" },
+    { "id": "who2007", "citation": "de Onis M et al. Development of a WHO growth reference for school-aged children and adolescents. Bull World Health Organ. 2007;85:660–667.", "url": "https://www.who.int/tools/growth-reference-data-for-5to19-years", "note": "5–19 Jahre" },
+    { "id": "pals2010", "citation": "Kleinman ME et al. Part 14: Pediatric Advanced Life Support. 2010 AHA Guidelines for CPR and ECC. Circulation. 2010;122(18 Suppl 3):S876–S908. Tabellen Vitalzeichen und Hypotonie nach CHEMM.", "url": "https://chemm.hhs.gov/pals.htm", "note": "" },
+    { "id": "fleming2011", "citation": "Fleming S et al. Normal ranges of heart rate and respiratory rate in children from birth to 18 years of age: a systematic review of observational studies. Lancet. 2011;377:1011–1018.", "url": "https://pubmed.ncbi.nlm.nih.gov/21411136/", "note": "evidenzbasierte Perzentilen" },
+    { "id": "brown2015", "citation": "Brown JB et al. Systolic blood pressure criteria in the National Trauma Triage Protocol for geriatric trauma: 110 is the new 90. J Trauma Acute Care Surg. 2015;78:352–359.", "url": "https://pubmed.ncbi.nlm.nih.gov/25757122/", "note": "" },
+    { "id": "iowa2017", "citation": "University of Iowa Protocols: Maximum allowable blood loss (Tabelle geschätztes Blutvolumen nach Roseff 2002, Strauss 2008, Goobie 2019 u. a.).", "url": "https://gme.medicine.uiowa.edu/iowaprotocols/maximum-allowable-blood-loss", "note": "Sekundärquelle" },
+    { "id": "hazinski2012", "citation": "Hazinski MF. Nursing Care of the Critically Ill Child. 3rd ed. Elsevier; 2012 (Jugendliche 70 mL/kg männlich, 65 mL/kg weiblich).", "url": "", "note": "zitiert nach Sekundärquelle" },
+    { "id": "lemmens2006", "citation": "Lemmens HJ, Bernstein DP, Brodsky JB. Estimating blood volume in obese and morbidly obese patients. Obes Surg. 2006;16:773–776.", "url": "", "note": "zitiert nach Sekundärquelle" },
+    { "id": "apls2011", "citation": "Advanced Paediatric Life Support, 5th ed. (2011): drei Formeln zur Gewichtsschätzung; zitiert nach Marlow RD et al., BMJ Innovations.", "url": "", "note": "" },
+    { "id": "kent2004", "citation": "Kent R, Patrie J. Chest deflection tolerance to blunt anterior loading is sensitive to age but not load distribution. Forensic Sci Int. 2005;149:121–128.", "url": "https://www.stat.auckland.ac.nz/~lee/330/assigns.dir/kent.patrie.pdf", "note": "93 Leichenversuche, 17–86 Jahre" },
+    { "id": "fmvss208", "citation": "49 CFR 571.208 (FMVSS 208), Verletzungskriterien für CRABI 12 Monate und Hybrid-III-Kinderdummys.", "url": "https://www.ecfr.gov/current/title-49/subtitle-B/chapter-V/part-571", "note": "" },
+    { "id": "bose2011", "citation": "Bose D, Segui-Gomez M, Crandall JR. Vulnerability of female drivers involved in motor vehicle crashes: an analysis of US population at risk. Am J Public Health. 2011;101:2368–2373.", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3222446", "note": "" },
+    { "id": "rch_trauma", "citation": "Royal Children's Hospital Melbourne, Trauma Service Manual: Chest injury.", "url": "https://rch.org.au/trauma-service/manual/chest-injury", "note": "" },
+    { "id": "mikrozensus2021", "citation": "Statistisches Bundesamt (Destatis), Mikrozensus 2021: Körpermaße der Bevölkerung nach Altersgruppen.", "url": "https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Gesundheit/Gesundheitszustand-Relevantes-Verhalten/Tabellen/liste-koerpermasse.html", "note": "Selbstangaben" },
+    { "id": "jensen1989", "citation": "Jensen RK. Changes in segment inertia proportions between 4 and 20 years. J Biomech. 1989;22:529–536.", "url": "", "note": "" }
+  ]
+}

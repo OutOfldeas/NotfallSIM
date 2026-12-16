@@ -61,7 +61,7 @@ namespace NotfallSIM.Anatomy
                 return;
             }
             float height = 1.75f;
-            if (sim != null && sim.Scenario != null && sim.Scenario.patient != null && sim.Scenario.patient.height_cm > 100)
+            if (sim != null && sim.Scenario != null && sim.Scenario.patient != null && sim.Scenario.patient.height_cm > 40)
                 height = (float)sim.Scenario.patient.height_cm / 100f;
 
             _skin = AnatomyBuilder.SkinMaterial(SkinTone);
