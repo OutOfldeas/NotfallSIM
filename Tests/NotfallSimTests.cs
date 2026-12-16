@@ -3163,7 +3163,7 @@ static class Tests
         Check(SkinMarks.ColorAge(bruise, 0) == 0 && SkinMarks.ColorAge(bruise, bruise.ageTime_min * 60) == 1, "Farbalter");
 
         // Schmale Zeichen werden unterteilt (Stich: wenige mm)
-        var stab = new SkinMark { id = "t", anchor = new MarkAnchor { meshes = new[] { "left rectus abdominis" }, offset = new float[] { -0.02f, 0.03f, 0 }, direction = new float[] { 0, 0, 1 } },
+        var stab = new SkinMark { id = "t", anchor = new MarkAnchor { meshes = new[] { "left rectus abdominis" }, offset = new float[] { -0.02f, 0f, 0 }, direction = new float[] { 0, 0, 1 } },
                                   segments = new[] { "Abdomen" }, radius_m = 0.007f, stretch = 2.5f, stretchAxis = new float[] { 1, 0.2f, 0 } };
         var sp = SkinMarks.Select(data, stab, scale, tc, nrm, adj);
         Check(sp.Subdivisions >= 2 && sp.RFalloff.Count(x => x > 0.3f) >= 6, $"Stich zu grob ({sp.RFalloff.Count(x => x > 0.3f)} Vertices)");

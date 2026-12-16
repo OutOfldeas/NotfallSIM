@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verwachsene Haut zwischen Oberarm und Rumpf sowie zwischen den Oberschenkeln in body.bin trennen.
+"""(Abgelöst durch apose_skin.py — Beulen in Ruhehaltung.) Verwachsene Haut zwischen Oberarm und Rumpf sowie zwischen den Oberschenkeln in body.bin trennen.
 
 In BodyParts3D liegen die Oberarme am Rumpf und die Oberschenkel aneinander; beim Aufbau der Haut ist die Fläche dort
 zusammengewachsen: Dreiecke verbinden direkt Ecken des Arms mit Ecken des Rumpfs. Beim Abspreizen werden sie zu
@@ -149,6 +149,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--in', dest='inp', default=BIN)
     ap.add_argument('--out', default=BIN)
+    ap.add_argument('--steps', default='push,clamp,relax,lift', help='Verformungsschritte (Komma-Liste, leer = keine)')
     ap.add_argument('--inflate', action='store_true', help='Haut über durchstoßenden Strukturen nach außen schieben (experimentell)')
     ap.add_argument('--axilla', type=float, default=0.06, help='Schnitt unterhalb der Schulter (m)')
     ap.add_argument('--perineum', type=float, default=0.06, help='Schnitt unterhalb der Hüftmitte (m)')
@@ -291,7 +292,8 @@ def main():
     for _ in range(SMOOTH_ITERS):
         allP[movable] = np.array([allP[nb].mean(0) for nb in nb_list])
     # Gliedmaßen-Füllstücke auf den Radius der Außenseite schieben (rund statt flach)
-    for gname, (pts, R) in limb_axes.items():
+    steps = set(args.steps.split(','))
+    for gname, (pts, R) in (limb_axes.items() if 'push' in steps else []):
         sel = movable[G[newSrc] == gname]
         if len(sel) == 0: continue
         d, t, c = axis_frame(pts, allP[sel])
@@ -319,7 +321,7 @@ def main():
         front = nxt - ring; ring |= nxt
     ring = np.array(sorted(ring))
     Gall = np.r_[G, G[newSrc]]
-    for gname, (pts, R) in limb_axes.items():
+    for gname, (pts, R) in (limb_axes.items() if 'clamp' in steps else []):
         if not gname.startswith('arm'): continue
         sx = 1 if gname.endswith('rechts') else -1
         sel = ring[(Gall[ring] == gname) & (allP[ring, 1] < axilla - 0.02)]
@@ -337,7 +339,7 @@ def main():
     # nur Gliedmaßen-Seite und Füllstücke glätten: die Rumpfhaut würde beim Glätten einsinken (Latissimus, Serratus darunter)
     mov = mov[(mov >= nP) | np.char.startswith(Gall[mov].astype(str), 'arm') | np.char.startswith(Gall[mov].astype(str), 'bein')]
     nbm = [np.array(sorted(nbA[v] - {v})) for v in mov]
-    for _ in range(RELAX_ITERS):
+    for _ in range(RELAX_ITERS if 'relax' in steps else 0):
         allP[mov] = 0.5 * allP[mov] + 0.5 * np.array([allP[nb].mean(0) for nb in nbm])
     print(f'geglättet: {len(mov)} Ecken nahe dem Schnitt')
 
@@ -394,7 +396,7 @@ def main():
     # (allgemeines Aufblasen schiebt Rumpfhaut in den anliegenden Arm und verschlimmert es)
     trunk_v = ring[Gall[ring] == 'rumpf']
     trunk_v = np.r_[trunk_v, movable[Gall[movable] == 'rumpf']]
-    if len(trunk_v):
+    if len(trunk_v) and 'lift' in steps:
         tmesh = trimesh.Trimesh(np.asarray(tm2.vertices), tm2.faces, process=False)
         pts_t = np.vstack([mm['pos'] for mm in meshes[1:] if mm['info']['layer'] in ('muscle', 'nerve', 'artery', 'bone')
                            and not mm['info']['label'].startswith(('M. biceps', 'M. triceps', 'M. brachialis', 'M. coracobrachialis', 'M. deltoideus'))])
