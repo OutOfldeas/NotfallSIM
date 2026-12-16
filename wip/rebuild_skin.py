@@ -31,6 +31,74 @@ trimesh.proximity.signed_distance = _chunked(_sd, 1)
 trimesh.proximity.closest_point = _chunked(_cp, 3)
 
 
+def make_carve(J, off, raw_u, gap_vox=3):
+    """Spalt zwischen Gliedmaße und Rumpf bzw. zwischen den Oberschenkeln ins Volumen schneiden: In BodyParts3D liegen
+    Oberarme am Rumpf und die Oberschenkel aneinander, die Haut ist dort verwachsen und reißt beim Abspreizen als Segel
+    auf. Je Gliedmaße wird der Radius der freien (äußeren) Seite entlang der Achse gemessen und auf der inneren Seite
+    eine Schale dieses Radius ausgeschnitten — unterhalb der Achsel bzw. des Damms."""
+    limbs = []
+    for side, sx in (('rechts', 1), ('links', -1)):
+        limbs.append(('Arm ' + side, [J['Schulter ' + side], J['Ellbogen ' + side], J['Handgelenk ' + side]], sx, J['Schulter ' + side][1] - 0.065))
+        limbs.append(('Bein ' + side, [J['Hüfte ' + side], J['Knie ' + side], J['Sprunggelenk ' + side]], sx, J['Hüftmitte'][1] - 0.085))
+
+    def axis_dist(P, pts):
+        best_d = np.full(len(P), np.inf); best_t = np.zeros(len(P)); best_v = np.zeros((len(P), 3))
+        acc = 0.0; total = sum(np.linalg.norm(pts[i + 1] - pts[i]) for i in range(len(pts) - 1))
+        for i in range(len(pts) - 1):
+            a, b = pts[i], pts[i + 1]; ab = b - a; L = np.linalg.norm(ab)
+            t = np.clip((P - a) @ ab / (L * L), 0, 1)
+            c = a + t[:, None] * ab; v = P - c; d = np.linalg.norm(v, axis=1)
+            m = d < best_d
+            best_d[m], best_t[m], best_v[m] = d[m], (acc + t[m] * L) / total, v[m]
+            acc += L
+        return best_d, best_t, best_v
+
+    radius = {}
+    for name, pts, sx, ycut in limbs:
+        sel = raw_u[(np.abs(raw_u[:, 0]) > 0.04) & (np.sign(raw_u[:, 0]) == sx)]
+        d, t, v = axis_dist(sel, pts)
+        lateral = (v[:, 0] * sx > 0.3 * d) & (d < 0.12)     # freie Außenseite
+        bins = np.clip((t * 20).astype(int), 0, 19)
+        R = np.array([np.median(d[lateral & (bins == k)]) if (lateral & (bins == k)).sum() > 20 else np.nan for k in range(20)])
+        R = np.where(np.isfinite(R), R, np.nanmedian(R))
+        radius[name] = R
+        print(f'{name}: Radius außen {R.min() * 100:.1f}–{R.max() * 100:.1f} cm')
+
+    def carve(f, lo, pitch):
+        gap = gap_vox * pitch / 1000.0
+        removed = 0
+        for name, pts, sx, ycut in limbs:
+            # nur der Quader um die Gliedmaße (Speicher): Unity-y = BP-z, Unity-x = −BP-x
+            ylo, yhi = pts[-1][1] - 0.02, ycut
+            zlo = int(max(0, np.floor(((ylo + off[1]) * 1000 - lo[2]) / pitch))); zhi = int(min(f.shape[2], np.ceil(((yhi + off[1]) * 1000 - lo[2]) / pitch) + 1))
+            xs = np.array([p_[0] for p_ in pts]); xa, xb = min(xs.min(), 0) - 0.15, max(xs.max(), 0) + 0.15
+            if sx > 0: xa = 0.0
+            else: xb = 0.0
+            bx = sorted([-(xa + off[0]) * 1000, -(xb + off[0]) * 1000])
+            xlo = int(max(0, np.floor((bx[0] - lo[0]) / pitch))); xhi = int(min(f.shape[0], np.ceil((bx[1] - lo[0]) / pitch) + 1))
+            sub = f[xlo:xhi, :, zlo:zhi]
+            idx = np.argwhere(sub)
+            if len(idx) == 0: continue
+            U = to_unity_local(idx * pitch + lo + np.array([xlo, 0, zlo]) * pitch) - off
+            ii = np.nonzero((np.sign(U[:, 0]) == sx) & (U[:, 1] < ycut) & (U[:, 1] > ylo))[0]
+            if len(ii) == 0: continue
+            d, t, v = axis_dist(U[ii], pts)
+            R = np.interp(t, (np.arange(20) + 0.5) / 20, radius[name])
+            medial = v[:, 0] * sx < 0                           # zur Körpermitte hin
+            cut = medial & (d > 0.985 * R) & (d < 0.985 * R + gap)
+            k = ii[cut]
+            sub[idx[k, 0], idx[k, 1], idx[k, 2]] = False
+            del idx, U
+            removed += len(k)
+        print(f'Spalt geschnitten: {removed} Voxel')
+        return f
+    return carve
+
+
+def to_unity_local(v):
+    return B.to_unity(v)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--obj', required=True, help='FMA7163.obj aus BodyParts3D_3.0_obj_95.zip')
@@ -39,6 +107,7 @@ def main():
     ap.add_argument('--dilate', type=int, default=4, help='Schließen von Lücken der Rohhaut (Voxel), bisher 3 bei 3 mm')
     ap.add_argument('--sigma', type=float, default=1.4, help='Glättung des Volumens (Voxel)')
     ap.add_argument('--taubin', type=int, default=20)
+    ap.add_argument('--no-separate', dest='separate', action='store_false', help='Oberarme/Oberschenkel nicht vom Rumpf trennen')
     ap.add_argument('--out', default=BIN)
     args = ap.parse_args()
     t0 = time.time()
@@ -56,15 +125,18 @@ def main():
     off = (rv.min(0) + rv.max(0)) / 2 - (old_skin['pos'].min(0) + old_skin['pos'].max(0)) / 2
     tree = cKDTree(old_skin['pos'])
     print(f'Ursprung {np.round(off, 4)} m')
-    del rv, tree
+    del tree, rv
 
-    skin_bp = B.clean_skin(raw, pitch=args.pitch, faces=args.faces, dilate=args.dilate, sigma=args.sigma, taubin=args.taubin)
+    carve = make_carve(J, off, B.to_unity(raw.vertices[:: 3]) - off) if args.separate else None
+    skin_bp = B.clean_skin(raw, pitch=args.pitch, faces=args.faces, dilate=args.dilate, sigma=args.sigma, taubin=args.taubin, carve=carve)
+    del raw, carve
+    import gc; gc.collect()
     sv = B.to_unity(skin_bp.vertices) - off
     skin = trimesh.Trimesh(sv, B.orient_outward(sv, np.asarray(skin_bp.faces)), process=False)
     assert skin.volume > 0, 'Haut falsch orientiert'
     dd, _ = cKDTree(old_skin['pos']).query(skin.vertices[::10])
     print(f'Abstand neue zu alter Haut: Median {np.median(dd) * 1000:.1f} mm, 95 % {np.percentile(dd, 95) * 1000:.1f} mm')
-    others = np.vstack([m['pos'] for m in meshes[1:] if m['info']['layer'] in ('bone', 'organ', 'muscle')])
+    others = np.vstack([m['pos'] for m in meshes[1:] if m['info']['layer'] in ('bone',)])
     skin, n_near = B.inflate_skin(skin, others)
     print(f'Haut {len(skin.vertices)} Ecken, {len(skin.faces)} Dreiecke (an {n_near} hautnahen Punkten geprüft), {time.time() - t0:.0f} s')
 

@@ -70,7 +70,7 @@ def load(bp, pid):
 
 # ------------------------------------------------------------------ Haut
 
-def clean_skin(mesh, pitch=3.0, faces=60000, dilate=3, sigma=1.0, taubin=12):
+def clean_skin(mesh, pitch=3.0, faces=60000, dilate=3, sigma=1.0, taubin=12, carve=None):
     v = mesh.vertices
     lo = v.min(0) - 12
     mid = (v[mesh.edges_unique[:, 0]] + v[mesh.edges_unique[:, 1]]) / 2
@@ -87,6 +87,8 @@ def clean_skin(mesh, pitch=3.0, faces=60000, dilate=3, sigma=1.0, taubin=12):
     f = ndimage.binary_fill_holes(f)
     f = ndimage.binary_erosion(f, iterations=dilate)
     f = ndimage.binary_opening(f, iterations=1)
+    if carve is not None:
+        f = carve(f, lo, pitch)   # z. B. Spalt zwischen Oberarm und Rumpf (rebuild_skin.py)
     s = ndimage.gaussian_filter(f.astype(np.float32), sigma)
     verts, tri, _, _ = measure.marching_cubes(s, 0.5)
     m = trimesh.Trimesh(verts * pitch + lo, tri)

@@ -59,8 +59,7 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 3. [ ] Körperformen aus MakeHuman (CC0) in die Vorverarbeitung: Formvarianten der Haut nach Geschlecht und Alter, innere Anatomie verformt, weibliches Becken; weibliche Organe fehlen in BodyParts3D
    - [ ] Erster Versuch (Profilverhältnisse auf dem Männermodell) verworfen, liegt in `wip/koerperformen/` (sah nicht nach Menschen aus). Zweiter Anlauf: MakeHuman-Haut als Hautnetz, innere Anatomie per Landmarken einpassen
 5. [~] Modelle: feineres Hautnetz, Schockraum, Fahrzeuge, Unfallorte
-   - [x] Feineres Hautnetz (16.12., nur offline): `tools/anatomy/rebuild_skin.py` baut nur die Haut neu aus FMA7163 (BodyParts3D 3.0, 95-%-Datensatz, ca. 1 Mio. Ecken): Voxelraster 2 statt 3 mm, Lücken mit 4 Voxeln geschlossen, Glättung σ 1,4 Voxel, Taubin 20; 150 000 statt 60 000 Dreiecke (75 000 Ecken → 32-Bit-Indizes). Gewichte, Kollider, Atmung und Unterhose neu berechnet, übrige Anatomie unverändert; keine Knochen/Muskeln/Organe außerhalb der Haut (Stichprobe je 6000 Punkte). Gesicht (Augen, Lippen, Nase) und Hände deutlich feiner (`docs/bilder/haut_vergleich.png`); Reste der Rohdaten (Kanten im Schritt) unter der Unterhose
-   - [ ] In Unity prüfen: Bildrate (Haut 2,5-fach), Klickflächen, Hautschäden/Wunden am Ort, Ragdoll-Haut
+   - [ ] Feineres Hautnetz: Versuch vom 16.12. zurückgenommen (Gesicht/Hände feiner, aber beim Abspreizen dieselben Hautsegel unter den Achseln und zwischen den Beinen wie vorher; Werkzeug und Bilder in `wip/`). Ursache der Segel: In BodyParts3D liegen Oberarme am Rumpf und die Oberschenkel aneinander, die Haut ist dort verwachsen. Erst die Trennung lösen (Spalt schneiden, ohne Muskeln/Knochen freizulegen — erster Versuch legte 4 % der Knochenpunkte frei), dann feiner bauen
 
 ## Hautschäden im Haut-Shader (16.12.2026)
 
