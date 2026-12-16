@@ -219,7 +219,7 @@ def main():
                     A_, B_ = J['Schulter ' + side], J['Ellbogen ' + side]; ab = B_ - A_
                     t_ = np.clip((m['pos'] - A_) @ ab / (ab @ ab), 0, 1)
                     d_ = np.linalg.norm(m['pos'] - (A_ + t_[:, None] * ab), axis=1)
-                    gr[(d_ < 1.1 * radii['Oberarm ' + side]) & (t_ > 0.05)] = gi
+                    gr[(d_ < 0.8 * radii['Oberarm ' + side]) & (t_ > 0.05)] = gi
         else:
             gr = np.full(len(m['pos']), seg_group[m['info']['segment']])
         tri_ = m['tri']
@@ -270,22 +270,31 @@ def main():
             d_arm = np.minimum(dist[1], dist[2]); d_leg = np.minimum(dist[3], dist[4])
             contact = (label == 0) & f & (d_arm < args.contact) & (ycol < sy)
             free = surf & (label == 0) & (d_arm > 2 * args.contact) & (d_leg > 2 * args.contact)
+        elif g in (1, 2):
+            # Arm: unterhalb der Achsel alles, was dicker ist als an der freien Seite (Platten der früheren Verwachsung
+            # hängen sonst als Lappen am hinteren Oberarm, auch wenn sie weiter als 5 cm vom Rumpfgewebe liegen)
+            contact = (label == g) & f & lowmask
+            free = surf & (label == g) & (d_other > 2 * args.contact)
         else:
             contact = (label == g) & f & (d_other < args.contact) & lowmask
             free = surf & (label == g) & (d_other > 2 * args.contact)
+        q = 90 if g in (0, 1, 2) else 50
         thick = np.full(nb, np.nan)
         fy = np.nonzero(free)[1]
         dg = dist[g][free]
         for b in range(nb):
             sel = ybins[fy] == b
-            if sel.sum() > 30: thick[b] = np.median(dg[sel])
+            if sel.sum() > 30: thick[b] = np.percentile(dg[sel], q)
         if np.isnan(thick).all(): continue
         idx_ok = np.nonzero(np.isfinite(thick))[0]
         thick = np.interp(np.arange(nb), idx_ok, thick[idx_ok])
         thick = ndimage.uniform_filter1d(thick, 5)
-        ramp = B.smoothstep(limit_y - 0.05, limit_y, yy)[None, :, None] * 0.06
+        ramp = B.smoothstep(limit_y - 0.08, limit_y, yy)[None, :, None] * 0.06
         tcol = thick[ybins][None, :, None] + ramp
-        cut = contact & (dist[g] > tcol + 0.003)
+        # zum Rand der Kontaktzone hin stufenlos: je weiter vom Gewebe der anderen Gruppe, desto mehr Weichteil bleibt
+        d_near = d_arm if g == 0 else d_other
+        edge = B.smoothstep(0.5 * args.contact, args.contact, d_near) * 0.06 if g not in (1, 2) else 0.0
+        cut = contact & (dist[g] > tcol + 0.003 + edge)
         keep &= ~cut
         print(f'{GROUPS[g]}: Weichteildicke {np.nanmin(thick) * 1000:.0f}–{np.nanmax(thick) * 1000:.0f} mm, '
               f'{int(cut.sum())} Voxel der Kontaktzone entfernt', flush=True)
@@ -308,6 +317,7 @@ def main():
     dist_v = dist[:, vox[:, 0], vox[:, 1], vox[:, 2]]      # G×N
     dist_v[lab, np.arange(len(lab))] = np.inf
     dother_v = dist_v.min(0)
+    darm_v = np.minimum(dist[1][tuple(vox.T)], dist[2][tuple(vox.T)])
     dfold_v = dfold[tuple(vox.T)]
     gen_v = genital[tuple(vox.T)]
     del dist, label, keep, f, dist_v, dfold, genital
@@ -332,9 +342,14 @@ def main():
     d_oth = dother_v
     # k je fremdem Segment: Arm↔Rumpf unterhalb der Achsel aus (außer Achselfalten); Rumpf↔Bein ist eine echte
     # Verbindung (Leiste, Gesäß) und bleibt weich — außer am äußeren Genitale, das fest am Becken hängt
-    k_arm = sm(sy - 0.05, sy + 0.01, P[:, 1])
+    # Arm: Rumpfanteil läuft aus, wo der Zuschnitt voll greift (Lücke). Rumpf: Armanteil nur in der Achselkuppel
+    # (oberhalb des Kontaktbeginns) und an den Falten — sonst bekäme die seitliche Brustwand Armgewicht, nur weil sie
+    # nahe an der Armachse liegt (Querfalte am Pectoralis-Unterrand)
+    k_arm = np.where(lab == 0, sm(sy - 0.02, sy + 0.02, P[:, 1]), sm(sy - 0.09, sy - 0.05, P[:, 1]))
     ylow_fold = sy - args.fold_depth
-    k_arm = np.maximum(k_arm, (1 - sm(0.012, 0.03, dfold_v)) * sm(ylow_fold - 0.02, ylow_fold + 0.02, P[:, 1]) * np.isin(lab, (0, 1, 2)))
+    # nur die Falte selbst (nahe am Arm), nicht der ganze Muskelbauch von Pectoralis/Latissimus
+    k_arm = np.maximum(k_arm, (1 - sm(0.012, 0.03, dfold_v)) * sm(ylow_fold - 0.02, ylow_fold + 0.02, P[:, 1])
+                       * (1 - sm(0.03, 0.07, darm_v)) * np.isin(lab, (0, 1, 2)))
     k_leg = np.where(gen_v, 0.0, 1.0)
     def kfor(bn):
         fg = seg_group[bn]
