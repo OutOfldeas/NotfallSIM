@@ -3034,6 +3034,15 @@ static class Tests
         var packed = SkinDamage.Pack(stamps);
         Check(packed.Length == SkinDamage.MaxStamps * SkinDamage.Float4PerStamp * 4 && packed[0 * 20 + 3] == (float)stamps[0].Kind, "Packen");
         Check(SkinDamage.BruiseAge(0) == 0 && SkinDamage.BruiseAge(30) < SkinDamage.BruiseAge(120) && SkinDamage.BruiseAge(600) < 1, "Farbalter");
+        // Schwellung: Kugel ohne Fenster, Frakturhämatom nur bei Frakturen, vorrangig behalten
+        var swellMark = new SkinMark { id = "femur_schwellung", injuryId = "femur_schaft_rechts", radius_m = 0.28f };
+        var sw = SkinDamage.Swelling(swellMark, new SkinPatch { HitPoint = femur, HitRegion = "Oberschenkel" }, scale, SkinDamage.DeepBruiseFor(swellMark));
+        Check(sw.Kind == DamageKind.Swelling && sw.Normal.All(x => x == 0) && Math.Abs(sw.HalfWidth * scale - 0.238f) < 1e-3 && sw.Depth > 0, "Schwellung: Kugel um den Hautort, Frakturhämatom");
+        Check(SkinDamage.DeepBruiseFor(new SkinMark { injuryId = "leberlazeration" }) == 0, "Bauchdistension ohne Frakturhämatom");
+        var many = Enumerable.Range(0, 80).Select(k => new DamageStamp { Kind = DamageKind.Contusion, Intensity = 1, P0 = femur, Normal = new float[] { 0, 0, 1 } }).ToList(); many.Add(sw);
+        Check(SkinDamage.Limit(many).Contains(sw), "Schwellung wird bei vielen Formen behalten");
+        var pk = SkinDamage.Pack(new List<DamageStamp> { sw });
+        Check(pk[3] == 4 && pk[8] == 0 && pk[9] == 0 && pk[10] == 0 && pk[17] > 0, "Packen: Art 4, Normale null, Tiefe = Frakturhämatom");
     }
 
 

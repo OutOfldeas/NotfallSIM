@@ -11,6 +11,7 @@ namespace NotfallSIM.Anatomy
         Abrasion = 1,    // Schürfung: Oberhaut abgetragen, Streifen in Gleitrichtung, Hautfetzen am Ende, punktförmige Blutungen
         Tramline = 2,    // Doppelstriemen: zwei parallele Blutungsstreifen mit blasser Mitte (Schlag mit Stab/Stange)
         Belt = 3,        // Gurtmarke: scharf begrenztes Band, an den Rändern geschürft
+        Swelling = 4,    // Schwellung: gespannte, glänzende Haut (kugelförmiger Bereich); Frakturhämatom erscheint nach Stunden
     }
 
     /// <summary>
@@ -79,7 +80,7 @@ namespace NotfallSIM.Anatomy
 
         /// <summary>Wichtigste Formen zuerst (Gurt, dann nach Stärke), höchstens <see cref="MaxStamps"/>.</summary>
         public static List<DamageStamp> Limit(IEnumerable<DamageStamp> stamps) =>
-            stamps.OrderByDescending(s => s.Kind == DamageKind.Belt ? 2 : s.Intensity).Take(MaxStamps).ToList();
+            stamps.OrderByDescending(s => s.Kind == DamageKind.Belt || s.Kind == DamageKind.Swelling ? 2 : s.Intensity).Take(MaxStamps).ToList();
 
         // ---------------------------------------------------------------- Auf die Haut
 
@@ -310,6 +311,29 @@ namespace NotfallSIM.Anatomy
                 Intensity = 1, Depth = abrasion ? 0.4f : 0, Time_s = 0, Seed = (m.id ?? "").Length * 1.37f,
                 Segment = si >= 0 ? data.Header.segments[si].name : null, Region = p.HitRegion
             };
+        }
+
+        /// <summary>
+        /// Gespannte Haut über einer Schwellung (Fraktur, Galea, Bauch): Kugel um den Hautort mit dem Radius des Zeichens
+        /// (Normale null = kein Fenster, die Schwellung umfasst die Gliedmaße). <paramref name="deepBruise"/>: Stärke des
+        /// Frakturhämatoms, das nach Stunden durch die Haut scheint (0 = keins, z. B. Bauchdistension).
+        /// </summary>
+        public static DamageStamp Swelling(SkinMark m, SkinPatch p, float scale, float deepBruise)
+        {
+            if (p == null || p.HitPoint == null) return null;
+            return new DamageStamp
+            {
+                Kind = DamageKind.Swelling, P0 = (float[])p.HitPoint.Clone(), P1 = (float[])p.HitPoint.Clone(), Normal = new float[3],
+                HalfWidth = 0.85f * m.radius_m / scale, Window = 1e3f, Intensity = 0, Depth = deepBruise, Time_s = 0,
+                Seed = (m.id ?? "").Length * 2.11f, Region = p.HitRegion
+            };
+        }
+
+        /// <summary>Frakturhämatom ja/nein: Schwellung einer Fraktur (Verletzungs-ID enthält „fraktur“ oder „femur“).</summary>
+        public static float DeepBruiseFor(SkinMark m)
+        {
+            string id = m?.injuryId ?? "";
+            return id.Contains("fraktur") || id.Contains("femur") ? 0.8f : 0f;
         }
 
         static float[] SegmentAxis(AnatomyData data, int si)

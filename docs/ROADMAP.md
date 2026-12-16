@@ -73,7 +73,9 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 - [x] Prellmarken, Hämatome und Schürfungen der Verletzungsdatenbank im Haut-Shader statt als Auflage; wachsen mit der Ausprägung (Stärke und Größe); Formen färben nur zugewandte Haut (Normale der Ruhelage als UV2) — vorher hätte eine Prellmarke am Brustkorb die Innenseite des Oberarms gefärbt
 - [x] Sandbox-Ragdoll: Fraktur jetzt mit Verkürzung und Außenrotation (entwickeln sich in 0,5 s nach dem Bruch) statt nur Knick
 - [ ] In Unity prüfen: Wundgrund (Platzwunde Kopf, Schnitt, offene Fraktur), Hämatome der festen Fälle (Becken, Rippen), Fraktur in der Sandbox-Wiedergabe
-- [ ] Nächste Schritte Optik: sichtbare Weichteilverformung beim Aufprall, Wunden als Geometrie (Hautnetz aufschneiden), Schwellung über der Fraktur gespannt/glänzend
+- [x] Schwellung im Haut-Shader (16.12., nur offline): über jeder Schwellung (Femur-/Unterschenkelfraktur, Galea, Bauchdistension) wird die Haut mit dem Volumen gespannt — Poren verstreichen, Glanz (Rauheit → 0,2), leicht blass-rosig; bei Frakturen scheint das Frakturhämatom nach ca. 25 min bis 4 h fleckig durch und sammelt sich unten (Schwerkraft). Form kugelförmig um den Hautort, umfasst die Gliedmaße (`DamageKind.Swelling`)
+- [ ] In Unity prüfen: Glanz unter der OP-Leuchte nicht zu stark, Übergang am Rand, Hämatom nach Zeitraffer (Szenario 2 h vorspulen)
+- [ ] Nächste Schritte Optik: sichtbare Weichteilverformung beim Aufprall, Wunden als Geometrie (Hautnetz aufschneiden)
 
 ## Stand 17.11.2026 — erledigt (nur offline geprüft, in Unity noch nicht nachgemessen)
 

@@ -98,7 +98,7 @@ Shader "NotfallSIM/Skin"
             float _DamageTime;     // Zeitachse der Wiedergabe (s); Formen erscheinen ab ihrer Zeit. Schockraum: groß
             float _DamageAgeMin;   // Minuten seit dem Unfall (Hämatomfarbe, Eintrocknen)
 
-            struct Damage { float er, hb, ab, abDepth, dots, shreds, wet, height; };
+            struct Damage { float er, hb, ab, abDepth, dots, shreds, wet, height, tense; };
 
             void EvalDamage(float3 rest, float3 restN, inout Damage dm)
             {
@@ -110,6 +110,23 @@ Shader "NotfallSIM/Skin"
                     if (since < 0) continue;
                     float3 n = C.xyz;
                     float3 r = rest - A.xyz;
+                    int kind = (int)(A.w + 0.5);
+                    if (kind == 4)          // Schwellung (Fraktur, Galea, Bauch): kugelförmiger Bereich, umfasst die ganze Gliedmaße
+                    {
+                        float us = length(r) / max(B.w, 1e-5);
+                        if (us > 1.4) continue;
+                        float inten4 = D.w, seed4 = E.z;
+                        float ms = 1 - smoothstep(0.3, 1.05, us + (fbm3(rest * 18 + seed4) - 0.5) * 0.35);
+                        // gespannte Haut: Poren und Falten verstreichen, Oberfläche glänzt, leicht blass-rosig
+                        dm.tense = max(dm.tense, ms * inten4);
+                        // Frakturhämatom: wird erst nach Stunden durch die Haut sichtbar, fleckig, sinkt nach unten (Schwerkraft)
+                        float ageS = _DamageAgeMin + since / 60;
+                        float appear = smoothstep(25, 240, ageS);
+                        float below = saturate(0.6 - (rest.y - A.y) / max(B.w, 1e-5));
+                        float blot = smoothstep(0.35, 0.8, fbm3(rest * 22 + seed4 + 11));
+                        dm.hb = max(dm.hb, E.y * inten4 * appear * ms * blot * (0.35 + 0.65 * below) * 0.75);
+                        continue;
+                    }
                     float hn = dot(r, n);
                     if (abs(hn) > C.w) continue;
                     // Gegenseite (z. B. Innenseite des Oberarms neben einer Prellmarke am Brustkorb) bleibt frei
@@ -118,7 +135,6 @@ Shader "NotfallSIM/Skin"
                     float3 rp = r - hn * n;
                     float3 sg = B.xyz - A.xyz; sg -= dot(sg, n) * n;
                     float l2 = dot(sg, sg);
-                    int kind = (int)(A.w + 0.5);
                     float tu = l2 > 1e-10 ? dot(rp, sg) / l2 : 0;
                     float u, along = 1;
                     if (kind == 0 || l2 <= 1e-10) u = length(rp - saturate(tu) * sg) / max(B.w, 1e-5);   // Prellung: runde Enden
@@ -257,6 +273,11 @@ Shader "NotfallSIM/Skin"
                 albedo = lerp(albedo, raw, saturate(dm.ab));
                 rough1 = lerp(rough1, 0.75, saturate(dm.ab) * 0.6);
                 rough1 = lerp(rough1, 0.1, saturate(dm.wet));
+                // gespannte, geschwollene Haut: glatter Glanz, Poren verstrichen, etwas blass-rosig
+                float tense = saturate(dm.tense);
+                rough1 = lerp(rough1, 0.2, tense * 0.75);
+                albedo = lerp(albedo, albedo * half3(1.03, 0.9, 0.88), tense * 0.35);
+                n = normalize(lerp(n, normalize(i.normalWS), tense * 0.85));
                 // Höhe (Schwellung, fehlende Oberhaut, Rillen) als Normale über den Oberflächengradienten
                 {
                     float3 dpdx = ddx(i.positionWS), dpdy = ddy(i.positionWS);

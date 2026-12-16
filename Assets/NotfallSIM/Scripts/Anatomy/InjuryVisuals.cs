@@ -22,6 +22,7 @@ namespace NotfallSIM.Anatomy
         class Mark
         {
             public DamageStamp Stamp; public float StampWidth;   // vom Haut-Shader gezeichnet (statt Auflage)
+            public DamageStamp Swell;                            // gespannte Haut über der Schwellung (Haut-Shader)
             public SkinMark Def; public MarkKind Kind;
             public SkinnedMeshRenderer Overlay; public MaterialPropertyBlock Mpb;
             public int Shape = -1; public double ShapeVolume_mL;
@@ -194,6 +195,11 @@ namespace NotfallSIM.Anatomy
                 }
                 var stamp = SkinDamageView.Supports(rig.Skin) && SkinDamage.ShaderKind(m) && !p.HiddenByShorts ? SkinDamage.FromPatch(data, m, p, rig.Scale) : null;
                 if (stamp != null) { mk.Stamp = stamp; mk.StampWidth = stamp.HalfWidth; stamp.Intensity = 0; _stamps.Add(stamp); }
+                if (mk.Shape >= 0 && SkinDamageView.Supports(rig.Skin))
+                {
+                    mk.Swell = SkinDamage.Swelling(m, p, rig.Scale, SkinDamage.DeepBruiseFor(m));
+                    if (mk.Swell != null) _stamps.Add(mk.Swell);
+                }
                 else if (mk.Kind != null && p.Triangles.Length > 0)
                     mk.Overlay = BuildSkinned("Verletzung " + m.id, p.Pos, p.Nrm, p.RFalloff, SkinMarks.Colors(mk.Kind, p), p.Src, p.W,
                                               p.Triangles, mesh, mk.Kind, (_file.surfaceOffset_m > 0 ? _file.surfaceOffset_m : 0.0006f) * (1 + mk.Kind.layer) / rig.Scale);
@@ -644,6 +650,12 @@ namespace NotfallSIM.Anatomy
                     double w = !started ? 0 : m.Def.swellingFromLoss
                         ? 100 * eng.InjuryBloodLoss_mL(m.Def.injuryId) / m.ShapeVolume_mL : 100 * amount;
                     skin.SetBlendShapeWeight(m.Shape, Mathf.Clamp((float)w, 0, 100));
+                    if (m.Swell != null)
+                    {
+                        // Spannung wächst mit der Schwellung (ab etwa einem Drittel des Volumens deutlich)
+                        float tension = Mathf.Clamp01((float)w / 100f * 1.6f);
+                        if (Mathf.Abs(m.Swell.Intensity - tension) > 0.02f) { m.Swell.Intensity = tension; _stampsDirty = true; }
+                    }
                 }
                 if (m.Stamp != null)
                 {
