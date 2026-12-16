@@ -70,7 +70,7 @@ def load(bp, pid):
 
 # ------------------------------------------------------------------ Haut
 
-def clean_skin(mesh, pitch=3.0, faces=60000):
+def clean_skin(mesh, pitch=3.0, faces=60000, dilate=3, sigma=1.0, taubin=12):
     v = mesh.vertices
     lo = v.min(0) - 12
     mid = (v[mesh.edges_unique[:, 0]] + v[mesh.edges_unique[:, 1]]) / 2
@@ -78,23 +78,23 @@ def clean_skin(mesh, pitch=3.0, faces=60000):
     shape = idx.max(0) + 8
     g = np.zeros(shape, bool)
     g[idx[:, 0], idx[:, 1], idx[:, 2]] = True
-    g = ndimage.binary_dilation(g, iterations=3)
+    g = ndimage.binary_dilation(g, iterations=dilate)
     f = ndimage.binary_fill_holes(g)
     for k in range(g.shape[2]): f[:, :, k] |= ndimage.binary_fill_holes(g[:, :, k])
     for k in range(g.shape[0]): f[k, :, :] |= ndimage.binary_fill_holes(g[k, :, :])
     for k in range(g.shape[1]): f[:, k, :] |= ndimage.binary_fill_holes(g[:, k, :])
     f = ndimage.binary_closing(f, structure=np.ones((1, 1, 3), bool), iterations=3)
     f = ndimage.binary_fill_holes(f)
-    f = ndimage.binary_erosion(f, iterations=3)
+    f = ndimage.binary_erosion(f, iterations=dilate)
     f = ndimage.binary_opening(f, iterations=1)
-    s = ndimage.gaussian_filter(f.astype(np.float32), 1.0)
+    s = ndimage.gaussian_filter(f.astype(np.float32), sigma)
     verts, tri, _, _ = measure.marching_cubes(s, 0.5)
     m = trimesh.Trimesh(verts * pitch + lo, tri)
     m.invert()
     m = max(m.split(only_watertight=False), key=lambda x: len(x.faces))
     p, fc = fast_simplification.simplify(m.vertices, m.faces, target_reduction=max(0.0, 1 - faces / len(m.faces)))
     m = trimesh.Trimesh(p, fc)
-    trimesh.smoothing.filter_taubin(m, iterations=12)
+    trimesh.smoothing.filter_taubin(m, iterations=taubin)
     return m
 
 

@@ -2991,13 +2991,14 @@ static class Tests
         Func<float[], float> nearest = q => { float b = float.MaxValue; for (int v = 0; v < nv; v++) { float dx = pos[3 * v] - q[0], dy = pos[3 * v + 1] - q[1], dz = pos[3 * v + 2] - q[2]; b = Math.Min(b, dx * dx + dy * dy + dz * dz); } return (float)Math.Sqrt(b) * scale; };
         foreach (var s in stamps) Check(nearest(s.P0) < 0.015f && nearest(s.P1) < 0.015f, $"{s.Kind} {s.Segment}: Form nicht auf der Haut ({nearest(s.P0) * 100:0.0} cm)");
 
-        // Keine Gegenseite: jede gefärbte Hautstelle schaut in Richtung der Form
+        // Keine Gegenseite: jede gefärbte Hautstelle schaut in Richtung der Form (Fenster und Blickrichtung wie im Shader;
+        // seit dem feineren Hautnetz liegen am Oberschenkel einzelne Ecken der Innenseite im Fenster, die der Shader ausblendet)
         foreach (var s in stamps)
         {
             int covered = 0, wrong = 0;
             for (int v = 0; v < nv; v++)
             {
-                if (StampCover(s, new[] { pos[3 * v], pos[3 * v + 1], pos[3 * v + 2] }) <= 0) continue;
+                if (StampCover(s, new[] { pos[3 * v], pos[3 * v + 1], pos[3 * v + 2] }, new[] { nrm[3 * v], nrm[3 * v + 1], nrm[3 * v + 2] }) <= 0) continue;
                 covered++;
                 if (nrm[3 * v] * s.Normal[0] + nrm[3 * v + 1] * s.Normal[1] + nrm[3 * v + 2] * s.Normal[2] < -0.2f) wrong++;
             }

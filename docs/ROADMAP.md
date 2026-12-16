@@ -58,7 +58,9 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
    - Nebenbei behoben: BMI behandelte Körpergrößen unter 100 cm als ungültig (1,8 m angenommen) — jetzt ab 40 cm gültig (Unity und Browser)
 3. [ ] Körperformen aus MakeHuman (CC0) in die Vorverarbeitung: Formvarianten der Haut nach Geschlecht und Alter, innere Anatomie verformt, weibliches Becken; weibliche Organe fehlen in BodyParts3D
    - [ ] Erster Versuch (Profilverhältnisse auf dem Männermodell) verworfen, liegt in `wip/koerperformen/` (sah nicht nach Menschen aus). Zweiter Anlauf: MakeHuman-Haut als Hautnetz, innere Anatomie per Landmarken einpassen
-5. [ ] Modelle: feineres Hautnetz (Rohdaten auf dem PC), Schockraum, Fahrzeuge, Unfallorte
+5. [~] Modelle: feineres Hautnetz, Schockraum, Fahrzeuge, Unfallorte
+   - [x] Feineres Hautnetz (16.12., nur offline): `tools/anatomy/rebuild_skin.py` baut nur die Haut neu aus FMA7163 (BodyParts3D 3.0, 95-%-Datensatz, ca. 1 Mio. Ecken): Voxelraster 2 statt 3 mm, Lücken mit 4 Voxeln geschlossen, Glättung σ 1,4 Voxel, Taubin 20; 150 000 statt 60 000 Dreiecke (75 000 Ecken → 32-Bit-Indizes). Gewichte, Kollider, Atmung und Unterhose neu berechnet, übrige Anatomie unverändert; keine Knochen/Muskeln/Organe außerhalb der Haut (Stichprobe je 6000 Punkte). Gesicht (Augen, Lippen, Nase) und Hände deutlich feiner (`docs/bilder/haut_vergleich.png`); Reste der Rohdaten (Kanten im Schritt) unter der Unterhose
+   - [ ] In Unity prüfen: Bildrate (Haut 2,5-fach), Klickflächen, Hautschäden/Wunden am Ort, Ragdoll-Haut
 
 ## Hautschäden im Haut-Shader (16.12.2026)
 
