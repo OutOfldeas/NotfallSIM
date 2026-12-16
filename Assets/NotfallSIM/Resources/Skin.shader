@@ -275,7 +275,7 @@ Shader "NotfallSIM/Skin"
                 rough1 = lerp(rough1, 0.1, saturate(dm.wet));
                 // gespannte, geschwollene Haut: glatter Glanz, Poren verstrichen, etwas blass-rosig
                 float tense = saturate(dm.tense);
-                rough1 = lerp(rough1, 0.2, tense * 0.75);
+                rough1 = lerp(rough1, 0.3, tense * 0.6);   // in Unity mit 0,2/0,75 zu nass-glitzernd
                 albedo = lerp(albedo, albedo * half3(1.03, 0.9, 0.88), tense * 0.35);
                 n = normalize(lerp(n, normalize(i.normalWS), tense * 0.85));
                 // Höhe (Schwellung, fehlende Oberhaut, Rillen) als Normale über den Oberflächengradienten
