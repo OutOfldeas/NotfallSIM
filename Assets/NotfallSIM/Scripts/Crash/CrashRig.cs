@@ -15,6 +15,7 @@ namespace NotfallSIM.Crash
         public bool Airbag = true;                // nur PKW frontal
         public float Height_m = 1.80f, Mass_kg = 80;
         public bool Male = true;
+        public int Age = 35;                      // Alter (Risikokurven nach Alter, Patient im Schockraum)
         /// <summary>Fahrzeuge als verformbares Gerüst (SoftBody/SoftImpact): frontal und seitlich rechnet das Gerüst den Stoß,
         /// in den übrigen Modi formt es die Delle, deren Tiefe das jeweilige Stoßmodell liefert.</summary>
         public bool SoftVehicle = true;   // wieder Standard: HIC 236 statt > 20 000, seit Gelenkanschläge, Airbag und Gurt nachgeben (Unity 14.11.2026)

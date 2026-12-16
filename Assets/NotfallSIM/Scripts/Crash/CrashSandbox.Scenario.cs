@@ -420,7 +420,8 @@ namespace NotfallSIM.Crash
             }
             var setup = new CrashSetup
             {
-                MechanismId = h.MechanismId, Male = _p.Male, Age = 35, Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100,
+                MechanismId = h.MechanismId, Male = _p.Male, Age = _p.Age, Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100,
+                Belted = !h.Pedestrian && !h.Rider && h.Belted, Variants = InjuryDatabase.LoadBodyVariants(),
                 Unrestrained = !h.Pedestrian && !h.Rider && !h.Belted, Speed_kmh = (int)Math.Round(speed), FallHeight_m = 0,
                 Rescue_min = mechDef != null ? (int)(Mathf.Round((float)(mechDef.rescueMin + mechDef.rescueMax) / 10f) * 5) : 30
             };

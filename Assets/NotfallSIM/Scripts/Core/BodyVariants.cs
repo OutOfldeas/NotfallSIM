@@ -199,6 +199,28 @@ namespace NotfallSIM.Core
             p.bleedRateScale = ratio;
         }
 
+        /// <summary>
+        /// Patient mit gegebenen Maßen (z. B. aus der Unfall-Sandbox) an sein Alter anpassen, ohne Größe/Gewicht zu ändern:
+        /// Blutvolumen je kg unter 12 J., Altersphysiologie, kein Betablocker unter 18; präklinischer Blutverlust und
+        /// Blutungsraten im Verhältnis zum Blutvolumen des erwachsenen Referenzmannes (höchstens 1), weil die Blutungsraten
+        /// der Datenbank für Erwachsene gelten.
+        /// </summary>
+        public static void ApplyForAge(BodyVariantsFile d, PatientProfile p)
+        {
+            if (p == null) return;
+            p.bloodVolumePerKg_mL = p.age < 12 ? BloodVolumePerKg(d, p.age, p.IsMale) : 0;
+            if (p.age < 18) p.betaBlocker = false;
+            SetPhysiology(d, p);
+            var (h, w) = Reference(d, 35, true);
+            double refVolume = BodyComposition.BloodVolume_mL(w, BodyComposition.Bmi(w, h), true);
+            double ratio = Math.Min(1, p.EstimatedBloodVolume_mL / refVolume);
+            if (ratio < 0.999)
+            {
+                p.initialBloodLoss_mL = Math.Round(p.initialBloodLoss_mL * ratio);
+                p.bleedRateScale = ratio;
+            }
+        }
+
         /// <summary>Erwachsene Bezugswerte der Lehrbuch-Schocktabelle (ShockTables, Verlust 0).</summary>
         public const double AdultHr = 75, AdultSbp = 120, AdultRr = 14;
 

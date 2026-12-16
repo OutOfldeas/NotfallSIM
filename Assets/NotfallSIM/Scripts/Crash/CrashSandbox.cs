@@ -76,6 +76,7 @@ namespace NotfallSIM.Crash
             MakeGewaltButton();
             MakeScenarioButton();
             _bodyText = MakeBodyButton();
+            _personText = MakePersonButton();
             _contactText = MakeContactButton();
             _configText = MakeConfigButton();
             _landingText = MakeLandingButton();
@@ -158,6 +159,53 @@ namespace NotfallSIM.Crash
             ApplyBody(label);
             return label;
         }
+
+        // ---------- Person: Alter und Geschlecht (body_variants.json) ----------
+
+        TMP_Text _personText;
+        static readonly (string label, string group, string sex)[] Persons =
+        {
+            ("Mann, erwachsen", "erwachsen", "male"), ("Frau, erwachsen", "erwachsen", "female"),
+            ("Jugendlicher", "jugendlich", "male"), ("Jugendliche", "jugendlich", "female"),
+            ("Kind (Junge)", "kind", "male"), ("Kind (Mädchen)", "kind", "female"),
+            ("Älterer Mann", "aelter", "male"), ("Ältere Frau", "aelter", "female")
+        };
+        int _personIndex = -1;
+
+        /// <summary>Knopf „Person“ zwischen Insasse und Körperbau (zur Laufzeit). Start mit der Auswahl aus dem Hauptmenü.</summary>
+        TMP_Text MakePersonButton()
+        {
+            var texts = FindObjectsByType<TMP_Text>();
+            var occ = texts.FirstOrDefault(t => t.text != null && t.text.StartsWith("Insasse"));
+            var src = occ != null ? occ.GetComponentInParent<UnityEngine.UI.Button>() : null;
+            if (src == null) return null;
+            var go = Instantiate(src.gameObject, src.transform.parent);
+            go.name = "Person";
+            go.transform.SetSiblingIndex(src.transform.GetSiblingIndex() + 1);
+            var b = go.GetComponent<UnityEngine.UI.Button>();
+            for (int i = 0; i < b.onClick.GetPersistentEventCount(); i++)
+                b.onClick.SetPersistentListenerState(i, UnityEngine.Events.UnityEventCallState.Off);
+            b.onClick.AddListener(CyclePerson);
+            string g = Simulation.SessionSetup.AgeGroup, sx = Simulation.SessionSetup.Sex;
+            if (string.IsNullOrEmpty(g)) g = "erwachsen";
+            if (string.IsNullOrEmpty(sx)) sx = "male";
+            _personIndex = System.Math.Max(0, System.Array.FindIndex(Persons, x => x.group == g && x.sex == sx));
+            var label = go.GetComponentInChildren<TMP_Text>();
+            _personText = label;
+            ApplyBody(_bodyText);
+            return label;
+        }
+
+        public void CyclePerson()
+        {
+            if (Defer(CyclePerson)) return;
+            _personIndex = (_personIndex + 1) % Persons.Length;
+            ApplyBody(_bodyText);
+            if (Gewalt) _impact.ResetBody(); else Preview();
+        }
+
+        /// <summary>Körpervielfalt für die Risikokurven (null, wenn die Datei fehlt).</summary>
+        static Core.BodyVariantsFile Variants => InjuryDatabase.LoadBodyVariants();
 
         TMP_Text _contactText;
 
@@ -312,7 +360,17 @@ namespace NotfallSIM.Crash
         void ApplyBody(TMP_Text t)
         {
             var bt = Core.BodyComposition.BodyTypes[_bodyIndex];
-            _p.Mass_kg = (float)Core.BodyComposition.WeightForBmi(bt.bmi, _p.Height_m * 100);
+            var bv = Variants;
+            if (_personIndex >= 0 && bv != null)
+            {
+                // Person (Alter, Geschlecht): Referenzmaße, Körperbau darauf (Kinder: Referenzgewicht × BMI/22)
+                var person = Persons[_personIndex];
+                var pp = new Core.PatientProfile();
+                Core.BodyVariants.Apply(bv, pp, person.group, person.sex, bt.bmi);
+                _p.Age = pp.age; _p.Male = pp.IsMale; _p.Height_m = (float)(pp.height_cm / 100); _p.Mass_kg = (float)pp.weight_kg;
+                if (_personText != null) _personText.text = $"Person: {person.label} · {pp.age} J., {pp.height_cm:0} cm";
+            }
+            else _p.Mass_kg = (float)Core.BodyComposition.WeightForBmi(bt.bmi, _p.Height_m * 100);
             if (t != null) t.text = $"Körperbau: {bt.label} · {_p.Mass_kg:0} kg";
         }
 
@@ -568,6 +626,7 @@ namespace NotfallSIM.Crash
                                 (car ? $"\nGurt: {(_p.Belted ? "angelegt" : "nicht angelegt")}" : "") +
                                 (_p.MechanismId == "pkw_frontal" ? $"\nAirbag: {(_p.Airbag ? "ja" : "nein")}" : "") +
                                 $"\nInsasse: {MuscleTone.Label(_p.Occupant)}" +
+                                $"\nPerson: {(_p.Male ? "männlich" : "weiblich")}, {_p.Age} J., {_p.Height_m * 100:0} cm, {_p.Mass_kg:0} kg" +
                                 $"\nZeitlupe: {(_slowMo >= 1 ? "aus" : $"×{_slowMo:0.##}")}";
         }
 
@@ -593,7 +652,8 @@ namespace NotfallSIM.Crash
                 seed = (uint)(_p.Seed + 7919 * i);
                 mechanism = rig.Humans[i].MechanismId;
             }
-            var setup = new CrashSetup { MechanismId = mechanism, Male = _p.Male, Age = 35, Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100 };
+            var setup = new CrashSetup { MechanismId = mechanism, Male = _p.Male, Age = _p.Age, Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100,
+                                         Belted = BeltApplies && _p.Belted, Variants = Variants };
             var res = InjuryRisk.BuildScenario(risk, mech, db.All, measurements, setup, seed);
             return res.Scenario.injuries.Select(x => x.injuryId).ToList();
         }
@@ -611,7 +671,8 @@ namespace NotfallSIM.Crash
             var mechDef = mech.mechanisms.FirstOrDefault(x => x.id == _p.MechanismId);
             var setup = new CrashSetup
             {
-                MechanismId = _p.MechanismId, Male = _p.Male, Age = 35, Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100,
+                MechanismId = _p.MechanismId, Male = _p.Male, Age = _p.Age, Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100,
+                Belted = BeltApplies && _p.Belted, Variants = Variants,
                 Unrestrained = BeltApplies && !_p.Belted, Speed_kmh = (int)_p.Speed_kmh, FallHeight_m = (int)_p.Speed_kmh,
                 Rescue_min = mechDef != null ? (int)(Mathf.Round((float)(mechDef.rescueMin + mechDef.rescueMax) / 10f) * 5) : 30
             };
@@ -623,7 +684,8 @@ namespace NotfallSIM.Crash
             foreach (var r in _result.Risks)
             {
                 string limit = r.Metric.limit > 0 ? $" <size=80%>(Grenzwert {r.Metric.limit:0.#}{Unit(r.Metric)}, {r.Metric.limitSource})</size>" : "";
-                sb.AppendLine($"{r.Metric.label}: <b>{r.Value:0.#}{Unit(r.Metric)}</b> → {r.Metric.ais} {r.Probability:P0}{limit}");
+                string adj = string.IsNullOrEmpty(r.Note) ? "" : $" <size=80%><color=#F59E3B>[{r.Note}]</color></size>";
+                sb.AppendLine($"{r.Metric.label}: <b>{r.Value:0.#}{Unit(r.Metric)}</b> → {r.Metric.ais} {r.Probability:P0}{adj}{limit}");
             }
             var headS = rig.Ragdoll.Sensors.FirstOrDefault(x => x.name == "Kopf" && x.PeakPartner != null);
             if (headS != null)

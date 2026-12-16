@@ -111,6 +111,8 @@ namespace NotfallSIM.Crash
         public RiskMetric Metric;
         public double Value;
         public double Probability;
+        /// <summary>Anpassung an Alter/Geschlecht (z. B. „Alter 78: Toleranz ×0,77“), leer = keine.</summary>
+        public string Note = "";
     }
 
     /// <summary>Eingaben aus der Unfall-Sandbox.</summary>
@@ -124,6 +126,10 @@ namespace NotfallSIM.Crash
         public int Speed_kmh;
         public int FallHeight_m;
         public int Rescue_min = 30;
+        /// <summary>Angegurteter Fahrzeuginsasse (für den Geschlechtsfaktor nach Bose 2011).</summary>
+        public bool Belted;
+        /// <summary>Körpervielfalt (body_variants.json); null = Risikokurven des Erwachsenen ohne Anpassung.</summary>
+        public Core.BodyVariantsFile Variants;
     }
 
     public class CrashResult
@@ -174,6 +180,48 @@ namespace NotfallSIM.Crash
             throw new ArgumentException("Unbekannter Kurventyp " + c.type);
         }
 
+        /// <summary>
+        /// Risikokurven an die Person anpassen (die Kurven gelten für Erwachsene, meist Männer mittleren Alters):
+        /// HIC15 mit der Grenze des Alters skaliert (Kind 1 J. 390, 3 J. 570, sonst 700: Messwert × 700/Grenze);
+        /// Thorax-Eindrückung/-Kraft/VC bei Erwachsenen durch die Alterstoleranz nach Kent/Patrie geteilt (Bezug 35 J.);
+        /// Kinder unter 12: Thoraxrisiko (Rippenfrakturen) × Faktor des elastischen Brustkorbs; angegurtete Frauen:
+        /// Chance (odds) × 1,47 (Bose 2011) auf alle Messwerte.
+        /// </summary>
+        public static void AdjustForPerson(List<MetricRisk> risks, CrashSetup s)
+        {
+            var d = s?.Variants;
+            if (d == null || d.injuryScaling == null) return;
+            foreach (var r in risks)
+            {
+                string id = r.Metric.id;
+                var notes = new List<string>();
+                double p = r.Probability;
+                if (id == "HIC15")
+                {
+                    double lim = Core.BodyVariants.HicLimit(d, s.Age);
+                    if (lim > 0 && Math.Abs(lim - 700) > 1e-9) { p = Probability(r.Metric.curve, r.Value * 700 / lim); notes.Add($"Kind: Grenze HIC {lim:0}"); }
+                }
+                bool thorax = id == "Thorax.D" || id == "Thorax.F" || id == "Thorax.VC";
+                if (thorax && s.Age >= 18)
+                {
+                    double tol = Core.BodyVariants.ThoraxToleranceFactor(d, s.Age, false);
+                    if (Math.Abs(tol - 1) > 0.005) { p = Probability(r.Metric.curve, r.Value / tol); notes.Add($"Alter {s.Age}: Toleranz ×{tol:0.00}"); }
+                }
+                if (thorax && s.Age < 12 && d.injuryScaling.childThorax != null)
+                {
+                    p *= d.injuryScaling.childThorax.ribFractureFactor;
+                    notes.Add($"Kind: elastischer Brustkorb ×{d.injuryScaling.childThorax.ribFractureFactor:0.##}");
+                }
+                if (!s.Male && s.Belted && d.injuryScaling.femaleSevereInjuryOdds != null)
+                {
+                    p = Core.BodyVariants.ApplyOdds(p, d.injuryScaling.femaleSevereInjuryOdds.oddsRatio);
+                    notes.Add("Frau angegurtet: Chance ×" + d.injuryScaling.femaleSevereInjuryOdds.oddsRatio.ToString("0.00"));
+                }
+                r.Probability = Math.Max(0, Math.Min(1, p));
+                r.Note = string.Join("; ", notes);
+            }
+        }
+
         public static List<MetricRisk> Evaluate(InjuryRiskDatabaseFile db, IEnumerable<CrashMeasurement> measurements)
         {
             var values = measurements.ToDictionary(m => m.metric, m => m.value);
@@ -203,6 +251,7 @@ namespace NotfallSIM.Crash
         {
             var defs = injuryDefs.ToDictionary(d => d.id);
             var result = new CrashResult { Risks = Evaluate(risk, measurements) };
+            AdjustForPerson(result.Risks, setup);
             var metricP = result.Risks.ToDictionary(r => r.Metric.id, r => r.Probability);
             var values = measurements.ToDictionary(m => m.metric, m => m.value);
 
@@ -256,6 +305,18 @@ namespace NotfallSIM.Crash
             string description = descriptionOverride != null ? descriptionOverride : mech != null
                 ? ScenarioGenerator.FillTemplate(mech.descriptionTemplate, setup.Age, setup.Male, setup.Unrestrained, setup.Speed_kmh, setup.FallHeight_m, setup.Rescue_min)
                 : "Unfall aus der Crash-Simulation.";
+            var patient = new PatientProfile
+            {
+                sex = setup.Male ? "male" : "female", age = setup.Age, weight_kg = setup.Weight_kg, height_cm = setup.Height_cm,
+                betaBlocker = false, initialBloodLoss_mL = loss
+            };
+            if (setup.Variants != null)
+            {
+                // Kind/Jugendlicher/Älterer: Blutvolumen je kg, Altersphysiologie, Blutungsraten im Verhältnis zum Erwachsenen
+                Core.BodyVariants.ApplyForAge(setup.Variants, patient);
+                loss = patient.initialBloodLoss_mL;
+                if (descriptionOverride == null) description = Core.BodyVariants.AdaptDescription(description, setup.Male, patient, false);
+            }
             if (loss >= mechDb.prehospital.reportThreshold_mL) description += $" Präklinisch geschätzter Blutverlust ca. {loss:0} mL.";
             if (chosen.Count == 0) description += " Kaum Beschwerden.";
 
@@ -265,11 +326,7 @@ namespace NotfallSIM.Crash
                 title = title ?? "Crash: " + (mech?.label ?? setup.MechanismId),
                 description = description,
                 mechanism = (title ?? mech?.label ?? setup.MechanismId) + " (physikalisch simuliert)",
-                patient = new PatientProfile
-                {
-                    sex = setup.Male ? "male" : "female", age = setup.Age, weight_kg = setup.Weight_kg, height_cm = setup.Height_cm,
-                    betaBlocker = false, initialBloodLoss_mL = loss
-                },
+                patient = patient,
                 injuries = chosen.ToArray(),
                 learningGoals = mechDb.learningGoals,
                 expectedCourse = chosen.Count == 0 ? "Keine relevanten Verletzungen."

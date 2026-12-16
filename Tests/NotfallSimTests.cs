@@ -2916,6 +2916,29 @@ static class Tests
         Check(BodyVariants.AdaptDescription("76-jährige Fußgängerin, von einem PKW erfasst. Dauermedikation laut Angehörigen: Betablocker. Wach.", false, tm, true) == "35-jähriger Fußgänger, von einem PKW erfasst. Wach.", "Text: Mann statt Frau, Betablocker-Satz entfällt");
         Check(BodyVariants.AdaptDescription("45-jähriger PKW-Fahrer, frontal. Nimmt Betablocker.", true, tm, true) == "35-jähriger PKW-Fahrer, frontal.", "Text: Betablocker im letzten Satz");
         Check(BodyVariants.AdaptDescription("Unfall ohne Altersangabe.", true, tm, false) == "Unfall ohne Altersangabe.", "Text ohne Altersangabe bleibt");
+        // Risikokurven der Unfall-Sandbox an die Person angepasst
+        var riskDb = Load<InjuryRiskDatabaseFile>("injury_risk.json");
+        var meas = new List<CrashMeasurement> { new CrashMeasurement { metric = "HIC15", value = 500 }, new CrashMeasurement { metric = "Thorax.D", value = 40 }, new CrashMeasurement { metric = "Becken.F", value = 4000 } };
+        Func<CrashSetup, Dictionary<string, double>> rp = st => { var rr = InjuryRisk.Evaluate(riskDb, meas); InjuryRisk.AdjustForPerson(rr, st); return rr.ToDictionary(x => x.Metric.id, x => x.Probability); };
+        var plain = rp(new CrashSetup { Age = 35, Male = true });
+        var man = rp(new CrashSetup { Age = 35, Male = true, Belted = true, Variants = d });
+        var old = rp(new CrashSetup { Age = 78, Male = true, Belted = true, Variants = d });
+        var tod = rp(new CrashSetup { Age = 1, Male = true, Variants = d });
+        var c6 = rp(new CrashSetup { Age = 6, Male = true, Variants = d });
+        var fem = rp(new CrashSetup { Age = 35, Male = false, Belted = true, Variants = d });
+        var femU = rp(new CrashSetup { Age = 35, Male = false, Belted = false, Variants = d });
+        Check(plain.Keys.All(k => Math.Abs(plain[k] - man[k]) < 1e-12), "Mann 35 J.: Kurven unverändert");
+        Check(old["Thorax.D"] > man["Thorax.D"] * 1.3 && Math.Abs(old["HIC15"] - man["HIC15"]) < 1e-12, $"78 J.: Thorax {man["Thorax.D"]:P0} → {old["Thorax.D"]:P0}");
+        Check(tod["HIC15"] > man["HIC15"] * 1.5 && Math.Abs(c6["HIC15"] - man["HIC15"]) < 1e-12, $"Kleinkind: HIC 500 → {tod["HIC15"]:P0} (Erwachsener {man["HIC15"]:P0})");
+        Check(Math.Abs(c6["Thorax.D"] - man["Thorax.D"] * d.injuryScaling.childThorax.ribFractureFactor) < 1e-9, "Kind: Thoraxrisiko × Faktor elastischer Brustkorb");
+        Check(fem["Becken.F"] > man["Becken.F"] && Math.Abs(femU["Becken.F"] - man["Becken.F"]) < 1e-12, $"Frau angegurtet: Becken {man["Becken.F"]:P1} → {fem["Becken.F"]:P1}, nicht angegurtet unverändert");
+        var ck = new PatientProfile { sex = "female", age = 6, weight_kg = 20, height_cm = 115, initialBloodLoss_mL = 900 };
+        BodyVariants.ApplyForAge(d, ck);
+        Check(ck.bloodVolumePerKg_mL == 75 && ck.bleedRateScale > 0.2 && ck.bleedRateScale < 0.35 && ck.initialBloodLoss_mL < 300 && ck.vitalHrScale > 1 && ck.weight_kg == 20,
+              $"Crash-Patient Kind: Blutung ×{ck.bleedRateScale:0.00}, präklinisch {ck.initialBloodLoss_mL} mL");
+        var ca = new PatientProfile { sex = "male", age = 40, weight_kg = 85, height_cm = 182, initialBloodLoss_mL = 900 };
+        BodyVariants.ApplyForAge(d, ca);
+        Check(ca.bleedRateScale == 0 && ca.initialBloodLoss_mL == 900 && ca.vitalHrScale == 0, "Crash-Patient Erwachsener: unverändert");
         // Alarmgrenzen
         var la = BodyVariants.AlarmLimitsFor(d, 35); var lo = BodyVariants.AlarmLimitsFor(d, 78); var l6 = BodyVariants.AlarmLimitsFor(d, 6); var l1 = BodyVariants.AlarmLimitsFor(d, 1);
         Check(la.HrHigh == 120 && la.SysLow == 90 && la.RrHigh == 30, "Erwachsene: Voreinstellung");

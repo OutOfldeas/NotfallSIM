@@ -456,7 +456,7 @@ namespace NotfallSIM.Crash
             var db = InjuryDatabase.Load();
             var mech = InjuryDatabase.LoadMechanisms();
             var risk = JsonUtility.FromJson<InjuryRiskDatabaseFile>(File.ReadAllText(Path.Combine(InjuryDatabase.Root, "injury_risk.json")));
-            var setup = new CrashSetup { MechanismId = "gewalt", Male = _p.Male, Age = 35, Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100, Rescue_min = 15 };
+            var setup = new CrashSetup { MechanismId = "gewalt", Male = _p.Male, Age = _p.Age, Variants = InjuryDatabase.LoadBodyVariants(), Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100, Rescue_min = 15 };
             string description = $"{(_p.Male ? "Mann" : "Frau")}, ca. 35 Jahre, nach Gewalteinwirkung liegend aufgefunden: " +
                                  string.Join("; ", _actions) + ".";
             // HIC aus dem stärksten Kopfanprall aller Einwirkungen → Schädel-Hirn-Verletzungen über die Risikokurven (injury_risk.json)
