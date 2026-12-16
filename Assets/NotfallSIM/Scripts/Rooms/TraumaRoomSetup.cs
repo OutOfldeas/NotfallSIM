@@ -147,12 +147,7 @@ namespace NotfallSIM.Rooms
             }
             orbit.SetRoom(InnerBounds);
             UpdateHint();
-            var data = cam.GetUniversalAdditionalCameraData();
-            if (data != null)
-            {
-                data.renderPostProcessing = true;
-                data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-            }
+            NotfallSIM.Rendering.GraphicsQuality.ApplyCamera(cam);   // Kantenglättung nach der gewählten Grafikstufe
         }
 
         static void SetupLight()
@@ -164,6 +159,21 @@ namespace NotfallSIM.Rooms
                 l.color = new Color(1f, 0.98f, 0.95f);
                 l.shadows = LightShadows.Soft;
                 l.transform.rotation = Quaternion.Euler(60, -30, 0);
+            }
+            // Reflexionsprobe über der Trage: Haut, Wunden, Blut und Schweiß spiegeln den Raum (OP-Leuchte, Wände) statt nur
+            // diffusem Umgebungslicht. Einmal beim Start gerendert; Auflösung nach der Grafikstufe.
+            if (Object.FindAnyObjectByType<ReflectionProbe>() == null)
+            {
+                var probe = new GameObject("Reflexionsprobe Schockraum").AddComponent<ReflectionProbe>();
+                probe.transform.position = new Vector3(0, 1.2f, 0);
+                probe.mode = UnityEngine.Rendering.ReflectionProbeMode.Realtime;
+                probe.refreshMode = UnityEngine.Rendering.ReflectionProbeRefreshMode.ViaScripting;
+                probe.timeSlicingMode = UnityEngine.Rendering.ReflectionProbeTimeSlicingMode.AllFacesAtOnce;
+                probe.size = new Vector3(8, 3.5f, 8);
+                probe.boxProjection = true;
+                probe.intensity = 0.8f;
+                probe.hdr = true;
+                probe.RenderProbe();
             }
         }
 

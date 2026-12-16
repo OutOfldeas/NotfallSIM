@@ -96,6 +96,18 @@ namespace NotfallSIM.UI
             FlexW(mute);
             _mute = mute.GetComponentInChildren<TMP_Text>();
 
+            RuntimeUi.Label(box, "<b>GRAFIK</b>", 18, new Color(0.6f, 0.68f, 0.7f), 26);
+            var gfxRow = RowOf(box, 40);
+            TMP_Text gfxText = null;
+            var gfx = RuntimeUi.Button(gfxRow, "", new Color(0.2f, 0.22f, 0.26f), () =>
+            {
+                NotfallSIM.Rendering.GraphicsQuality.Cycle();
+                if (gfxText != null) gfxText.text = GfxText();
+            }, 40, 17);
+            FlexW(gfx);
+            gfxText = gfx.GetComponentInChildren<TMP_Text>();
+            gfxText.text = GfxText();
+
             RuntimeUi.Label(box, "<b>INTERFACES</b>  <size=80%>ein-/ausblenden und Größe</size>", 18, new Color(0.6f, 0.68f, 0.7f), 30);
             foreach (var e in _entries)
             {
@@ -162,6 +174,9 @@ namespace NotfallSIM.UI
         // ------------------------------------------------------------------ Aktionen
 
         void Toggle() { _overlay.SetActive(!_overlay.activeSelf); Refresh(); }
+
+        static string GfxText() => "Qualität: " + NotfallSIM.Rendering.GraphicsQuality.Labels[(int)NotfallSIM.Rendering.GraphicsQuality.Current] +
+                                   "  <size=80%><color=#8A9A96>(klicken zum Wechseln — Niedrig, Mittel, Hoch, Ultra)</color></size>";
 
         void StepMaster(float d) { AudioPrefs.Master = Mathf.Round((AudioPrefs.Master + d) * 10) / 10; Refresh(); }
         void StepMonitor(float d) { AudioPrefs.Monitor = Mathf.Round((AudioPrefs.Monitor + d) * 10) / 10; Refresh(); }

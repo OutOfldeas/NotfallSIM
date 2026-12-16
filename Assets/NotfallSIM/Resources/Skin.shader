@@ -270,6 +270,11 @@ Shader "NotfallSIM/Skin"
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float4 shadowCoord = TransformWorldToShadowCoord(i.positionWS);
                 half3 col = albedo * SampleSH(n);
+                // Umgebungsspiegelung (Reflexionsprobe): Fresnel mit der Haut-F0; feuchte Stellen (Schweiß, Schürfung) glänzen stärker
+                float nv = saturate(dot(n, v));
+                float fr = _F0 + (1 - _F0) * pow(1 - nv, 5);
+                half3 env = GlossyEnvironmentReflection(reflect(-v, n), rough1, 1);
+                col += env * fr * 0.9;
                 col += ShadeSkin(GetMainLight(shadowCoord), n, v, albedo, rough1, rough2);
                 #if defined(_ADDITIONAL_LIGHTS)
                 // Zusatzlichter (OP-Leuchte usw.); LIGHT_LOOP_BEGIN deckt Forward und Forward+/Cluster ab

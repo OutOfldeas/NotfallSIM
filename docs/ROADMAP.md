@@ -42,6 +42,14 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 - [ ] Ergebnisliste der Sandbox lässt sich nach dem Crash nicht immer scrollen (Mausrad über der Liste)
 - [ ] Schockraum bei kleinem Fenster: Maßnahmenknöpfe winzig/überlappend (bekannt)
 
+## Grafik und Körpervielfalt (Plan vom 16.12.2026)
+
+1. [x] Grafikstufen Niedrig/Mittel/Hoch/Ultra (`GraphicsQuality.cs`, gespeichert; Hauptmenü-Kopfzeile und „Ansicht & Ton“): Schattenauflösung/Kaskaden/Reichweite, Kantenglättung FXAA → SMAA → SMAA hoch → TAA, Render-Skalierung 0,85–1,25, Lichtschatten; an einer Laufzeitkopie des URP-Assets (beim Beenden zurückgesetzt). Reflexionsprobe im Schockraum; Haut und nasse Wunden spiegeln die Umgebung (Fresnel). SSAO feiner (Radius 0,15 m, Stärke 0,7). — *nur offline, in Unity prüfen (Bildrate je Stufe, TAA-Schlieren in der Crash-Wiedergabe, kein Pink nach dem Beenden)*
+2. [ ] Recherche und Datenmodell Geschlecht/Alter: Körpermaße (Wachstumskurven), Segmentmassen von Kindern, altersskalierte Grenzwerte (Kinder-Dummys, Osteoporose), Altersnormwerte der Vitalzeichen, Blutvolumen/kg, Dosierung nach Gewicht; Auswahl im Menü (Kind/Jugendlich/Erwachsen/Älter, weiblich/männlich)
+3. [ ] Körperformen aus MakeHuman (CC0) in die Vorverarbeitung: Formvarianten der Haut nach Geschlecht und Alter, innere Anatomie verformt, weibliches Becken; weibliche Organe fehlen in BodyParts3D
+4. [ ] Physik und Physiologie nach Geschlecht und Alter
+5. [ ] Modelle: feineres Hautnetz (Rohdaten auf dem PC), Schockraum, Fahrzeuge, Unfallorte
+
 ## Hautschäden im Haut-Shader (16.12.2026)
 
 - [x] Prellung, Schürfspur (Rillen in Gleitrichtung, Blutpunkte, Hautfetzen, feuchter Glanz, Kruste nach Stunden), Doppelstriemen (Stange/Schläger, `crash_marks.json › patterns`) und Gurtband als Formen in der Ruhelage (`SkinDamage.cs`, `Skin.shader`); Formen aus den Crash-Kontakten (Zeitpunkt, Gleitweg, Gleitrichtung), auf die Haut projiziert und der Krümmung folgend geteilt. Schultergurt über Schlüsselbein, Brustbein, Rippenbogen bis zur rechten Hüfte

@@ -175,6 +175,10 @@ Shader "NotfallSIM/Wound"
 
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
                 half3 col = baseCol * SampleSH(nrm);
+                // nasse Wunde und frisches Blut spiegeln die Umgebung (Reflexionsprobe), getrocknetes kaum
+                float nvw = saturate(dot(nrm, v));
+                half3 envw = GlossyEnvironmentReflection(reflect(-v, nrm), lerp(0.6, 0.08, wet), 1);
+                col += envw * (0.02 + 0.98 * pow(1 - nvw, 5)) * saturate(wet * 1.4);
                 col += ShadeWound(GetMainLight(TransformWorldToShadowCoord(i.positionWS)), nrm, v, baseCol, wet);
                 #if defined(_ADDITIONAL_LIGHTS)
                 InputData inputData = (InputData)0;

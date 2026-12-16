@@ -119,6 +119,9 @@ namespace NotfallSIM.UI
             Toolkit.Ui.Text(header, "NotfallSIM", "ns-h2");
             Toolkit.Ui.Text(header, "Polytrauma-Simulator für den Schockraum", "ns-header-sub");
             Toolkit.Ui.Div(header, "ns-spacer");
+            UnityEngine.UIElements.Button gfx = null;
+            gfx = Toolkit.Ui.Button(header, "", () => { NotfallSIM.Rendering.GraphicsQuality.Cycle(); gfx.text = GfxLabel; });
+            gfx.text = GfxLabel;
             Toolkit.Ui.Button(header, "Unfall-Sandbox", OpenSandbox);
 
             // Inhalt: Fälle links, ausgewählter Fall rechts
@@ -190,6 +193,8 @@ namespace NotfallSIM.UI
             _choice = _scenarios.Count > 0 ? "scenario:" + _scenarios[0].id : (_mechanisms.mechanisms.Length > 0 ? "random:" + _mechanisms.mechanisms[0].id : null);
             RefreshToolkit();
         }
+
+        static string GfxLabel => "Grafik: " + NotfallSIM.Rendering.GraphicsQuality.Labels[(int)NotfallSIM.Rendering.GraphicsQuality.Current];
 
         static void Half(UnityEngine.UIElements.VisualElement e, bool first)
         {
