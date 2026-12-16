@@ -17,7 +17,8 @@ namespace NotfallSIM.Crash
         {
             public FractureSpecs.Spec Spec;
             public Transform Real, Shown, Bone;          // Segment (Physik), wie es gezeichnet wird, Knochen am Bruch
-            public Vector3 Pivot, RotAxis;                // im Segment (lokal)
+            public Vector3 Pivot, RotAxis, Dir;           // im Segment (lokal); Dir = Knochenachse proximal → distal
+            public float Side;                            // +1 rechts, −1 links (Richtung der Außenrotation)
             public float Time;
             public List<Transform> DistalShown = new List<Transform>();
         }
@@ -77,7 +78,8 @@ namespace NotfallSIM.Crash
                 if (perp.sqrMagnitude < 1e-6f) perp = Vector3.forward - dir * Vector3.Dot(Vector3.forward, dir);
                 var item = new Item
                 {
-                    Spec = spec, Real = real, Shown = segShown, Pivot = pivot, RotAxis = Vector3.Cross(dir, perp.normalized).normalized, Time = when(spec.Segment)
+                    Spec = spec, Real = real, Shown = segShown, Pivot = pivot, RotAxis = Vector3.Cross(dir, perp.normalized).normalized, Time = when(spec.Segment),
+                    Dir = dir, Side = spec.Segment.EndsWith("rechts") ? 1 : -1
                 };
                 item.Bone = new GameObject(spec.Segment + " (Bruchstück)").transform;
                 item.Bone.SetParent(segShown, false);
@@ -136,13 +138,17 @@ namespace NotfallSIM.Crash
             {
                 if (!it.Shown || !it.Bone) continue;
                 float ang = FractureSpecs.AngleAt(t, it.Time, it.Spec.Angle_deg);
-                var q = Quaternion.AngleAxis(ang, it.RotAxis);
-                it.Bone.localPosition = it.Pivot;
+                // Verkürzung und Außenrotation durch Muskelzug: entwickeln sich in 0,5 s nach dem Bruch (Annahme, Darstellung)
+                float u2 = FractureSpecs.Displacement(t, it.Time);
+                var q = Quaternion.AngleAxis(-it.Side * it.Spec.ExtRotation_deg * u2, it.Dir) * Quaternion.AngleAxis(ang, it.RotAxis);
+                var pos = it.Pivot - it.Dir * (it.Spec.Shortening_m * u2);
+                it.Bone.localPosition = pos;
                 it.Bone.localRotation = q;
-                if (ang <= 0) continue;
+                if (ang <= 0 && u2 <= 0) continue;
                 var pivotW = it.Shown.TransformPoint(it.Pivot);
+                var pivotW2 = it.Shown.TransformPoint(pos);
                 var rw = it.Shown.rotation * q * Quaternion.Inverse(it.Shown.rotation);
-                foreach (var d in it.DistalShown) d.SetPositionAndRotation(pivotW + rw * (d.position - pivotW), rw * d.rotation);
+                foreach (var d in it.DistalShown) d.SetPositionAndRotation(pivotW2 + rw * (d.position - pivotW), rw * d.rotation);
             }
         }
     }

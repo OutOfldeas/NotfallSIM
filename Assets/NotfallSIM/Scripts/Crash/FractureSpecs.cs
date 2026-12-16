@@ -53,6 +53,13 @@ namespace NotfallSIM.Crash
             return u * u * (3 - 2 * u);
         }
 
+        /// <summary>Anteil von Verkürzung und Rotation: 0 beim Bruch, 1 nach 0,5 s (Muskelzug; Darstellungsannahme).</summary>
+        public static float Displacement(float t, float breakTime)
+        {
+            float u = Math.Max(0, Math.Min(1, (t - breakTime) / 0.5f));
+            return u * u * (3 - 2 * u);
+        }
+
         /// <summary>Knick wächst in 15 ms auf den vollen Winkel (Bruch und Verschiebung der Fragmente).</summary>
         public static float AngleAt(float t, float breakTime, float angle_deg)
         {

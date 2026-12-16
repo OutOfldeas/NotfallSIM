@@ -51,7 +51,11 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 - [ ] Platzwunde, Schnitt, Stich, Glassplitter weiter als Auflagen; Zeichen aus der Verletzungsdatenbank (ohne Crash) ebenfalls
 - [x] Frakturen im Schockraum (16.12., nur offline geprüft): Femur, Tibia/Fibula an gezackter Bruchfläche geteilt (quer/schräg/spiral, nahe der Bruchfläche fein unterteilt, Enden geschlossen; `BoneFracture.cs`), distales Fragment samt distalen Segmenten an eigenem Knochen mit Fehlstellung: Varus, Verkürzung, Versatz medial/dorsal, Außenrotation (`FractureSpecs`, Annahmen); Haut und Muskeln distal der Bruchstelle folgen; offener Unterschenkelbruch: proximales Tibiaende ragt sichtbar durch die Haut (`FractureView.cs`)
 - [ ] In Unity prüfen: Fehlstellung am liegenden Patienten (Bein sinkt nicht in die Trage?), Bruchfragmente im Röntgenblick, Knochenende bei der offenen Fraktur außerhalb der Haut und an der Wunde; Hautübergang an der Bruchstelle
-- [ ] Nächste Schritte Optik: Fehlstellung auch im Sandbox-Ragdoll (statt nur Hautknick), Schwellung/Hämatom über der Fraktur, sichtbare Weichteilverformung, Wunden als Geometrie
+- [x] Wundgrund (16.12., offline): Gewebeschichten (Lederhautrand, gelbes gelapptes Fett, Muskel mit Fasern, Blut in Mulden), Gewebebrücken und Quetsch-/Schürfsaum bei stumpfer Gewalt, glatte Ränder bei Schnitt/Stich (`injury_visuals.json › layers/bridges/margin`, `Wound.shader`)
+- [x] Prellmarken, Hämatome und Schürfungen der Verletzungsdatenbank im Haut-Shader statt als Auflage; wachsen mit der Ausprägung (Stärke und Größe); Formen färben nur zugewandte Haut (Normale der Ruhelage als UV2) — vorher hätte eine Prellmarke am Brustkorb die Innenseite des Oberarms gefärbt
+- [x] Sandbox-Ragdoll: Fraktur jetzt mit Verkürzung und Außenrotation (entwickeln sich in 0,5 s nach dem Bruch) statt nur Knick
+- [ ] In Unity prüfen: Wundgrund (Platzwunde Kopf, Schnitt, offene Fraktur), Hämatome der festen Fälle (Becken, Rippen), Fraktur in der Sandbox-Wiedergabe
+- [ ] Nächste Schritte Optik: sichtbare Weichteilverformung beim Aufprall, Wunden als Geometrie (Hautnetz aufschneiden), Schwellung über der Fraktur gespannt/glänzend
 
 ## Stand 17.11.2026 — erledigt (nur offline geprüft, in Unity noch nicht nachgemessen)
 
