@@ -17,7 +17,11 @@ namespace NotfallSIM.Crash
         public string reflexLevelSourceId;
         public double bracedLevel;         // Aktivierung beim Abstützen (Anteil MVC)
         public string bracedLevelSourceId;
-        public string note;
+        public double standingBaseline;    // Haltetonus im ruhigen Stand (Anteil MVC)
+        public string standingBaselineSourceId;
+        public double postureLatency_s;    // automatische Haltungsantwort nach der Störung
+        public string postureLatencySourceId;
+        public string note, standingNote;
     }
 
     [Serializable]
@@ -71,6 +75,23 @@ namespace NotfallSIM.Crash
                     if (t < a.reflexLatency_s) return a.baseline;
                     double f = a.reflexRise_s > 0 ? Math.Min(1, (t - a.reflexLatency_s) / a.reflexRise_s) : 1;
                     return a.baseline + (a.reflexLevel - a.baseline) * f;
+            }
+        }
+
+        /// <summary>
+        /// Aktivierung einer stehenden Person t Sekunden nach Beginn der Einwirkung: Haltetonus des ruhigen Stands, nach der
+        /// Latenz der automatischen Haltungsantwort Anstieg auf das Reflexniveau. Angespannt und bewusstlos wie beim Insassen.
+        /// </summary>
+        public static double StandingActivation(MuscleActivationParams a, OccupantState s, double t)
+        {
+            switch (s)
+            {
+                case OccupantState.Bewusstlos: return 0;
+                case OccupantState.Angespannt: return Math.Max(a.bracedLevel, a.standingBaseline);
+                default:
+                    if (t < a.postureLatency_s) return a.standingBaseline;
+                    double f = a.reflexRise_s > 0 ? Math.Min(1, (t - a.postureLatency_s) / a.reflexRise_s) : 1;
+                    return a.standingBaseline + (a.reflexLevel - a.standingBaseline) * f;
             }
         }
 

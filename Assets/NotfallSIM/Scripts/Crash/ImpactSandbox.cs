@@ -11,7 +11,7 @@ using UnityEngine.UI;
 namespace NotfallSIM.Crash
 {
     /// <summary>
-    /// Gewalt-Sandbox: Der Körper liegt am Boden. Mit der linken Maus lässt er sich an jedem Körperteil packen, ziehen und schleudern;
+    /// Gewalt-Sandbox: Der Körper liegt am Boden oder steht (Knopf „Haltung“). Mit der linken Maus lässt er sich an jedem Körperteil packen, ziehen und schleudern;
     /// alternativ wird ein Gegenstand gewählt und per Klick geworfen, geschlagen bzw. gestochen (Ziel = Klickpunkt) oder
     /// (Wand, Tischkante, Bordstein, Bewehrungsstab) aufgestellt, um den Körper dagegen zu schleudern.
     ///
@@ -29,6 +29,10 @@ namespace NotfallSIM.Crash
         CrashParams _p;
 
         public bool Active { get; private set; }
+        /// <summary>Person steht bei „Neuer Körper“ (sonst Rückenlage).</summary>
+        public bool StandingChoice { get; private set; }
+        /// <summary>Person steht gerade (bis sie umfällt).</summary>
+        public bool Standing => _rig != null && _rig.GewaltStanding;
         SandboxObject _tool;                       // null = Körper ziehen
         readonly Dictionary<string, float> _speed = new Dictionary<string, float>();
         readonly List<BluntContact> _blunt = new List<BluntContact>();
@@ -97,12 +101,26 @@ namespace NotfallSIM.Crash
             if (_rig.Running || _rig.Playing) return;
             Release(false);
             _p.Seed = UnityEngine.Random.Range(1, 100000);
-            _rig.BuildGewalt(_p, _model);
+            _rig.BuildGewalt(_p, _model, StandingChoice);
             SkinChanged();
             ClearMarkers();
             _blunt.Clear(); _cuts.Clear(); _maxHic = 0; _maxMeasure.Clear(); _actions.Clear(); _marks.Clear(); _allPenetrations.Clear(); _run = 0; _stabMarks = 0; _lastSummary = ""; _host?.ClearSkinDamage();
-            _host.SetGewaltResult(null, null, "Körper liegt bereit.\n\n" + Help());
+            _host.SetGewaltResult(null, null, (StandingChoice ? "Person steht bereit." : "Körper liegt bereit.") + "\n\n" + Help());
+            _host.RefreshCamera();
         }
+
+        /// <summary>Zwischen liegender und stehender Person wechseln (neuer Körper).</summary>
+        public void ToggleStanding()
+        {
+            if (_rig.Running || _rig.Playing) return;
+            StandingChoice = !StandingChoice;
+            if (_postureText) _postureText.text = PostureLabel();
+            ResetBody();
+            _host.RefreshSettings();
+        }
+
+        string PostureLabel() => StandingChoice ? "Haltung: stehend" : "Haltung: liegend";
+        TMP_Text _postureText;
 
         public void RemoveObjects()
         {
@@ -119,6 +137,8 @@ namespace NotfallSIM.Crash
             "· Nach jeder Einwirkung steht eine Marke an der getroffenen Stelle: Stichtiefe, Kraft, neue Verletzungen.\n" +
             "· Messer, Glasscherbe: mit gedrückter Umschalttaste klicken = Schnitt (Klinge wird mit Andruck über die Haut gezogen).\n" +
             "· Wand, Tischkante, Bordstein, Bewehrungsstab: auf den Boden klicken zum Aufstellen, dann den Körper dagegen schleudern.\n" +
+            "· „Haltung“: liegend oder stehend. Stehend wird die Person bis zur Einwirkung gehalten; danach wirkt nur ihr Muskeltonus " +
+            "(Haltungsantwort nach 100 ms, kein Ausfallschritt). Steht sie danach noch, fängt sie sich und wird wieder gehalten.\n" +
             "· Verletzungen sammeln sich über alle Würfe. „Neuer Körper“ beginnt von vorn.</size>";
 
         public string SettingsText()
@@ -126,7 +146,8 @@ namespace NotfallSIM.Crash
             string tool = _tool == null ? "Körper ziehen und schleudern" : _tool.label;
             string speed = _tool != null && _tool.mode != "statisch" ? $"\nGeschwindigkeit: {_speed[_tool.id]:0.#} m/s ({_speed[_tool.id] * 3.6f:0} km/h)" : "";
             string mass = _tool != null && _tool.mode != "statisch" ? $" · {_tool.mass_kg:0.#} kg{(_tool.mode == "gefuehrt" ? " wirksame Masse" : "")}" : "";
-            return $"<b>Stumpfe/spitze Gewalt</b>\nWerkzeug: {tool}{mass}{speed}\nEinwirkungen bisher: {_run}";
+            string posture = Standing ? $"stehend ({MuscleTone.Label(_p.Occupant)})" : StandingChoice ? "am Boden (umgefallen)" : "liegend";
+            return $"<b>Stumpfe/spitze Gewalt</b>\nPerson: {posture}\nWerkzeug: {tool}{mass}{speed}\nEinwirkungen bisher: {_run}";
         }
 
         public void ChangeSpeed(float direction)
@@ -174,6 +195,8 @@ namespace NotfallSIM.Crash
             var actions = Row(_panel);
             UI.RuntimeUi.Button(actions, "Gegenstände entfernen", ToolColor, RemoveObjects, 40, 15);
             UI.RuntimeUi.Button(actions, "Neuer Körper", ToolColor, ResetBody, 40, 15);
+            var pb = UI.RuntimeUi.Button(actions, PostureLabel(), ToolColor, ToggleStanding, 40, 15);
+            _postureText = pb.GetComponentInChildren<TMP_Text>();
             SelectTool(null);
         }
 
@@ -230,6 +253,8 @@ namespace NotfallSIM.Crash
             AimHit aim = overUi ? null : AimAt(ray);
             if (_tool != null && !overUi) ShowPreview(aim, shift, mouse); else HidePreview();
             if (!down || overUi || aim == null) return;
+            if (_tool != null && _tool.mode == "statisch") { Use(_tool, aim); return; }   // Aufstellen: Person bleibt gehalten
+            _rig.HoldStanding(false);
             if (_tool == null) Grab(aim, ray);
             else if (shift && _tool.HasEdge) Slash(_tool, aim);
             else Use(_tool, aim);
@@ -329,7 +354,7 @@ namespace NotfallSIM.Crash
             if (!compute || seg == null) return;
             float speed = CrashPhysics.Velocity(seg).magnitude;
             float height = _rig.Ragdoll.Segments.Values.Min(rb => rb.position.y);
-            if (speed < 1.5f && height < 0.35f) return;   // nur abgelegt
+            if (speed < 1.5f && height < 0.35f && !_rig.GewaltStanding) return;   // nur abgelegt (stehend immer rechnen: fällt sie?)
             string seg0 = SegmentName(seg);
             StartImpact($"Körper an {seg0} gepackt und mit {speed:0.#} m/s geschleudert" + (height >= 0.35f ? $" (aus {height:0.#} m Höhe)" : ""), null);
         }
@@ -400,11 +425,13 @@ namespace NotfallSIM.Crash
             _run++;
             _actions.Add(action);
             _host.SetGewaltResult(null, null, $"Aufprall wird berechnet …\n<size=80%>{action}</size>");
+            var muscles = _rig.GewaltMuscles;
+            Action<float, float> step = muscles == null ? perStep : (t, dt) => { muscles.Apply(t); perStep?.Invoke(t, dt); };
             StartCoroutine(_rig.RunImpact(_host.SlowMotion, rec => OnImpact(rec, action),
                 f => _host.SetGewaltResult(null, null, f < 1
                     ? $"Aufprall wird berechnet … {f:P0}\n<size=80%>{action}\n0,1-ms-Schritte während jedes Kontakts, sonst 1 ms.</size>"
                     : $"Berechnet — Wiedergabe läuft …\n<size=80%>{action}\nLeertaste Pause · R wiederholen · Ergebnis folgt nach der Wiedergabe</size>"),
-                perStep));
+                step));
         }
 
         // ---------------------------------------------------------------- Auswertung
@@ -415,6 +442,10 @@ namespace NotfallSIM.Crash
         {
             foreach (var r in _retracted) _rig.RemoveObject(r);
             _retracted.Clear();
+            bool wasStanding = _rig.GewaltStanding;
+            bool stillStanding = _rig.SettleStanding();
+            if (wasStanding) action += stillStanding ? " — Person bleibt stehen" : " — Person stürzt";
+            if (wasStanding && _actions.Count > 0) _actions[_actions.Count - 1] = action;
             _blunt.AddRange(rec.Blunt);
             _cuts.AddRange(rec.Cuts);
             _maxHic = Math.Max(_maxHic, rec.Hic15);
@@ -457,7 +488,7 @@ namespace NotfallSIM.Crash
             var mech = InjuryDatabase.LoadMechanisms();
             var risk = JsonUtility.FromJson<InjuryRiskDatabaseFile>(File.ReadAllText(Path.Combine(InjuryDatabase.Root, "injury_risk.json")));
             var setup = new CrashSetup { MechanismId = "gewalt", Male = _p.Male, Age = _p.Age, Variants = InjuryDatabase.LoadBodyVariants(), Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100, Rescue_min = 15 };
-            string description = $"{(_p.Male ? "Mann" : "Frau")}, ca. 35 Jahre, nach Gewalteinwirkung liegend aufgefunden: " +
+            string description = $"{(_p.Male ? "Mann" : "Frau")}, ca. 35 Jahre, nach Gewalteinwirkung {(Standing ? "stehend angetroffen" : "liegend aufgefunden")}: " +
                                  string.Join("; ", _actions) + ".";
             // HIC aus dem stärksten Kopfanprall aller Einwirkungen → Schädel-Hirn-Verletzungen über die Risikokurven (injury_risk.json)
             var measurements = _maxMeasure.Select(kv => new CrashMeasurement { metric = kv.Key, value = kv.Value }).ToList();

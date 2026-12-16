@@ -12,7 +12,12 @@
     "reflexLevelSourceId": "kumar2005",
     "bracedLevel": 0.75,
     "bracedLevelSourceId": "kumar2005",
-    "note": "Grundtonus: in Ruhe gemessene Halsmuskelaktivität liegt unter 1 % MVC (Kempter 2023); 2 % als Haltetonus angenommen. Anstiegszeit 50 ms geschätzt. Angespannt = höchste in Schlittenversuchen gemessene Aktivierung (bis 75 % MVC). Abstützen hob in Probandenversuchen (Δv 9,7 km/h) die Thoraxkompression praktisch auf (Kemper 2010)."
+    "standingBaseline": 0.12,
+    "standingBaselineSourceId": "jphysiol2012",
+    "postureLatency_s": 0.1,
+    "postureLatencySourceId": "horak1996",
+    "note": "Grundtonus: in Ruhe gemessene Halsmuskelaktivität liegt unter 1 % MVC (Kempter 2023); 2 % als Haltetonus angenommen. Anstiegszeit 50 ms geschätzt. Angespannt = höchste in Schlittenversuchen gemessene Aktivierung (bis 75 % MVC). Abstützen hob in Probandenversuchen (Δv 9,7 km/h) die Thoraxkompression praktisch auf (Kemper 2010).",
+    "standingNote": "Stehen (Gewalt-Sandbox): Haltetonus im ruhigen Stand 12 % MVC — gemessen am Soleus junger Erwachsener (11,8 ± 6,8 %; J Physiol 2012); Annahme: gilt für alle gehaltenen Gelenke, weil das Ragdoll kein Sprunggelenk hat und die aktive Gleichgewichtsregelung (Rückkopplung ~ alle 100 ms) nicht nachbildet. Erste automatische Haltungsantwort 70–120 ms nach der Störung (Horak & Macpherson 1996), hier 100 ms, danach wie beim Reflex. Kein Ausfallschritt; Fuß starr am Unterschenkel (Gleichgewicht reicht so weit, wie der Schwerpunkt über der Fußfläche bleibt)."
   },
   "joints": [
     {
@@ -146,6 +151,18 @@
       "citation": "Kemper AR, Beeman SM, Duma SM. Chest deflection of relaxed and braced human occupants in low severity frontal sled tests. Proc. 38th Int. Workshop on Human Subjects for Biomechanical Research; 2010.",
       "url": "https://wbldb.lievers.net/10123431.html",
       "note": "Abstützen hob die Thoraxkompression praktisch auf (5 Probanden, 5 g, Δv 9,7 km/h)"
+    },
+    {
+      "id": "jphysiol2012",
+      "citation": "Normalisierte EMG-Aktivität im aufrechten Stand, Tab. 1 (junge Erwachsene: Soleus 11,8 ± 6,8 % MVC, Gastrocnemius 10,3–10,4 %, Tibialis anterior 3,1 %). J Physiol. 2012;590(Pt 21):5541–5554. doi:10.1113/jphysiol.2012.228932",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3515837/",
+      "note": "Autoren nicht geprüft (nur Tabelle gelesen)"
+    },
+    {
+      "id": "horak1996",
+      "citation": "Horak FB, Macpherson JM. Postural orientation and equilibrium. In: Handbook of Physiology, Sect. 12. Oxford University Press; 1996. Zitiert nach: Automatische Haltungsantwort ca. 70–120 ms nach Verschiebung der Standfläche, längere Antworten 120–180 ms.",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4059204/",
+      "note": "Sekundärzitat; Original nicht gelesen"
     }
   ]
 }

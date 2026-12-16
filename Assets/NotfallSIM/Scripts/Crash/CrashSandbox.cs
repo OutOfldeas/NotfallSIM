@@ -885,8 +885,10 @@ namespace NotfallSIM.Crash
         {
             var o = Orbit();
             if (o == null) return;
+            bool standing = Gewalt && _impact != null && _impact.StandingChoice;
             Vector3 offset = Scenario ? new Vector3(-6f, 7f, -6f)
                            : _p.MechanismId == "pkw_seite" ? new Vector3(0.4f, 1.4f, 3.2f)
+                           : standing ? new Vector3(2.4f, 0.35f, 0.9f)
                            : Gewalt ? new Vector3(2.0f, 1.8f, 0.3f) : new Vector3(3.4f, 1.1f, 0.6f);
             // Ein Fahrzeug fährt auf die Person zu: seitlich zur Fahrtrichtung stehen, sonst verdeckt es den Anprall
             // und die Kamera landet am Ende im Fahrzeug
@@ -894,8 +896,11 @@ namespace NotfallSIM.Crash
             if (d.sqrMagnitude > 0.5f) offset = Vector3.Cross(Vector3.up, d) * 4.2f + d * 1.2f + Vector3.up * 1.5f;
             if ((offset - _camOffset).sqrMagnitude < 1e-4f) return;   // nur bei anderer Lage neu ausrichten — eigene Ansicht bleibt
             _camOffset = offset;
-            o.ConfigureFromOffset(new Vector3(0, 0.2f, 0), offset);
+            o.ConfigureFromOffset(new Vector3(0, standing ? 1.0f : 0.2f, 0), offset);   // stehend: Blick auf Brusthöhe
         }
+
+        /// <summary>Ansicht neu ausrichten (Gewalt-Sandbox: liegend/stehend gewechselt).</summary>
+        public void RefreshCamera() => ApplyCameraPreset();
 
         void Update()
         {

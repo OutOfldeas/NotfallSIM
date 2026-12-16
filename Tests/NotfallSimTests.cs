@@ -1493,6 +1493,13 @@ static class Tests
         double mid = MuscleTone.Activation(a, OccupantState.Entspannt, a.reflexLatency_s + a.reflexRise_s / 2);
         Check(mid > a.baseline && mid < a.reflexLevel, "Reflexanstieg");
         Check(Math.Abs(MuscleTone.Activation(a, OccupantState.Entspannt, 1) - a.reflexLevel) < 1e-12, "Reflexniveau");
+        // Stehen: Haltetonus des ruhigen Stands, Haltungsantwort nach 70–120 ms (Quellen in der Datei)
+        Check(a.standingBaseline > 0.05 && a.standingBaseline < 0.3 && f.sources.Any(x => x.id == a.standingBaselineSourceId), "Haltetonus im Stand mit Quelle");
+        Check(a.postureLatency_s >= 0.07 && a.postureLatency_s <= 0.12 && f.sources.Any(x => x.id == a.postureLatencySourceId), "Haltungsantwort 70–120 ms mit Quelle");
+        Check(MuscleTone.StandingActivation(a, OccupantState.Entspannt, 0.05) == a.standingBaseline, "stehend vor der Haltungsantwort: Haltetonus");
+        Check(Math.Abs(MuscleTone.StandingActivation(a, OccupantState.Entspannt, 1) - a.reflexLevel) < 1e-12, "stehend danach: Reflexniveau");
+        Check(MuscleTone.StandingActivation(a, OccupantState.Bewusstlos, 0.5) == 0, "bewusstlos steht nicht");
+        Check(MuscleTone.StandingActivation(a, OccupantState.Angespannt, 0) >= a.standingBaseline, "angespannt mindestens Haltetonus");
         // Kniestrecker: Harbo 2012 gegen Anderson 2007 (0,163 × Körpergewicht × Größe, Männer) — gleiche Größenordnung
         double harbo = MuscleTone.MaxTorque(f, "Unterschenkel rechts", true), anderson = 0.163 * 80 * 9.81 * 1.80;
         Check(Math.Abs(harbo / anderson - 1) < 0.3, $"Knie: Harbo {harbo:F0} Nm vs. Anderson {anderson:F0} Nm");

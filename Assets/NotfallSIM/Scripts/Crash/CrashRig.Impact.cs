@@ -38,7 +38,16 @@ namespace NotfallSIM.Crash
         public PenetrationSystem Penetrations { get; private set; }
 
         /// <summary>Ground, liegender Körper (Rückenlage), Kontaktmodell für alle Segmente.</summary>
-        public void BuildGewalt(CrashParams p, ImpactModelFile model)
+        /// <summary>Gewalt-Sandbox: Person steht (sonst Rückenlage).</summary>
+        public bool GewaltStanding { get; private set; }
+        /// <summary>Muskeltonus der stehenden Person (null im Liegen oder ohne muscle_tone.json).</summary>
+        public MuscleToneDriver GewaltMuscles { get; private set; }
+        /// <summary>Stehende Person wird bis zur nächsten Einwirkung gehalten (kinematisch).</summary>
+        public bool StandingHeld { get; private set; }
+        float _standingHipY;
+        Vector3 _thoraxUpLocal = Vector3.up;   // Rumpfachse, die beim Aufbau senkrecht stand (im Segment)
+
+        public void BuildGewalt(CrashParams p, ImpactModelFile model, bool standing = false)
         {
             Clear();
             SoftContact.Clear();
@@ -47,8 +56,28 @@ namespace NotfallSIM.Crash
             _gewaltHeight_m = p.Height_m;
             Ground();
             float H = p.Height_m;
-            // Rückenlage: aufrecht gebaut und um 90° nach hinten gekippt (Vorderseite nach oben); Hüftmitte etwa 12 cm über dem Boden
-            Ragdoll = RagdollBuilder.Build(new Vector3(0, 0.12f * H / 1.75f, 0), Quaternion.Euler(-90, 0, 0), RagdollPose.Standing, H, p.Mass_kg, p.Male, invertKneeFlexion);
+            GewaltStanding = standing;
+            GewaltMuscles = null;
+            StandingHeld = false;
+            if (standing)
+            {
+                // Stand wie beim Fußgänger: Füße knapp über dem Boden. Bis zur Einwirkung gehalten — das Ragdoll hat keine
+                // aktive Gleichgewichtsregelung und würde sonst langsam einsinken (MuscleToneDriver hält nur die Gelenkwinkel).
+                var dp = RagdollBuilder.Dims(H);
+                _standingHipY = dp.KneeToSole + dp.HipToKnee + 0.01f;
+                Ragdoll = RagdollBuilder.Build(new Vector3(0, _standingHipY, 0), Quaternion.identity, RagdollPose.Standing, H, p.Mass_kg, p.Male, invertKneeFlexion);
+                _thoraxUpLocal = Quaternion.Inverse(Ragdoll.Thorax.rotation) * Vector3.up;
+                var tone = LoadMuscleTone();
+                if (tone != null)
+                    GewaltMuscles = new MuscleToneDriver(Ragdoll, tone, p.Occupant, p.Male) { Standing = true };
+                GewaltMuscles?.Apply(0);
+                HoldStanding(true);
+            }
+            else
+            {
+                // Rückenlage: aufrecht gebaut und um 90° nach hinten gekippt (Vorderseite nach oben); Hüftmitte etwa 12 cm über dem Boden
+                Ragdoll = RagdollBuilder.Build(new Vector3(0, 0.12f * H / 1.75f, 0), Quaternion.Euler(-90, 0, 0), RagdollPose.Standing, H, p.Mass_kg, p.Male, invertKneeFlexion);
+            }
             RegisterSoftBody(p, model);
             Penetrations = new PenetrationSystem(model, p.Seed);
             try { Penetrations.Anatomy = Anatomy.AnatomyBuilder.Load(); } catch (System.Exception e) { Debug.LogWarning("[Gewalt] Anatomiemodell nicht geladen, Stichkanal ohne Strukturen: " + e.Message); }
@@ -355,6 +384,38 @@ namespace NotfallSIM.Crash
                 return cap.height * (cap.direction == 0 ? sc.x : cap.direction == 1 ? sc.y : sc.z);
             var e = c.bounds.size;
             return Mathf.Max(e.x, Mathf.Max(e.y, e.z));
+        }
+
+        /// <summary>Stehende Person festhalten (true) bzw. für die Einwirkung freigeben (false).</summary>
+        public void HoldStanding(bool hold)
+        {
+            if (Ragdoll == null || !GewaltStanding) return;
+            foreach (var rb in Ragdoll.Root.GetComponentsInChildren<Rigidbody>())
+            {
+                if (!hold && rb.isKinematic) { rb.isKinematic = false; CrashPhysics.SetVelocity(rb, Vector3.zero); rb.angularVelocity = Vector3.zero; }
+                else if (hold) { if (!rb.isKinematic) { CrashPhysics.SetVelocity(rb, Vector3.zero); rb.angularVelocity = Vector3.zero; } rb.isKinematic = true; }
+            }
+            StandingHeld = hold;
+            if (!hold) GewaltMuscles?.Apply(0);
+        }
+
+        /// <summary>
+        /// Nach einer Einwirkung: Steht die Person noch (Becken über 80 % der Standhöhe, Rumpf weniger als 30° geneigt), wird sie in
+        /// dieser Haltung bis zur nächsten Einwirkung gehalten — sie fängt sich (aktive Regelung, Ausfallschritt), was das Ragdoll
+        /// nicht nachbildet. Sonst liegt sie: Muskeltonus aus (wie die liegende Person der Sandbox). Gibt true zurück, wenn sie steht.
+        /// </summary>
+        public bool SettleStanding()
+        {
+            if (Ragdoll == null || !GewaltStanding) return false;
+            var thorax = Ragdoll.Thorax;
+            float tilt = Vector3.Angle(thorax.rotation * _thoraxUpLocal, Vector3.up);
+            bool upright = Ragdoll.Pelvis.position.y > 0.8f * _standingHipY && tilt < 30f;
+            if (upright) { HoldStanding(true); return true; }
+            GewaltMuscles?.SetState(OccupantState.Bewusstlos);
+            GewaltMuscles?.Apply(0);
+            GewaltMuscles = null;
+            GewaltStanding = false;   // ab jetzt wie die liegende Person
+            return false;
         }
 
         /// <summary>Gewalt-Sandbox verlassen: zurück zu starren Kontakten.</summary>

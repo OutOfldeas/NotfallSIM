@@ -1047,7 +1047,7 @@ namespace NotfallSIM.Crash
         }
 
         static MuscleToneFile _muscleTone;
-        static MuscleToneFile LoadMuscleTone()
+        internal static MuscleToneFile LoadMuscleTone()
         {
             if (_muscleTone != null) return _muscleTone;
             string path = System.IO.Path.Combine(Data.InjuryDatabase.Root, "muscle_tone.json");
@@ -1098,6 +1098,8 @@ namespace NotfallSIM.Crash
         /// <summary>Zustand wechseln (z. B. Insasse sieht die Gefahr und spannt sich an).</summary>
         public void SetState(OccupantState state) { if (state == _state) return; _state = state; _lastActivation = double.NaN; }
         public OccupantState State => _state;
+        /// <summary>Stehende Person (Haltetonus des Stands, Haltungsantwort statt Insassenreflex).</summary>
+        public bool Standing;
         readonly bool _male;
         double _lastActivation = double.NaN;
         class Driven { public string Segment; public ConfigurableJoint Joint; public float Passive; }
@@ -1119,7 +1121,7 @@ namespace NotfallSIM.Crash
         /// meist ist sie konstant, und 10 000 Antriebe pro Sekunde neu zu setzen kostet viel.</summary>
         public void Apply(float t)
         {
-            double a = MuscleTone.Activation(_f.activation, _state, t);
+            double a = Standing ? MuscleTone.StandingActivation(_f.activation, _state, t) : MuscleTone.Activation(_f.activation, _state, t);
             if (a == _lastActivation) return;
             _lastActivation = a;
             foreach (var d in _joints)
