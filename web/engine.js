@@ -291,7 +291,7 @@
   const NeedleDefaultLength = 5;
   const NEEDS_ACCESS = new Set(["FluidInfusion", "Medication", "Vasopressor"]), ACCESS_ATTEMPT = 60, IO_SUCCESS = 0.91;
   const IntubationAttempt = 40, IntubationMaxAttempts = 3, NoPreoxygenationFactor = 0.2;
-  function bloodVolume(p) { return Body.bloodVolume(p.weight_kg, Body.bmi(p.weight_kg, p.height_cm), isMale(p)); }
+  function bloodVolume(p) { return p.bloodVolumePerKg_mL > 0 ? p.bloodVolumePerKg_mL * p.weight_kg : Body.bloodVolume(p.weight_kg, Body.bmi(p.weight_kg, p.height_cm), isMale(p)); }
 
   class MockEngine {
     constructor(seed, mode) {
@@ -311,6 +311,7 @@
       this.position = Positions.flach; this.positionId = "flach";
       this.drugs = []; this.warming = this.fluidWarmer = this.txa = false;
       this.weight = patient.weight_kg > 0 ? patient.weight_kg : 75;
+      this.bleedScale = patient.bleedRateScale > 0 ? patient.bleedRateScale : 1;
       this.temp = patient.initialTemperature_C > 0 ? patient.initialTemperature_C : 36.5;
       this.factors = 1; this.fib = 1; this.calciumGiven = 0;
       this.height = patient.height_cm > 40 ? patient.height_cm / 100 : 1.8;
@@ -469,7 +470,7 @@
           const coagGain = 1 + (arterial ? C.CoagArterialGain : C.CoagDiffuseGain) * (1 - coag);
           const p = (b.inj.lesion === "venous" ? C.VenousPressure * map / this.baselineMap : map) - C.HydroPerM * sh(b.inj.compartment);
           const drive = Math.max(0, p - back(b, spaceVol[spaceOf(b.inj.compartment)])) / Math.max(0.5, pref(b) - back(b, 0));
-          const rate = b.inj.baseRate_mL_min * b.inj.severity * b.multiplier * Math.sqrt(drive) * (b.clotted ? C.ClotFlowFactor : 1) * coagGain;
+          const rate = b.inj.baseRate_mL_min * this.bleedScale * b.inj.severity * b.multiplier * Math.sqrt(drive) * (b.clotted ? C.ClotFlowFactor : 1) * coagGain;
           const l = rate * minutes; b.lost += l;
           if (this.volume > 0) this.redCells -= l * this.redCells / this.volume;
           this.volume -= l;

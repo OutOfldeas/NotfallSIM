@@ -48,6 +48,16 @@ namespace NotfallSIM.Data
         public static FindingsDatabaseFile LoadFindings() =>
             JsonUtility.FromJson<FindingsDatabaseFile>(File.ReadAllText(Path.Combine(Root, "findings.json")));
 
+        static Core.BodyVariantsFile _bodyVariants;
+        /// <summary>Körpervielfalt nach Alter und Geschlecht (body_variants.json), einmal gelesen; null, wenn die Datei fehlt.</summary>
+        public static Core.BodyVariantsFile LoadBodyVariants()
+        {
+            if (_bodyVariants != null) return _bodyVariants;
+            string f = Path.Combine(Root, "body_variants.json");
+            if (!File.Exists(f)) { Debug.LogWarning("[Daten] body_variants.json fehlt"); return null; }
+            return _bodyVariants = JsonUtility.FromJson<Core.BodyVariantsFile>(File.ReadAllText(f));
+        }
+
         public static MechanismDatabaseFile LoadMechanisms() =>
             JsonUtility.FromJson<MechanismDatabaseFile>(File.ReadAllText(Path.Combine(Root, "mechanisms.json")));
 

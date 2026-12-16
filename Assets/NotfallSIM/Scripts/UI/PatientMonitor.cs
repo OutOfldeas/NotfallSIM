@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using NotfallSIM.Core;
+using NotfallSIM.Data;
 using NotfallSIM.Simulation;
 using TMPro;
 using UnityEngine;
@@ -20,7 +21,7 @@ namespace NotfallSIM.UI
         public static PatientMonitor Instance { get; private set; }
 
         public readonly NibpCycle Nibp = new NibpCycle();
-        public readonly AlarmLimits Limits = new AlarmLimits();
+        public AlarmLimits Limits { get; private set; } = new AlarmLimits();
         public List<MonitorAlarm> Alarms { get; private set; } = new List<MonitorAlarm>();
         public float AlarmSilencedUntil { get; private set; } = -1;   // Echtzeit (Time.unscaledTime)
 
@@ -57,6 +58,10 @@ namespace NotfallSIM.UI
             // Logik auf eigenem Objekt: läuft weiter (NIBP, Alarme, Kurven, Ton), auch wenn das Panel ausgeblendet ist
             var pm = new GameObject("Patientenmonitor (Logik)").AddComponent<PatientMonitor>();
             pm._sim = sim;
+            // Alarmgrenzen nach Alter (Kinder: PALS-Normbereiche, ab 65: systolisch 110)
+            var bv = InjuryDatabase.LoadBodyVariants();
+            if (bv != null && sim != null && sim.Scenario != null && sim.Scenario.patient != null)
+                pm.Limits = BodyVariants.AlarmLimitsFor(bv, sim.Scenario.patient.age);
             pm.Build(panel);
             pm.BuildWorld();
             Instance = pm;

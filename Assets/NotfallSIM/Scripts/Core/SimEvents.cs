@@ -14,13 +14,17 @@ namespace NotfallSIM.Core
         public double initialBloodLoss_mL; // Blutverlust vor Ankunft im Schockraum (präklinische Phase)
         [System.Runtime.Serialization.OptionalField] public double initialTemperature_C; // Kerntemperatur bei Ankunft (0 = 36,5 °C)
         [System.Runtime.Serialization.OptionalField] public bool noPrehospitalAccess;   // true: ohne liegenden Zugang (sonst präklinisch gelegt)
+        /// <summary>Blutvolumen je kg (Kinder, nach Alter; <see cref="BodyVariants"/>); 0 = Erwachsenenformel.</summary>
+        [System.Runtime.Serialization.OptionalField] public double bloodVolumePerKg_mL;
+        /// <summary>Faktor auf die Blutungsraten der Verletzungen (kleiner Körper, kleineres Herzzeitvolumen); 0 = 1.</summary>
+        [System.Runtime.Serialization.OptionalField] public double bleedRateScale;
 
         public bool IsMale => !string.Equals(sex, "female", StringComparison.OrdinalIgnoreCase);
 
         public double Bmi => BodyComposition.Bmi(weight_kg, height_cm);
 
         /// <summary>Blutvolumen: ~70 mL/kg Mann, ~65 mL/kg Frau, bei BMI über 22 nach Lemmens 2006 verringert (<see cref="BodyComposition.BloodVolume_mL"/>).</summary>
-        public double EstimatedBloodVolume_mL => BodyComposition.BloodVolume_mL(weight_kg, Bmi, IsMale);
+        public double EstimatedBloodVolume_mL => bloodVolumePerKg_mL > 0 ? bloodVolumePerKg_mL * weight_kg : BodyComposition.BloodVolume_mL(weight_kg, Bmi, IsMale);
     }
 
     public enum InjuryEffectType

@@ -12,6 +12,8 @@ namespace NotfallSIM.Simulation
         public static PhysiologyMode Mode = PhysiologyMode.Textbook;
         public static bool CtInTraumaRoom;
         public static double BodyBmi;
+        public static string AgeGroup = "";    // Altersstufe aus body_variants.json (kind/jugendlich/erwachsen/aelter); leer = wie im Fall
+        public static string Sex = "";         // "male" | "female"; leer = wie im Fall
         public static bool NoPrehospitalAccess; // ohne liegenden Gefäßzugang starten         // Körperbau: Gewicht aus diesem BMI und der Größe des Falls; 0 = wie im Fall
 
         public const string MainMenuScene = "Hauptmenue";

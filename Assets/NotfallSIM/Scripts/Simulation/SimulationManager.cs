@@ -147,10 +147,16 @@ namespace NotfallSIM.Simulation
                 Debug.Log($"[Sim] Zufallsszenario {Scenario.id}: {Scenario.expectedCourse}");
             }
             if (Scenario.defaultTimeScale > 0) timeScale = (float)Scenario.defaultTimeScale;
-            if (SessionSetup.Active && SessionSetup.BodyBmi > 0 && Scenario.patient != null && !fromCrash)
+            if (SessionSetup.Active && Scenario.patient != null && !fromCrash)
             {
-                // Körperbau aus dem Hauptmenü: gleiche Größe, Gewicht nach BMI (Blutvolumen, Dosis, Brustwand, Auskühlung folgen)
-                Scenario.patient.weight_kg = BodyComposition.WeightForBmi(SessionSetup.BodyBmi, Scenario.patient.height_cm);
+                // Altersstufe, Geschlecht und Körperbau aus dem Hauptmenü: Referenzmaße, Gewicht nach BMI; Blutvolumen,
+                // Blutungsraten, Dosis, Brustwand und Auskühlung folgen (BodyVariants.Apply)
+                var bv = InjuryDatabase.LoadBodyVariants();
+                if (bv != null) BodyVariants.Apply(bv, Scenario.patient, SessionSetup.AgeGroup, SessionSetup.Sex, SessionSetup.BodyBmi);
+                else if (SessionSetup.BodyBmi > 0) Scenario.patient.weight_kg = BodyComposition.WeightForBmi(SessionSetup.BodyBmi, Scenario.patient.height_cm);
+                if (!string.IsNullOrEmpty(SessionSetup.AgeGroup) || !string.IsNullOrEmpty(SessionSetup.Sex))
+                    Debug.Log($"[Sim] Patient angepasst: {Scenario.patient.age} J., {Scenario.patient.sex}, {Scenario.patient.height_cm:0} cm, {Scenario.patient.weight_kg:0.#} kg, " +
+                              $"Blutvolumen {Scenario.patient.EstimatedBloodVolume_mL:0} mL, Blutung ×{(Scenario.patient.bleedRateScale > 0 ? Scenario.patient.bleedRateScale : 1):0.00}");
             }
 
             HasAccess = !(Scenario.patient != null && Scenario.patient.noPrehospitalAccess) && !(SessionSetup.Active && SessionSetup.NoPrehospitalAccess && !fromCrash);

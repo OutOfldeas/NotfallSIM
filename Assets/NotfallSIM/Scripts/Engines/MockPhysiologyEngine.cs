@@ -416,6 +416,8 @@ namespace NotfallSIM.Engines
             return lost;
         }
 
+        double _bleedScale = 1;   // Blutungsraten bei kleinem Körper (Kinder) kleiner, PatientProfile.bleedRateScale
+
         public bool Initialize(PatientProfile patient)
         {
             _baselineVolume = _volume = patient.EstimatedBloodVolume_mL;
@@ -430,6 +432,7 @@ namespace NotfallSIM.Engines
             _position = Positions["flach"]; PositionId = "flach";
             _drugs.Clear(); _drugDoses.Clear(); _warming = _fluidWarmer = _txa = false;
             _weight_kg = patient.weight_kg > 0 ? patient.weight_kg : 75;
+            _bleedScale = patient.bleedRateScale > 0 ? patient.bleedRateScale : 1;
             _temp = patient.initialTemperature_C > 0 ? patient.initialTemperature_C : 36.5;
             _factors = 1; _fib = 1; _calciumGiven_g = 0;
             _height_m = patient.height_cm > 40 ? patient.height_cm / 100 : 1.8;
@@ -620,7 +623,7 @@ namespace NotfallSIM.Engines
                     double drive = Math.Max(0, p - back) / Math.Max(0.5, pref - back0);
                     bool arterial = inj.Lesion == "partial" || inj.Lesion == "transection";
                     double coagGain = 1 + (arterial ? CoagArterialGain : CoagDiffuseGain) * (1 - coag);
-                    double rate = inj.BaseRate_mL_min * inj.Severity * b.Multiplier * Math.Sqrt(drive) * (b.Clotted ? ClotFlowFactor : 1) * coagGain;
+                    double rate = inj.BaseRate_mL_min * _bleedScale * inj.Severity * b.Multiplier * Math.Sqrt(drive) * (b.Clotted ? ClotFlowFactor : 1) * coagGain;
                     double loss = rate * minutes;
                     b.Lost_mL += loss;
                     if (_volume > 0) _redCellVolume -= loss * _redCellVolume / _volume;

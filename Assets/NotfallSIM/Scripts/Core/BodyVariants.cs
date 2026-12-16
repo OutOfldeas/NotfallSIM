@@ -157,6 +157,64 @@ namespace NotfallSIM.Core
         public static double SexAdjustedRisk(BodyVariantsFile d, double p, bool male, bool belted) =>
             male || !belted ? p : ApplyOdds(p, d.injuryScaling.femaleSevereInjuryOdds.oddsRatio);
 
+        /// <summary>
+        /// Patient eines Falls an Altersstufe und Geschlecht aus dem Hauptmenü anpassen (null/leer = wie im Fall).
+        /// Mit einer Vorgabe bekommt der Patient Referenzgröße und -gewicht für Alter und Geschlecht; ein gewählter Körperbau
+        /// (BMI) setzt bei Erwachsenen das Gewicht, bei Kindern/Jugendlichen skaliert er das Referenzgewicht mit BMI/22.
+        /// Kinder unter 12 bekommen das Blutvolumen je kg ihres Alters. Präklinischer Blutverlust und Blutungsraten
+        /// schrumpfen mit dem Blutvolumen (nie größer als im Fall): dieselbe Verletzung blutet bei einem Kind weniger
+        /// Milliliter, ist aber relativ zum Blutvolumen gleich schwer (Annahme: Blutfluss ∝ Herzzeitvolumen ∝ Blutvolumen).
+        /// Betablocker-Dauermedikation entfällt unter 18 Jahren.
+        /// </summary>
+        public static void Apply(BodyVariantsFile d, PatientProfile p, string groupId, string sex, double bodyBmi)
+        {
+            if (p == null) return;
+            bool hasGroup = !string.IsNullOrEmpty(groupId), hasSex = sex == "male" || sex == "female";
+            if (!hasGroup && !hasSex)
+            {
+                if (bodyBmi > 0) p.weight_kg = BodyComposition.WeightForBmi(bodyBmi, p.height_cm);
+                return;
+            }
+            double oldVolume = p.EstimatedBloodVolume_mL;
+            if (hasSex) p.sex = sex;
+            if (hasGroup)
+            {
+                var g = d.ageGroups.FirstOrDefault(x => x.id == groupId);
+                if (g != null) p.age = g.defaultAge;
+            }
+            var (h, w) = Reference(d, p.age, p.IsMale);
+            p.height_cm = Math.Round(h);
+            p.weight_kg = Math.Round(w, 1);
+            if (bodyBmi > 0)
+                p.weight_kg = p.age >= 18 ? BodyComposition.WeightForBmi(bodyBmi, p.height_cm) : Math.Round(w * bodyBmi / 22, 1);
+            p.bloodVolumePerKg_mL = p.age < 12 ? BloodVolumePerKg(d, p.age, p.IsMale) : 0;
+            if (p.age < 18) p.betaBlocker = false;
+            double ratio = oldVolume > 0 ? Math.Min(1, p.EstimatedBloodVolume_mL / oldVolume) : 1;
+            p.initialBloodLoss_mL = Math.Round(p.initialBloodLoss_mL * ratio);
+            p.bleedRateScale = ratio;
+        }
+
+        /// <summary>
+        /// Alarmgrenzen des Monitors für das Alter. Erwachsene: Voreinstellung. Ab 65: systolisch 110 (Warnung) bzw. 90 mmHg.
+        /// Kinder/Jugendliche: Herzfrequenz und Atemfrequenz aus dem Normbereich mit denselben Abständen wie die
+        /// Erwachsenen-Voreinstellung zum Erwachsenen-Normbereich (HF 60–100 → 50/120, AF 12–20 → 8/30; Annahme),
+        /// systolisch an der PALS-Hypotoniegrenze.
+        /// </summary>
+        public static AlarmLimits AlarmLimitsFor(BodyVariantsFile d, double age)
+        {
+            var l = new AlarmLimits();
+            if (age >= 65) { l.SysLow = 110; l.SysExtremeLow = 90; return l; }
+            if (age >= 18) return l;
+            var v = Vitals(d, age);
+            l.HrLow = Math.Round(v.hrMin * 50 / 60.0); l.HrHigh = Math.Round(v.hrMax * 120 / 100.0);
+            l.HrExtremeLow = Math.Round(v.hrMin * 40 / 60.0); l.HrExtremeHigh = Math.Round(v.hrMax * 150 / 100.0);
+            l.RrLow = Math.Round(v.rrMin * 8 / 12.0); l.RrHigh = Math.Round(v.rrMax * 30 / 20.0);
+            l.SysLow = HypotensionLimit_mmHg(age); l.SysExtremeLow = l.SysLow - 20;
+            l.SysHigh = age < 10 ? 130 : 150;
+            l.MapLow = Math.Round(l.SysLow * 65 / 90.0);
+            return l;
+        }
+
         static double Lerp(double a, double b, double t) => a + (b - a) * t;
     }
 }

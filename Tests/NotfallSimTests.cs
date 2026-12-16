@@ -2862,6 +2862,42 @@ static class Tests
         double pw = BodyVariants.SexAdjustedRisk(d, 0.10, false, true);
         Check(Math.Abs(pw / (1 - pw) / (0.10 / 0.90) - 1.47) < 1e-9 && BodyVariants.SexAdjustedRisk(d, 0.10, true, true) == 0.10 && BodyVariants.SexAdjustedRisk(d, 0.10, false, false) == 0.10, $"Frau angegurtet: 10 % → {pw:P1}");
         Check(BodyVariants.ApplyOdds(0, 2) == 0 && BodyVariants.ApplyOdds(1, 2) == 1, "Odds an den Rändern");
+
+        // Anpassung eines Falls aus dem Menü
+        Func<PatientProfile> adult = () => new PatientProfile { sex = "male", age = 35, weight_kg = 80, height_cm = 180, initialBloodLoss_mL = 1200, betaBlocker = true };
+        var same = adult(); BodyVariants.Apply(d, same, null, null, 0);
+        Check(same.weight_kg == 80 && same.bleedRateScale == 0 && same.initialBloodLoss_mL == 1200, "ohne Vorgabe unverändert");
+        var bmiOnly = adult(); BodyVariants.Apply(d, bmiOnly, "", "", 34);
+        Check(bmiOnly.weight_kg == BodyComposition.WeightForBmi(34, 180) && bmiOnly.height_cm == 180, "nur Körperbau: Gewicht nach BMI wie bisher");
+        double bv0 = adult().EstimatedBloodVolume_mL;
+        var kid = adult(); BodyVariants.Apply(d, kid, "kind", "female", 0);
+        Check(kid.age == 6 && kid.sex == "female" && kid.height_cm < 120 && kid.weight_kg < 25 && !kid.betaBlocker && kid.bloodVolumePerKg_mL == 75, $"Kind: {kid.age} J., {kid.height_cm} cm, {kid.weight_kg} kg");
+        Check(Math.Abs(kid.bleedRateScale - kid.EstimatedBloodVolume_mL / bv0) < 1e-9 && kid.bleedRateScale < 0.35 && Math.Abs(kid.initialBloodLoss_mL - Math.Round(1200 * kid.bleedRateScale)) < 1e-9,
+              $"Kind: Blutvolumen {kid.EstimatedBloodVolume_mL:0} mL, Blutung ×{kid.bleedRateScale:0.00}, präklinisch {kid.initialBloodLoss_mL} mL");
+        var woman = adult(); BodyVariants.Apply(d, woman, null, "female", 0);
+        Check(woman.age == 35 && woman.height_cm < 170 && woman.betaBlocker && woman.bleedRateScale < 1, "nur Geschlecht: Alter bleibt, Referenzmaße der Frau");
+        var big = new PatientProfile { sex = "female", age = 30, weight_kg = 55, height_cm = 160, initialBloodLoss_mL = 500 };
+        BodyVariants.Apply(d, big, "erwachsen", "male", 0);
+        Check(big.bleedRateScale == 1 && big.initialBloodLoss_mL == 500, "größerer Patient: Blutung nicht stärker als im Fall");
+        var fatKid = adult(); BodyVariants.Apply(d, fatKid, "kind", "male", 34);
+        Check(Math.Abs(fatKid.weight_kg - Math.Round(BodyVariants.Reference(d, 6, true).weight_kg * 34 / 22, 1)) < 1e-9, "Kind mit Körperbau: Referenzgewicht × BMI/22");
+        // Engine: gleiche Verletzung blutet beim Kind weniger mL, relativ ähnlich
+        Func<PatientProfile, (double lost, double frac)> bleed = pp =>
+        {
+            var e = new MockPhysiologyEngine(0); e.Initialize(pp);
+            e.ApplyInjury(new InjuryEvent { InjuryId = "t", Effect = InjuryEffectType.Hemorrhage, Compartment = "Abdomen", BaseRate_mL_min = 100, Severity = 0.5, Lesion = "parenchymal" });
+            e.Advance(300);
+            return (e.Current.BloodLossFraction * pp.EstimatedBloodVolume_mL, e.Current.BloodLossFraction);
+        };
+        var ka = adult(); ka.initialBloodLoss_mL = 0; var kk = adult(); kk.initialBloodLoss_mL = 0; BodyVariants.Apply(d, kk, "kind", "male", 0);
+        var ra = bleed(ka); var rk = bleed(kk);
+        Check(rk.lost < ra.lost * 0.5 && Math.Abs(rk.frac / ra.frac - 1) < 0.35, $"5 min Blutung: Erwachsener {ra.lost:0} mL ({ra.frac:P0}), Kind {rk.lost:0} mL ({rk.frac:P0})");
+        // Alarmgrenzen
+        var la = BodyVariants.AlarmLimitsFor(d, 35); var lo = BodyVariants.AlarmLimitsFor(d, 78); var l6 = BodyVariants.AlarmLimitsFor(d, 6); var l1 = BodyVariants.AlarmLimitsFor(d, 1);
+        Check(la.HrHigh == 120 && la.SysLow == 90 && la.RrHigh == 30, "Erwachsene: Voreinstellung");
+        Check(lo.SysLow == 110 && lo.SysExtremeLow == 90 && lo.HrHigh == 120, "Ältere: systolisch 110/90");
+        Check(l6.SysLow == 82 && l6.HrHigh == 168 && l6.RrHigh == 45 && l6.RrLow == 12 && l6.MapLow < 65, $"Kind 6 J.: HF {l6.HrLow}–{l6.HrHigh}, AF {l6.RrLow}–{l6.RrHigh}, sys < {l6.SysLow}, MAD < {l6.MapLow}");
+        Check(l1.HrHigh > l6.HrHigh && l1.SysLow == 72, $"Kleinkind 1 J.: HF bis {l1.HrHigh}, sys < {l1.SysLow}");
     }
 
     static void SkinDamageChecks()

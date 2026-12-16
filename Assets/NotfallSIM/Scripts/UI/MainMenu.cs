@@ -30,7 +30,40 @@ namespace NotfallSIM.UI
         MechanismDatabaseFile _mechanisms;
         string _choice;
         TextMeshProUGUI _brief, _warning;
-        Button _modeTextbook, _modeRegistry, _ctRadiology, _ctRoom, _bodyButton, _accessButton;
+        Button _modeTextbook, _modeRegistry, _ctRadiology, _ctRoom, _bodyButton, _accessButton, _ageButton, _sexButton;
+
+        // Patient: Altersstufe und Geschlecht (leer = wie im Fall), Ids wie in body_variants.json
+        static readonly string[] AgeIds = { "", "kind", "jugendlich", "erwachsen", "aelter" };
+        static readonly string[] AgeLabels = { "Wie im Fall", "Kind", "Jugendlich", "Erwachsen", "Älter" };
+        static readonly string[] SexIds = { "", "male", "female" };
+        static readonly string[] SexLabels = { "Wie im Fall", "Männlich", "Weiblich" };
+        static int AgeIndex => System.Math.Max(0, System.Array.IndexOf(AgeIds, SessionSetup.AgeGroup ?? ""));
+        static int SexIndex => System.Math.Max(0, System.Array.IndexOf(SexIds, SessionSetup.Sex ?? ""));
+        static bool PatientOverridden => AgeIndex > 0 || SexIndex > 0;
+
+        /// <summary>Patient des Falls mit den Einstellungen des Menüs (Vorschau; dieselbe Rechnung wie beim Start).</summary>
+        static PatientProfile Preview(PatientProfile src)
+        {
+            var p = new PatientProfile { sex = src.sex, age = src.age, weight_kg = src.weight_kg, height_cm = src.height_cm,
+                                         betaBlocker = src.betaBlocker, initialBloodLoss_mL = src.initialBloodLoss_mL };
+            var bv = InjuryDatabase.LoadBodyVariants();
+            if (bv != null) BodyVariants.Apply(bv, p, SessionSetup.AgeGroup, SessionSetup.Sex, SessionSetup.BodyBmi);
+            else if (SessionSetup.BodyBmi > 0) p.weight_kg = BodyComposition.WeightForBmi(SessionSetup.BodyBmi, p.height_cm);
+            return p;
+        }
+
+        static string OverrideLine()
+        {
+            var bv = InjuryDatabase.LoadBodyVariants();
+            string age = AgeIndex > 0 ? AgeLabels[AgeIndex] : null;
+            if (age != null && bv != null)
+            {
+                var g = System.Array.Find(bv.ageGroups, x => x.id == AgeIds[AgeIndex]);
+                if (g != null) age += $" ({g.defaultAge} J.)";
+            }
+            string sex = SexIndex > 0 ? SexLabels[SexIndex].ToLowerInvariant() : null;
+            return string.Join(", ", new[] { age, sex }.Where(x => x != null));
+        }
         int _bodyIndex;
 
         public void Configure(RectTransform uiRoot) => root = uiRoot;
@@ -82,6 +115,9 @@ namespace NotfallSIM.UI
                 Refresh();
             });
             _accessButton = RuntimeUi.Button(right, "", Option, () => { SessionSetup.NoPrehospitalAccess = !SessionSetup.NoPrehospitalAccess; Refresh(); });
+            RuntimeUi.Label(right, "PATIENT", 16, Dim, 24);
+            _ageButton = RuntimeUi.Button(right, "", Option, () => { SessionSetup.AgeGroup = AgeIds[(AgeIndex + 1) % AgeIds.Length]; Refresh(); });
+            _sexButton = RuntimeUi.Button(right, "", Option, () => { SessionSetup.Sex = SexIds[(SexIndex + 1) % SexIds.Length]; Refresh(); });
             _bodyIndex = System.Math.Max(0, System.Array.FindIndex(BodyComposition.BodyTypes, t => t.bmi == SessionSetup.BodyBmi));
             RuntimeUi.Label(right, "", 10, Dim, 12);
             RuntimeUi.Button(right, "Schockraum starten", Selected, StartTraumaRoom, 60, 26);
@@ -178,6 +214,11 @@ namespace NotfallSIM.UI
             var c = Toolkit.Ui.Segmented(grid2, "Präklinischer Zugang", new[] { "Liegt", "Keiner – im Schockraum legen" },
                 () => SessionSetup.NoPrehospitalAccess ? 1 : 0, i => SessionSetup.NoPrehospitalAccess = i == 1);
             Half(bodyBox, true); Half(c.Root, false);
+            var grid3 = Toolkit.Ui.Row(right); grid3.style.marginBottom = 20;
+            var ageSeg = Toolkit.Ui.Segmented(grid3, "Altersstufe", AgeLabels, () => AgeIndex, i => { SessionSetup.AgeGroup = AgeIds[i]; RefreshToolkit(); });
+            var sexSeg = Toolkit.Ui.Segmented(grid3, "Geschlecht", SexLabels, () => SexIndex, i => { SessionSetup.Sex = SexIds[i]; RefreshToolkit(); });
+            ageSeg.Root.style.flexGrow = 3; ageSeg.Root.style.flexBasis = 0; ageSeg.Root.style.marginRight = 24;
+            sexSeg.Root.style.flexGrow = 2; sexSeg.Root.style.flexBasis = 0;
 
             var actions = Toolkit.Ui.Row(right);
             actions.style.alignItems = UnityEngine.UIElements.Align.Center;
@@ -222,7 +263,8 @@ namespace NotfallSIM.UI
             if (_choice.StartsWith("scenario:"))
             {
                 var s = _scenarios.First(x => "scenario:" + x.id == _choice);
-                double w = SessionSetup.BodyBmi > 0 ? BodyComposition.WeightForBmi(SessionSetup.BodyBmi, s.patient.height_cm) : s.patient.weight_kg;
+                var pp = Preview(s.patient);
+                double w = pp.weight_kg;
                 Toolkit.Ui.Text(_detail, "AUSGEWÄHLTER FALL", "ns-eyebrow");
                 Toolkit.Ui.Gap(_detail, 8);
                 Toolkit.Ui.Text(_detail, s.title, "ns-h1");
@@ -231,9 +273,10 @@ namespace NotfallSIM.UI
                 Toolkit.Ui.Gap(_detail, 16);
                 var chips = Toolkit.Ui.Row(_detail);
                 chips.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
-                foreach (var ch in new[] { s.patient.age + " J.", s.patient.sex == "female" ? "weiblich" : "männlich", $"{w:0} kg · {s.patient.height_cm:0} cm",
-                                           BodyComposition.Describe(w, s.patient.height_cm, s.patient.age, s.patient.sex != "female") }
-                         .Concat(s.patient.betaBlocker ? new[] { "Betablocker" } : new string[0]))
+                foreach (var ch in new[] { pp.age + " J.", pp.sex == "female" ? "weiblich" : "männlich", $"{w:0.#} kg · {pp.height_cm:0} cm",
+                                           BodyComposition.Describe(w, pp.height_cm, pp.age, pp.sex != "female") }
+                         .Concat(pp.betaBlocker ? new[] { "Betablocker" } : new string[0])
+                         .Concat(PatientOverridden ? new[] { $"Blutvolumen ca. {pp.EstimatedBloodVolume_mL / 1000:0.0} L" } : new string[0]))
                     Toolkit.Ui.Text(chips, ch, "ns-chip");
                 Toolkit.Ui.Gap(_detail, 12);
                 Toolkit.Ui.Section(_detail, "Lernziele");
@@ -248,6 +291,11 @@ namespace NotfallSIM.UI
                 Toolkit.Ui.Gap(_detail, 10);
                 Toolkit.Ui.Text(_detail, "Patient, Verletzungsmuster und präklinischer Blutverlust werden bei jedem Start neu gewürfelt. " +
                                          "Welche Verletzungen vorliegen, zeigt erst das Debriefing — leite sie aus Mechanismus, Untersuchung und Bildgebung ab.", "ns-text");
+                if (PatientOverridden)
+                {
+                    Toolkit.Ui.Gap(_detail, 12);
+                    Toolkit.Ui.Text(_detail, "Patient: " + OverrideLine(), "ns-chip");
+                }
             }
         }
 
@@ -278,20 +326,28 @@ namespace NotfallSIM.UI
             var accText = _accessButton.GetComponentInChildren<TMPro.TMP_Text>();
             if (accText != null) accText.text = SessionSetup.NoPrehospitalAccess ? "Präklinischer Zugang: keiner – im Schockraum legen" : "Präklinischer Zugang: liegt";
             _accessButton.GetComponent<Image>().color = SessionSetup.NoPrehospitalAccess ? Selected : Option;
+            var ageText = _ageButton.GetComponentInChildren<TMPro.TMP_Text>();
+            if (ageText != null) ageText.text = "Altersstufe: " + AgeLabels[AgeIndex] + "  (klicken zum Wechseln)";
+            _ageButton.GetComponent<Image>().color = AgeIndex > 0 ? Selected : Option;
+            var sexText = _sexButton.GetComponentInChildren<TMPro.TMP_Text>();
+            if (sexText != null) sexText.text = "Geschlecht: " + SexLabels[SexIndex] + "  (klicken zum Wechseln)";
+            _sexButton.GetComponent<Image>().color = SexIndex > 0 ? Selected : Option;
 
             if (_choice == null) { _brief.text = ""; return; }
             if (_choice.StartsWith("scenario:"))
             {
                 var s = _scenarios.First(x => "scenario:" + x.id == _choice);
-                double w = SessionSetup.BodyBmi > 0 ? BodyComposition.WeightForBmi(SessionSetup.BodyBmi, s.patient.height_cm) : s.patient.weight_kg;
-                _brief.text = $"<b>{s.title}</b>\n{s.description}\n\n<color=#BFC6CE>{s.patient.age} J., {(s.patient.sex == "female" ? "weiblich" : "männlich")}, {w:0} kg, {s.patient.height_cm:0} cm · {BodyComposition.Describe(w, s.patient.height_cm, s.patient.age, s.patient.sex != "female")}" +
-                              (s.patient.betaBlocker ? " · Betablocker" : "") + "</color>\n\n<size=85%><b>Lernziele</b>\n• " + string.Join("\n• ", s.learningGoals) + "</size>";
+                var pp = Preview(s.patient);
+                double w = pp.weight_kg;
+                _brief.text = $"<b>{s.title}</b>\n{s.description}\n\n<color=#BFC6CE>{pp.age} J., {(pp.sex == "female" ? "weiblich" : "männlich")}, {w:0.#} kg, {pp.height_cm:0} cm · {BodyComposition.Describe(w, pp.height_cm, pp.age, pp.sex != "female")}" +
+                              (pp.betaBlocker ? " · Betablocker" : "") + (PatientOverridden ? $" · Blutvolumen ca. {pp.EstimatedBloodVolume_mL / 1000:0.0} L" : "") + "</color>\n\n<size=85%><b>Lernziele</b>\n• " + string.Join("\n• ", s.learningGoals) + "</size>";
             }
             else
             {
                 var m = _mechanisms.mechanisms.First(x => "random:" + x.id == _choice);
                 _brief.text = $"<b>Zufallsfall: {m.label}</b>\nPatient, Verletzungsmuster und präklinischer Blutverlust werden bei jedem Start neu gewürfelt. " +
-                              "Welche Verletzungen vorliegen, zeigt erst das Debriefing — leite sie aus Mechanismus, Untersuchung und Bildgebung ab.";
+                              "Welche Verletzungen vorliegen, zeigt erst das Debriefing — leite sie aus Mechanismus, Untersuchung und Bildgebung ab." +
+                              (PatientOverridden ? "\n\n<color=#BFC6CE>Patient: " + OverrideLine() + "</color>" : "");
             }
         }
 
