@@ -46,7 +46,8 @@ GROUPS = ('rumpf', 'arm rechts', 'arm links', 'bein rechts', 'bein links')
 
 _sd, _cp = trimesh.proximity.signed_distance, trimesh.proximity.closest_point
 def _chunked(fn, n_out):
-    def run(mesh, pts, step=4000):
+    def run(mesh, pts, step=None):
+        step = step or max(500, int(4000 * 60000 / max(len(mesh.faces), 1)))
         parts = [fn(mesh, pts[i:i + step]) for i in range(0, len(pts), step)]
         if n_out == 1: return np.concatenate(parts) if parts else np.zeros(0)
         return tuple(np.concatenate([q[k] for q in parts]) for k in range(n_out))
@@ -185,6 +186,21 @@ def main():
     V -= off
     del raw; gc.collect()
     f, lo = solid_volume(V, F, pitch, args.dilate)
+    if args.pitch < 3.0:
+        # Löcher der Rohhaut (kastenförmige Lücken an den Oberschenkeln) schließen sich erst bei 3 mm: das 3-mm-Volumen,
+        # um eine feine Voxelbreite verkleinert, darunterlegen — feine Details bleiben, die Löcher werden gefüllt
+        fc_, loc_ = solid_volume(V, F, 0.003, 3)
+        ii = np.indices(f.shape).reshape(3, -1).T
+        src = np.floor((lo + (ii + 0.5) * pitch - loc_) / 0.003).astype(int)
+        ok = np.all((src >= 0) & (src < fc_.shape), axis=1)
+        full = np.zeros(f.size, bool); full[ok] = fc_[tuple(src[ok].T)]; full = full.reshape(f.shape)
+        sup = ndimage.binary_erosion(full, iterations=1)
+        # tiefe Löcher (mehr als zwei feine Voxel unter der 3-mm-Fläche): dort das volle 3-mm-Volumen
+        deep = ndimage.binary_erosion(full, iterations=2) & ~f
+        region = ndimage.binary_dilation(deep, iterations=4)
+        print(f'Stütze aus dem 3-mm-Volumen: {int((sup & ~f).sum())} Voxel ergänzt, {int(deep.sum())} in tiefen Löchern')
+        f |= sup | (full & region)
+        del fc_, ii, src, ok, sup, full, deep, region
     del V, F; gc.collect()
     print(f'Volumen {f.shape}, {f.sum()} Voxel, {time.time() - t0:.0f} s', flush=True)
 
@@ -375,6 +391,8 @@ def main():
             q = np.einsum('nij,nj->ni', M, np.c_[P[i:i + 300000] + s, np.ones(len(M))])
             ii = np.floor((q - lo2) / pitch).astype(int)
             g2[tuple(ii.T)] = True
+    del P, vtree
+    gc.collect()
     g2 = ndimage.binary_closing(g2, iterations=1)
     g2 = ndimage.binary_fill_holes(g2)
     print(f'A-Pose-Volumen {g2.shape}, {g2.sum()} Voxel, {time.time() - t0:.0f} s', flush=True)
@@ -450,7 +468,7 @@ def main():
         W = 0.5 * W + 0.5 * (Lw @ W)
     # fremde Gruppe nur, wo das Volumen sie erlaubt hat (Achselkuppel, Falten, oberhalb der Achsel); stufenlos
     kv = kvox[src].astype(float)
-    for _ in range(10):
+    for _ in range(max(1, args.weight_smooth // 2)):
         kv = 0.5 * kv + 0.5 * (Lw @ kv)
     own = seg_group[None, :] == vlab[:, None]
     W = np.where(own, W, W * kv[:, None])
