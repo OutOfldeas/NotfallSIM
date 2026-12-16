@@ -30,6 +30,8 @@ namespace NotfallSIM.Crash
         public string segment, label;       // Segment des Ragdolls (das Gelenk zum Elternsegment)
         public double male_Nm, female_Nm;   // willkürliches isometrisches Maximalmoment
         public string sourceId, note;
+        [System.Runtime.Serialization.OptionalField] public double landing_male_Nm, landing_female_Nm;   // Landung (Füße voran): Moment der bremsenden Richtung, 0 = wie oben
+        [System.Runtime.Serialization.OptionalField] public string landingLabel, landingNote;
     }
 
     [Serializable]
@@ -41,7 +43,7 @@ namespace NotfallSIM.Crash
     [Serializable]
     public class MuscleToneFile
     {
-        public string version, note;
+        public string version, note, landingNote;
         public double angleAtMaxTorque_deg;
         public MuscleActivationParams activation;
         public MuscleJoint[] joints;
@@ -97,17 +99,19 @@ namespace NotfallSIM.Crash
 
         /// <summary>Maximalmoment eines Gelenks (Nm), junge Erwachsene nach Geschlecht. Keine Skalierung auf Körpergröße
         /// oder -gewicht, weil die Quellen die Bezugswerte ihrer Probanden hier nicht liefern.</summary>
-        public static double MaxTorque(MuscleToneFile f, string segment, bool male)
+        public static double MaxTorque(MuscleToneFile f, string segment, bool male, bool landing = false)
         {
             var j = f.joints.FirstOrDefault(x => x.segment == segment);
             if (j == null) return 0;
+            double l = male ? j.landing_male_Nm : j.landing_female_Nm;
+            if (landing && l > 0) return l;
             return male ? j.male_Nm : j.female_Nm;
         }
 
         /// <summary>Haltemoment, Federsteifigkeit (Nm/rad) des Antriebs bei Aktivierung a.</summary>
-        public static (double maxTorque_Nm, double stiffness_Nm_per_rad) Drive(MuscleToneFile f, string segment, bool male, double activation)
+        public static (double maxTorque_Nm, double stiffness_Nm_per_rad) Drive(MuscleToneFile f, string segment, bool male, double activation, bool landing = false)
         {
-            double t = MaxTorque(f, segment, male) * activation;
+            double t = MaxTorque(f, segment, male, landing) * activation;
             double angle = f.angleAtMaxTorque_deg * Math.PI / 180;
             return (t, angle > 0 ? t / angle : 0);
         }

@@ -82,7 +82,11 @@
       "male_Nm": 167,
       "female_Nm": 101,
       "sourceId": "harbo2012",
-      "note": "Alter < 30 J."
+      "note": "Alter < 30 J.",
+      "landing_male_Nm": 214,
+      "landing_female_Nm": 159,
+      "landingLabel": "Hüfte (Extension)",
+      "landingNote": "Landung (Füße voran): Hüftstrecker bremsen die Beugung. Harbo 2012 hat die Hüftstreckung nur isokinetisch (60°/s, konzentrisch): Männer 197 ± 58, Frauen 151 ± 41 Nm; mit dem Verhältnis isometrisch/isokinetisch der Hüftbeugung (167/154, 101/96) umgerechnet auf 214/159 Nm (Annahme)."
     },
     {
       "segment": "Oberschenkel links",
@@ -90,7 +94,11 @@
       "male_Nm": 167,
       "female_Nm": 101,
       "sourceId": "harbo2012",
-      "note": "Alter < 30 J."
+      "note": "Alter < 30 J.",
+      "landing_male_Nm": 214,
+      "landing_female_Nm": 159,
+      "landingLabel": "Hüfte (Extension)",
+      "landingNote": "Landung (Füße voran): Hüftstrecker bremsen die Beugung. Harbo 2012 hat die Hüftstreckung nur isokinetisch (60°/s, konzentrisch): Männer 197 ± 58, Frauen 151 ± 41 Nm; mit dem Verhältnis isometrisch/isokinetisch der Hüftbeugung (167/154, 101/96) umgerechnet auf 214/159 Nm (Annahme)."
     },
     {
       "segment": "Unterschenkel rechts",
@@ -163,6 +171,13 @@
       "citation": "Horak FB, Macpherson JM. Postural orientation and equilibrium. In: Handbook of Physiology, Sect. 12. Oxford University Press; 1996. Zitiert nach: Automatische Haltungsantwort ca. 70–120 ms nach Verschiebung der Standfläche, längere Antworten 120–180 ms.",
       "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC4059204/",
       "note": "Sekundärzitat; Original nicht gelesen"
+    },
+    {
+      "id": "beltman2004",
+      "citation": "Beltman JGM, Sargeant AJ, van Mechelen W, de Haan A. Voluntary activation level and muscle fiber recruitment of human quadriceps during lengthening contractions. J Appl Physiol. 2004;97:619–626.",
+      "url": "https://link.springer.com/article/10.1007/s00421-024-05626-9",
+      "note": "Zitiert nach Eur J Appl Physiol 2024 (s00421-024-05626-9): exzentrisch 270 ± 55 Nm, isometrisch 252 ± 47 Nm (junge Männer)"
     }
-  ]
+  ],
+  "landingNote": "Landung: Antriebe der Hüfte mit dem Moment der Streckung statt der Beugung (die Antriebe sind richtungslos). Exzentrisch erreichen Menschen willentlich kaum mehr als isometrisch (Kniestrecker 270 ± 55 gegen 252 ± 47 Nm, Beltman 2004) — daher keine Überhöhung für nachgebende Muskeln."
 }

@@ -1501,6 +1501,10 @@ static class Tests
         Check(Math.Abs(MuscleTone.StandingActivation(a, OccupantState.Entspannt, 1) - a.reflexLevel) < 1e-12, "stehend danach: Reflexniveau");
         Check(MuscleTone.StandingActivation(a, OccupantState.Bewusstlos, 0.5) == 0, "bewusstlos steht nicht");
         Check(MuscleTone.StandingActivation(a, OccupantState.Angespannt, 0) >= a.standingBaseline, "angespannt mindestens Haltetonus");
+        // Landung: Hüfte mit dem Moment der Streckung (aus Harbo 2012 umgerechnet), sonst wie bisher
+        Check(MuscleTone.MaxTorque(f, "Oberschenkel rechts", true, true) > MuscleTone.MaxTorque(f, "Oberschenkel rechts", true), "Landung: Hüftstreckung stärker als Hüftbeugung");
+        Check(MuscleTone.MaxTorque(f, "Unterschenkel rechts", true, true) == MuscleTone.MaxTorque(f, "Unterschenkel rechts", true), "Landung: Knie unverändert (Streckung)");
+        Check(f.sources.Any(x => x.id == "beltman2004"), "Quelle exzentrisch ≈ isometrisch");
         // Kniestrecker: Harbo 2012 gegen Anderson 2007 (0,163 × Körpergewicht × Größe, Männer) — gleiche Größenordnung
         double harbo = MuscleTone.MaxTorque(f, "Unterschenkel rechts", true), anderson = 0.163 * 80 * 9.81 * 1.80;
         Check(Math.Abs(harbo / anderson - 1) < 0.3, $"Knie: Harbo {harbo:F0} Nm vs. Anderson {anderson:F0} Nm");

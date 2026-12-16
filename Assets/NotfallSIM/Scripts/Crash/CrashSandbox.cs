@@ -396,8 +396,12 @@ namespace NotfallSIM.Crash
         {
             if (Defer(() => SelectMechanism(id))) return;
             bool wasGewalt = Gewalt;
+            bool toFall = id == "sturz_hoehe" && _p.MechanismId != "sturz_hoehe";
             _p.MechanismId = id;
             _p.Speed_kmh = Mechanisms[id].speed;
+            // Sturz: Wer fällt, aktiviert die Beinmuskeln vor dem Aufsetzen (Voraktivierung, steigt mit der Fallhöhe); ein Fall
+            // aus 3 m dauert 0,78 s — weit über der Reaktionszeit. „Bewusstlos“ bleibt wählbar.
+            if (toFall) _p.Occupant = OccupantState.Angespannt;
             ShowScenarioPanel(id == "szenario");
             if (_beltRow != null) _beltRow.SetActive(id.StartsWith("pkw") || id == "szenario");
             if (_softText != null) _softText.GetComponentInParent<UnityEngine.UI.Button>(true).gameObject.SetActive(id != "sturz_hoehe" && id != "gewalt");

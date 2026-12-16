@@ -682,6 +682,7 @@ namespace NotfallSIM.Crash
             SoftContact.Enabled = soft;
             var tone = LoadMuscleTone();
             var muscles = tone != null ? new MuscleToneDriver(Ragdoll, tone, p.Occupant, p.Male) : null;
+            if (muscles != null && p.MechanismId == "sturz_hoehe" && FallOrientation == 0) { muscles.Landing = true; muscles.Refresh(); muscles.Apply(0); }
             var watch = new System.Diagnostics.Stopwatch();
 
             // ---- Phase 1: Vorlauf (Anfahrt bzw. freier Fall), grober Schritt, keine Messung
@@ -1097,9 +1098,13 @@ namespace NotfallSIM.Crash
         OccupantState _state;
         /// <summary>Zustand wechseln (z. B. Insasse sieht die Gefahr und spannt sich an).</summary>
         public void SetState(OccupantState state) { if (state == _state) return; _state = state; _lastActivation = double.NaN; }
+        /// <summary>Antriebe beim nächsten Apply neu setzen (z. B. nach Umschalten auf Landung).</summary>
+        public void Refresh() => _lastActivation = double.NaN;
         public OccupantState State => _state;
         /// <summary>Stehende Person (Haltetonus des Stands, Haltungsantwort statt Insassenreflex).</summary>
         public bool Standing;
+        /// <summary>Landung auf den Füßen: Hüfte mit dem Moment der Streckung (muscle_tone.json › landing_*).</summary>
+        public bool Landing;
         readonly bool _male;
         double _lastActivation = double.NaN;
         class Driven { public string Segment; public ConfigurableJoint Joint; public float Passive; }
@@ -1126,7 +1131,7 @@ namespace NotfallSIM.Crash
             _lastActivation = a;
             foreach (var d in _joints)
             {
-                var drive = MuscleTone.Drive(_f, d.Segment, _male, a);
+                var drive = MuscleTone.Drive(_f, d.Segment, _male, a, Landing);
                 double tmax = drive.Item1, k = drive.Item2;
                 float passive = d.Passive;
                 float spring = passive + (float)k;
