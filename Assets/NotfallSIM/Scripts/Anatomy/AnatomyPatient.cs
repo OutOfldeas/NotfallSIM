@@ -74,8 +74,6 @@ namespace NotfallSIM.Anatomy
 
             var pp = sim != null && sim.Scenario != null ? sim.Scenario.patient : null;
             double bmi = pp != null && pp.weight_kg > 0 ? pp.Bmi : 0;
-            // Körperform nach Alter und Geschlecht (MakeHuman-Proportionen auf dem Anatomiemodell)
-            if (pp != null) AnatomyBuilder.SetShape(pp.age, pp.IsMale); else AnatomyBuilder.SetShape(-1, true);
             _rig = AnatomyBuilder.Build(transform, height, true, _skin, _shorts, LayerMaterial, bmi, pp == null || pp.IsMale);
             Pose();
             foreach (var p in _rig.Parts) p.Renderer.enabled = false;

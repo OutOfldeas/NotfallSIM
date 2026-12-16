@@ -1,0 +1,186 @@
+commit 74e9dc6387aa01565b46de44016e57b62008f776
+Author: merkel.paul <merkel.paul@googlemail.com>
+Date:   Wed Dec 16 03:29:03 2026 +0100
+
+    Körperformen nach Geschlecht und Alter aus MakeHuman (CC0)
+    
+    tools/anatomy/body_shapes.py misst je Variante (m/w × 1/11/25/90 J.) und Segment
+    Länge und Querschnittsprofil gegenüber dem jungen Mann → anatomy/body_shapes.json.
+    BodyShape.cs verformt das Anatomiemodell beim Laden (Haut, Knochen, Organe,
+    Gelenke, Kollider), Schockraum und Sandbox wählen die Form nach Patient/Person.
+    Vorschau docs/bilder/koerperformen.png.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+    Claude-Session: https://claude.ai/code/session_01NPnDbuvJjNcrNqnzGiuFzV
+
+diff --git a/Assets/NotfallSIM/Scripts/Anatomy/AnatomyBuilder.cs b/Assets/NotfallSIM/Scripts/Anatomy/AnatomyBuilder.cs
+index 7171a22..97918b5 100644
+--- a/Assets/NotfallSIM/Scripts/Anatomy/AnatomyBuilder.cs
++++ b/Assets/NotfallSIM/Scripts/Anatomy/AnatomyBuilder.cs
+@@ -39,11 +39,49 @@ namespace NotfallSIM.Anatomy
+         public static string FilePath => Path.Combine(Application.streamingAssetsPath, "NotfallSIM", "anatomy", "body.bin");
+         public static bool Available => File.Exists(FilePath);
+ 
++        /// <summary>Anatomiemodell in der eingestellten Körperform (<see cref="SetShape"/>); ohne Einstellung das Ausgangsmodell.</summary>
+         public static AnatomyData Load()
+         {
+             if (_cache == null)
+                 _cache = AnatomyFile.Read(File.ReadAllBytes(FilePath), JsonUtility.FromJson<AnatomyHeader>);
+-            return _cache;
++            if (_shapeAge < 0) return _cache;
++            string key = (_shapeMale ? "m" : "w") + _shapeAge;
++            if (_shapedKey == key && _shaped != null) return _shaped;
++            var shapes = LoadShapes();
++            if (shapes == null) return _cache;
++            var sw = System.Diagnostics.Stopwatch.StartNew();
++            _shaped = BodyShape.Apply(_cache, shapes, BodyShape.Blend(shapes, _shapeAge, _shapeMale));
++            _shapedKey = key;
++            Debug.Log($"[Anatomie] Körperform {(_shapeMale ? "männlich" : "weiblich")}, {_shapeAge} J. (MakeHuman) in {sw.ElapsedMilliseconds} ms");
++            return _shaped;
++        }
++
++        static AnatomyData _shaped;
++        static string _shapedKey;
++        static int _shapeAge = -1;
++        static bool _shapeMale = true;
++        static BodyShapesFile _shapes;
++        static bool _shapesTried;
++
++        /// <summary>
++        /// Körperform für alle folgenden <see cref="Load"/>/<see cref="Build"/> wählen (Alter in Jahren, Geschlecht);
++        /// Alter &lt; 0 = Ausgangsmodell (erwachsener Mann aus BodyParts3D). Die Größe kommt weiter aus der Skalierung.
++        /// </summary>
++        public static void SetShape(int age, bool male)
++        {
++            _shapeAge = age < 0 ? -1 : Mathf.Clamp(age, 1, 95);
++            _shapeMale = male;
++        }
++
++        static BodyShapesFile LoadShapes()
++        {
++            if (_shapesTried) return _shapes;
++            _shapesTried = true;
++            string f = Path.Combine(Application.streamingAssetsPath, "NotfallSIM", "anatomy", "body_shapes.json");
++            if (!File.Exists(f)) { Debug.LogWarning("[Anatomie] body_shapes.json fehlt — Körperform bleibt die des Ausgangsmodells"); return null; }
++            try { _shapes = JsonUtility.FromJson<BodyShapesFile>(File.ReadAllText(f)); }
++            catch (System.Exception e) { Debug.LogWarning("[Anatomie] body_shapes.json nicht lesbar: " + e.Message); }
++            return _shapes;
+         }
+ 
+         public static Vector3 V(float[] a) => new Vector3(a[0], a[1], a[2]);
+diff --git a/Assets/NotfallSIM/Scripts/Anatomy/AnatomyPatient.cs b/Assets/NotfallSIM/Scripts/Anatomy/AnatomyPatient.cs
+index 2b69166..99ce73b 100644
+--- a/Assets/NotfallSIM/Scripts/Anatomy/AnatomyPatient.cs
++++ b/Assets/NotfallSIM/Scripts/Anatomy/AnatomyPatient.cs
+@@ -74,6 +74,8 @@ namespace NotfallSIM.Anatomy
+ 
+             var pp = sim != null && sim.Scenario != null ? sim.Scenario.patient : null;
+             double bmi = pp != null && pp.weight_kg > 0 ? pp.Bmi : 0;
++            // Körperform nach Alter und Geschlecht (MakeHuman-Proportionen auf dem Anatomiemodell)
++            if (pp != null) AnatomyBuilder.SetShape(pp.age, pp.IsMale); else AnatomyBuilder.SetShape(-1, true);
+             _rig = AnatomyBuilder.Build(transform, height, true, _skin, _shorts, LayerMaterial, bmi, pp == null || pp.IsMale);
+             Pose();
+             foreach (var p in _rig.Parts) p.Renderer.enabled = false;
+diff --git a/Assets/NotfallSIM/Scripts/Crash/CrashSandbox.cs b/Assets/NotfallSIM/Scripts/Crash/CrashSandbox.cs
+index 7d9284f..6328bdc 100644
+--- a/Assets/NotfallSIM/Scripts/Crash/CrashSandbox.cs
++++ b/Assets/NotfallSIM/Scripts/Crash/CrashSandbox.cs
+@@ -368,6 +368,7 @@ namespace NotfallSIM.Crash
+                 var pp = new Core.PatientProfile();
+                 Core.BodyVariants.Apply(bv, pp, person.group, person.sex, bt.bmi);
+                 _p.Age = pp.age; _p.Male = pp.IsMale; _p.Height_m = (float)(pp.height_cm / 100); _p.Mass_kg = (float)pp.weight_kg;
++                Anatomy.AnatomyBuilder.SetShape(pp.age, pp.IsMale);   // Ragdoll-Haut und Kollider in der Körperform der Person
+                 if (_personText != null) _personText.text = $"Person: {person.label} · {pp.age} J., {pp.height_cm:0} cm";
+             }
+             else _p.Mass_kg = (float)Core.BodyComposition.WeightForBmi(bt.bmi, _p.Height_m * 100);
+diff --git a/Tests/NotfallSimTests.cs b/Tests/NotfallSimTests.cs
+index 82f8f82..1906d9b 100644
+--- a/Tests/NotfallSimTests.cs
++++ b/Tests/NotfallSimTests.cs
+@@ -81,6 +81,7 @@ static class Tests
+         Run("Crash-Zeichen: Prellung/Platzwunde/Schürfung nach Schwellen, Ort an der Haut, Gurtmarken", CrashMarksData);
+         Run("Hautschäden im Shader: Formen auf der Haut, Gurtband, Schürfspur, Doppelstriemen, keine Gegenseite", SkinDamageChecks);
+         Run("Körpervielfalt: Altersstufen, Referenzmaße, Vitalnormen, Hypotonie, Blutvolumen, APLS-Gewicht, Verletzungsgrenzen", BodyVariantChecks);
++        Run("Körperformen (MakeHuman): Referenz unverändert, Frau mit Brust/Hüfte, Kind mit großem Kopf und kurzen Beinen", BodyShapeChecks);
+         Run("Frakturen: Knochen an der Bruchfläche geteilt, Enden geschlossen, Fehlstellung je Bruch", BoneFractureChecks);
+         Run("Verletzungszeichen: Ort an der Haut, Region, Befund, Schwellungsvolumen, Amputation, Blutlache", InjuryVisualsData);
+         Run("Temperatur: kaltes EK kühlt, Wärmer verhindert das, Auskühlung entkleidet und in Narkose, Wärmeerhalt", TemperaturePhysics);
+@@ -2947,6 +2948,66 @@ static class Tests
+         Check(l1.HrHigh > l6.HrHigh && l1.SysLow == 72, $"Kleinkind 1 J.: HF bis {l1.HrHigh}, sys < {l1.SysLow}");
+     }
+ 
++    static void BodyShapeChecks()
++    {
++        var shapes = Load<BodyShapesFile>(Path.Combine("anatomy", "body_shapes.json"));
++        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
++        {
++            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
++            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
++        });
++        Check(shapes.variants.Length == 8 && shapes.variants.All(v => v.segments.Length == data.Header.segments.Length && v.segments.All(sg => sg.profile.Length == shapes.stations * shapes.sectors)), "8 Varianten, alle Segmente, Profilgröße");
++        var refV = shapes.variants.First(v => v.id == "male-young");
++        Check(refV.segments.All(sg => Math.Abs(sg.axial - 1) < 1e-6 && sg.profile.All(x => Math.Abs(x - 1) < 1e-6)), "Referenz: alles 1");
++        var b = BodyShape.Blend(shapes, 18, true);
++        Check(Math.Abs(b.segments[3].axial - (shapes.variants.First(v => v.id == "male-child").segments[3].axial * 7 / 14f + 7 / 14f)) < 1e-4, "Mischung zwischen Kind (11) und jung (25)");
++
++        var sw = System.Diagnostics.Stopwatch.StartNew();
++        var same = BodyShape.Apply(data, shapes, refV);
++        long ms = sw.ElapsedMilliseconds;
++        double maxDev = 0;
++        for (int m = 0; m < data.Meshes.Count; m++)
++            for (int i = 0; i < data.Meshes[m].Positions.Length; i++) maxDev = Math.Max(maxDev, Math.Abs(data.Meshes[m].Positions[i] - same.Meshes[m].Positions[i]));
++        Check(maxDev < 1e-4, $"Referenz verformt nichts (max {maxDev * 1000:0.000} mm, {ms} ms für {data.Meshes.Sum(x => x.Positions.Length / 3)} Punkte)");
++
++        Func<AnatomyData, string, float[]> J = (d, n) => d.Header.joints.First(j => j.name == n).pos;
++        Func<AnatomyData, double, double, double[]> skinBand = (d, y0, y1) =>   // max |x| und max z der Haut im Höhenband (Modellhöhe = 1)
++        {
++            var sk = d.Meshes.First(x => x.Info.layer == "skin"); double H = d.Header.modelHeight, fl = d.Header.floorY, mx = 0, mz = -9;
++            for (int i = 0; i < sk.Positions.Length; i += 3)
++            {
++                double y = (sk.Positions[i + 1] - fl) / H;
++                if (y < y0 || y > y1) continue;
++                double x = Math.Abs(sk.Positions[i]) / H;
++                if (x < 0.13) mx = Math.Max(mx, x);   // ohne Arme
++                mz = Math.Max(mz, sk.Positions[i + 2] / H);
++            }
++            return new[] { mx, mz };
++        };
++        Func<AnatomyData, double> headFrac = d => (J(d, "Scheitel")[1] - J(d, "C7/T1")[1]) / d.Header.modelHeight;
++        Func<AnatomyData, double> legFrac = d => (J(d, "Hüftmitte")[1] - d.Header.floorY) / d.Header.modelHeight;
++        var fem = BodyShape.Apply(data, shapes, BodyShape.Blend(shapes, 25, false));
++        var kid = BodyShape.Apply(data, shapes, BodyShape.Blend(shapes, 6, true));
++        string exp = Environment.GetEnvironmentVariable("NS_SHAPE_EXPORT");
++        if (!string.IsNullOrEmpty(exp))
++            foreach (var pair in new[] { Tuple.Create("mann", same), Tuple.Create("frau", fem), Tuple.Create("kind6", kid), Tuple.Create("frau80", BodyShape.Apply(data, shapes, BodyShape.Blend(shapes, 80, false))), Tuple.Create("kind2", BodyShape.Apply(data, shapes, BodyShape.Blend(shapes, 2, false))) })
++            {
++                string id = pair.Item1; var dd = pair.Item2;
++                var sk = dd.Meshes.First(x => x.Info.layer == "skin");
++                using (var w = new BinaryWriter(File.Create(Path.Combine(exp, id + ".bin")))) { w.Write(sk.Positions.Length / 3); foreach (var f in sk.Positions) w.Write(f); w.Write(sk.Indices.Length); foreach (var ix in sk.Indices) w.Write(ix); }
++            }
++        var man = same;
++        double hipM = skinBand(man, 0.47, 0.53)[0], hipF = skinBand(fem, 0.47, 0.53)[0];
++        // Brust: Vorwölbung der Brust gegenüber dem Oberbauch (Frauen haben den schmaleren Brustkorb, die Brust steht vor)
++        double chestM = skinBand(man, 0.70, 0.75)[1] - skinBand(man, 0.60, 0.63)[1], chestF = skinBand(fem, 0.70, 0.75)[1] - skinBand(fem, 0.60, 0.63)[1];
++        double shM = Math.Abs(J(man, "Schulter rechts")[0] - J(man, "Schulter links")[0]) / man.Header.modelHeight, shF = Math.Abs(J(fem, "Schulter rechts")[0] - J(fem, "Schulter links")[0]) / fem.Header.modelHeight;
++        Check(hipF / shF > hipM / shM * 1.05, $"Frau: Hüfte/Schulterbreite {hipF / shF:0.00} gegen Mann {hipM / shM:0.00}");
++        Check(chestF > chestM + 0.003, $"Frau: Brust steht {chestF * 100:0.0} % der Körpergröße vor dem Oberbauch vor, Mann {chestM * 100:0.0} %");
++        Check(headFrac(kid) > headFrac(man) * 1.15 && legFrac(kid) < legFrac(man) * 0.97, $"Kind 6 J.: Kopf+Hals {headFrac(kid):P1} (Mann {headFrac(man):P1}), Beine {legFrac(kid):P1} (Mann {legFrac(man):P1})");
++        foreach (var d in new[] { fem, kid }) Check(Math.Abs(d.Header.modelHeight / man.Header.modelHeight - 1) < 0.12, $"Modellhöhe bleibt ähnlich ({d.Header.modelHeight:0.000} m)");
++        var tor = kid.Header.segments; Check(tor.All(sg => sg.boxSize == null || sg.boxSize.All(x => x > 0)) && tor.All(sg => sg.radius >= 0), "Kollisionsformen gültig");
++    }
++
+     static void SkinDamageChecks()
+     {
+         var r = Load<CrashMarkRules>("crash_marks.json");
+diff --git a/Tests/run_tests.sh b/Tests/run_tests.sh
+index 053ea73..5a29588 100755
+--- a/Tests/run_tests.sh
++++ b/Tests/run_tests.sh
+@@ -30,6 +30,7 @@ mcs -nologo -warnaserror- \
+     $SCRIPTS/Anatomy/CrashMarks.cs \
+     $SCRIPTS/Anatomy/SkinDamage.cs \
+     $SCRIPTS/Anatomy/BoneFracture.cs \
++    $SCRIPTS/Anatomy/BodyShape.cs \
+     $SCRIPTS/Anatomy/StabChannel.cs \
+     $SCRIPTS/Crash/InjuryRisk.cs \
+     $SCRIPTS/Crash/OrganMechanics.cs \

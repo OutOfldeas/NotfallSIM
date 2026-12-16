@@ -368,7 +368,6 @@ namespace NotfallSIM.Crash
                 var pp = new Core.PatientProfile();
                 Core.BodyVariants.Apply(bv, pp, person.group, person.sex, bt.bmi);
                 _p.Age = pp.age; _p.Male = pp.IsMale; _p.Height_m = (float)(pp.height_cm / 100); _p.Mass_kg = (float)pp.weight_kg;
-                Anatomy.AnatomyBuilder.SetShape(pp.age, pp.IsMale);   // Ragdoll-Haut und Kollider in der Körperform der Person
                 if (_personText != null) _personText.text = $"Person: {person.label} · {pp.age} J., {pp.height_cm:0} cm";
             }
             else _p.Mass_kg = (float)Core.BodyComposition.WeightForBmi(bt.bmi, _p.Height_m * 100);
