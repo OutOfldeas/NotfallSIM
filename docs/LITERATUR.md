@@ -1050,3 +1050,8 @@ Angaben ohne Link (4, 8, 9, 23, 24, 25, 27, 29, 35) sind aus Referenzlisten übe
 131. Nutbeam T, Fenwick R, Smith J, Bouamra O, Wallis L, Stassen W. A comparison of the demographics, injury patterns and outcome data for patients injured in motor vehicle collisions who are trapped compared to those patients who are not trapped. Scand J Trauma Resusc Emerg Med 2021;29:17. [Link](https://doi.org/10.1186/s13049-020-00818-6)
 132. ISO 13232-2:2005. Motorcycles — Test and analysis procedures for research evaluation of rider crash protective devices fitted to motorcycles — Part 2: Definition of impact conditions in relation to accident data. [Link](https://cdn.standards.iteh.ai/samples/37422/a9e3c5fe4b44401cab6f40e8a9431ff8/ISO-13232-2-2005.pdf) (Tabelle 1: sieben Anprallkonfigurationen)
 133. Lucernoni A, Boyd D, Wahba R, Taeuber A, Stoner J, Law T. Fifteen Instrumented Motorcycle Crash Tests into a Barrier and Stiffness Comparison of Standard and Upside-Down Forks. SAE Technical Paper 2026-01-5059. [Link](https://trid.trb.org/View/2742626)
+
+
+## Körperformen nach Geschlecht und Alter (16.12.2026)
+
+- MakeHuman 1.1, makehumancommunity/makehuman (GitHub): Grundnetz `base.obj`, Makro-Targets `<ethnie>-<geschlecht>-<baby|child|young|old>.target`, Skelett `default.mhskel` und Gewichte `default_weights.mhw`. Lizenz der Daten: CC0 1.0 (LICENSE.ASSETS.md, „explicitly released as CC0 in september 2020“). Altersstufen nach MakeHuman: baby 1, child 11, young 25, old 90 Jahre. Verwendet werden nur Formverhältnisse (Länge, Querschnitt) gegenüber dem jungen Mann; Muskel und Gewicht mittel.

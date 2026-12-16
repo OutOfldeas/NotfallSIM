@@ -81,6 +81,7 @@ static class Tests
         Run("Crash-Zeichen: Prellung/Platzwunde/Schürfung nach Schwellen, Ort an der Haut, Gurtmarken", CrashMarksData);
         Run("Hautschäden im Shader: Formen auf der Haut, Gurtband, Schürfspur, Doppelstriemen, keine Gegenseite", SkinDamageChecks);
         Run("Körpervielfalt: Altersstufen, Referenzmaße, Vitalnormen, Hypotonie, Blutvolumen, APLS-Gewicht, Verletzungsgrenzen", BodyVariantChecks);
+        Run("Körperformen (MakeHuman): Referenz unverändert, Frau mit Brust/Hüfte, Kind mit großem Kopf und kurzen Beinen", BodyShapeChecks);
         Run("Frakturen: Knochen an der Bruchfläche geteilt, Enden geschlossen, Fehlstellung je Bruch", BoneFractureChecks);
         Run("Verletzungszeichen: Ort an der Haut, Region, Befund, Schwellungsvolumen, Amputation, Blutlache", InjuryVisualsData);
         Run("Temperatur: kaltes EK kühlt, Wärmer verhindert das, Auskühlung entkleidet und in Narkose, Wärmeerhalt", TemperaturePhysics);
@@ -2945,6 +2946,66 @@ static class Tests
         Check(lo.SysLow == 110 && lo.SysExtremeLow == 90 && lo.HrHigh == 120, "Ältere: systolisch 110/90");
         Check(l6.SysLow == 82 && l6.HrHigh == 168 && l6.RrHigh == 45 && l6.RrLow == 12 && l6.MapLow < 65, $"Kind 6 J.: HF {l6.HrLow}–{l6.HrHigh}, AF {l6.RrLow}–{l6.RrHigh}, sys < {l6.SysLow}, MAD < {l6.MapLow}");
         Check(l1.HrHigh > l6.HrHigh && l1.SysLow == 72, $"Kleinkind 1 J.: HF bis {l1.HrHigh}, sys < {l1.SysLow}");
+    }
+
+    static void BodyShapeChecks()
+    {
+        var shapes = Load<BodyShapesFile>(Path.Combine("anatomy", "body_shapes.json"));
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        Check(shapes.variants.Length == 8 && shapes.variants.All(v => v.segments.Length == data.Header.segments.Length && v.segments.All(sg => sg.profile.Length == shapes.stations * shapes.sectors)), "8 Varianten, alle Segmente, Profilgröße");
+        var refV = shapes.variants.First(v => v.id == "male-young");
+        Check(refV.segments.All(sg => Math.Abs(sg.axial - 1) < 1e-6 && sg.profile.All(x => Math.Abs(x - 1) < 1e-6)), "Referenz: alles 1");
+        var b = BodyShape.Blend(shapes, 18, true);
+        Check(Math.Abs(b.segments[3].axial - (shapes.variants.First(v => v.id == "male-child").segments[3].axial * 7 / 14f + 7 / 14f)) < 1e-4, "Mischung zwischen Kind (11) und jung (25)");
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var same = BodyShape.Apply(data, shapes, refV);
+        long ms = sw.ElapsedMilliseconds;
+        double maxDev = 0;
+        for (int m = 0; m < data.Meshes.Count; m++)
+            for (int i = 0; i < data.Meshes[m].Positions.Length; i++) maxDev = Math.Max(maxDev, Math.Abs(data.Meshes[m].Positions[i] - same.Meshes[m].Positions[i]));
+        Check(maxDev < 1e-4, $"Referenz verformt nichts (max {maxDev * 1000:0.000} mm, {ms} ms für {data.Meshes.Sum(x => x.Positions.Length / 3)} Punkte)");
+
+        Func<AnatomyData, string, float[]> J = (d, n) => d.Header.joints.First(j => j.name == n).pos;
+        Func<AnatomyData, double, double, double[]> skinBand = (d, y0, y1) =>   // max |x| und max z der Haut im Höhenband (Modellhöhe = 1)
+        {
+            var sk = d.Meshes.First(x => x.Info.layer == "skin"); double H = d.Header.modelHeight, fl = d.Header.floorY, mx = 0, mz = -9;
+            for (int i = 0; i < sk.Positions.Length; i += 3)
+            {
+                double y = (sk.Positions[i + 1] - fl) / H;
+                if (y < y0 || y > y1) continue;
+                double x = Math.Abs(sk.Positions[i]) / H;
+                if (x < 0.13) mx = Math.Max(mx, x);   // ohne Arme
+                mz = Math.Max(mz, sk.Positions[i + 2] / H);
+            }
+            return new[] { mx, mz };
+        };
+        Func<AnatomyData, double> headFrac = d => (J(d, "Scheitel")[1] - J(d, "C7/T1")[1]) / d.Header.modelHeight;
+        Func<AnatomyData, double> legFrac = d => (J(d, "Hüftmitte")[1] - d.Header.floorY) / d.Header.modelHeight;
+        var fem = BodyShape.Apply(data, shapes, BodyShape.Blend(shapes, 25, false));
+        var kid = BodyShape.Apply(data, shapes, BodyShape.Blend(shapes, 6, true));
+        string exp = Environment.GetEnvironmentVariable("NS_SHAPE_EXPORT");
+        if (!string.IsNullOrEmpty(exp))
+            foreach (var pair in new[] { Tuple.Create("mann", same), Tuple.Create("frau", fem), Tuple.Create("kind6", kid), Tuple.Create("frau80", BodyShape.Apply(data, shapes, BodyShape.Blend(shapes, 80, false))), Tuple.Create("kind2", BodyShape.Apply(data, shapes, BodyShape.Blend(shapes, 2, false))) })
+            {
+                string id = pair.Item1; var dd = pair.Item2;
+                var sk = dd.Meshes.First(x => x.Info.layer == "skin");
+                using (var w = new BinaryWriter(File.Create(Path.Combine(exp, id + ".bin")))) { w.Write(sk.Positions.Length / 3); foreach (var f in sk.Positions) w.Write(f); w.Write(sk.Indices.Length); foreach (var ix in sk.Indices) w.Write(ix); }
+            }
+        var man = same;
+        double hipM = skinBand(man, 0.47, 0.53)[0], hipF = skinBand(fem, 0.47, 0.53)[0];
+        // Brust: Vorwölbung der Brust gegenüber dem Oberbauch (Frauen haben den schmaleren Brustkorb, die Brust steht vor)
+        double chestM = skinBand(man, 0.70, 0.75)[1] - skinBand(man, 0.60, 0.63)[1], chestF = skinBand(fem, 0.70, 0.75)[1] - skinBand(fem, 0.60, 0.63)[1];
+        double shM = Math.Abs(J(man, "Schulter rechts")[0] - J(man, "Schulter links")[0]) / man.Header.modelHeight, shF = Math.Abs(J(fem, "Schulter rechts")[0] - J(fem, "Schulter links")[0]) / fem.Header.modelHeight;
+        Check(hipF / shF > hipM / shM * 1.05, $"Frau: Hüfte/Schulterbreite {hipF / shF:0.00} gegen Mann {hipM / shM:0.00}");
+        Check(chestF > chestM + 0.003, $"Frau: Brust steht {chestF * 100:0.0} % der Körpergröße vor dem Oberbauch vor, Mann {chestM * 100:0.0} %");
+        Check(headFrac(kid) > headFrac(man) * 1.15 && legFrac(kid) < legFrac(man) * 0.97, $"Kind 6 J.: Kopf+Hals {headFrac(kid):P1} (Mann {headFrac(man):P1}), Beine {legFrac(kid):P1} (Mann {legFrac(man):P1})");
+        foreach (var d in new[] { fem, kid }) Check(Math.Abs(d.Header.modelHeight / man.Header.modelHeight - 1) < 0.12, $"Modellhöhe bleibt ähnlich ({d.Header.modelHeight:0.000} m)");
+        var tor = kid.Header.segments; Check(tor.All(sg => sg.boxSize == null || sg.boxSize.All(x => x > 0)) && tor.All(sg => sg.radius >= 0), "Kollisionsformen gültig");
     }
 
     static void SkinDamageChecks()

@@ -39,11 +39,49 @@ namespace NotfallSIM.Anatomy
         public static string FilePath => Path.Combine(Application.streamingAssetsPath, "NotfallSIM", "anatomy", "body.bin");
         public static bool Available => File.Exists(FilePath);
 
+        /// <summary>Anatomiemodell in der eingestellten Körperform (<see cref="SetShape"/>); ohne Einstellung das Ausgangsmodell.</summary>
         public static AnatomyData Load()
         {
             if (_cache == null)
                 _cache = AnatomyFile.Read(File.ReadAllBytes(FilePath), JsonUtility.FromJson<AnatomyHeader>);
-            return _cache;
+            if (_shapeAge < 0) return _cache;
+            string key = (_shapeMale ? "m" : "w") + _shapeAge;
+            if (_shapedKey == key && _shaped != null) return _shaped;
+            var shapes = LoadShapes();
+            if (shapes == null) return _cache;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            _shaped = BodyShape.Apply(_cache, shapes, BodyShape.Blend(shapes, _shapeAge, _shapeMale));
+            _shapedKey = key;
+            Debug.Log($"[Anatomie] Körperform {(_shapeMale ? "männlich" : "weiblich")}, {_shapeAge} J. (MakeHuman) in {sw.ElapsedMilliseconds} ms");
+            return _shaped;
+        }
+
+        static AnatomyData _shaped;
+        static string _shapedKey;
+        static int _shapeAge = -1;
+        static bool _shapeMale = true;
+        static BodyShapesFile _shapes;
+        static bool _shapesTried;
+
+        /// <summary>
+        /// Körperform für alle folgenden <see cref="Load"/>/<see cref="Build"/> wählen (Alter in Jahren, Geschlecht);
+        /// Alter &lt; 0 = Ausgangsmodell (erwachsener Mann aus BodyParts3D). Die Größe kommt weiter aus der Skalierung.
+        /// </summary>
+        public static void SetShape(int age, bool male)
+        {
+            _shapeAge = age < 0 ? -1 : Mathf.Clamp(age, 1, 95);
+            _shapeMale = male;
+        }
+
+        static BodyShapesFile LoadShapes()
+        {
+            if (_shapesTried) return _shapes;
+            _shapesTried = true;
+            string f = Path.Combine(Application.streamingAssetsPath, "NotfallSIM", "anatomy", "body_shapes.json");
+            if (!File.Exists(f)) { Debug.LogWarning("[Anatomie] body_shapes.json fehlt — Körperform bleibt die des Ausgangsmodells"); return null; }
+            try { _shapes = JsonUtility.FromJson<BodyShapesFile>(File.ReadAllText(f)); }
+            catch (System.Exception e) { Debug.LogWarning("[Anatomie] body_shapes.json nicht lesbar: " + e.Message); }
+            return _shapes;
         }
 
         public static Vector3 V(float[] a) => new Vector3(a[0], a[1], a[2]);
