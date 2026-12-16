@@ -2892,6 +2892,30 @@ static class Tests
         var ka = adult(); ka.initialBloodLoss_mL = 0; var kk = adult(); kk.initialBloodLoss_mL = 0; BodyVariants.Apply(d, kk, "kind", "male", 0);
         var ra = bleed(ka); var rk = bleed(kk);
         Check(rk.lost < ra.lost * 0.5 && Math.Abs(rk.frac / ra.frac - 1) < 0.35, $"5 min Blutung: Erwachsener {ra.lost:0} mL ({ra.frac:P0}), Kind {rk.lost:0} mL ({rk.frac:P0})");
+        // Altersphysiologie: Ausgangswerte, späte Hypotonie beim Kind, schwächere Tachykardie im Alter
+        Func<PatientProfile, double, VitalSigns> at = (pp, frac) =>
+        {
+            pp.initialBloodLoss_mL = frac * pp.EstimatedBloodVolume_mL;
+            var e = new MockPhysiologyEngine(0); e.Initialize(pp); return e.Current;
+        };
+        Func<string, PatientProfile> mk = gid => { var pp = adult(); pp.betaBlocker = false; pp.initialBloodLoss_mL = 0; BodyVariants.Apply(d, pp, gid, "male", 0); return pp; };
+        var c0 = at(mk("kind"), 0); var c30 = at(mk("kind"), 0.30); var c50 = at(mk("kind"), 0.50);
+        var a0 = at(mk("erwachsen"), 0); var a30 = at(mk("erwachsen"), 0.30);
+        Check(Math.Abs(c0.HeartRate_bpm - 93) < 1 && Math.Abs(c0.SystolicBP_mmHg - 102) < 1 && Math.Abs(c0.RespirationRate_bpm - 21) < 1, $"Kind 6 J. in Ruhe: HF {c0.HeartRate_bpm:0}, RR {c0.SystolicBP_mmHg:0}, AF {c0.RespirationRate_bpm:0}");
+        Check(Math.Abs(a0.HeartRate_bpm - 75) < 0.5 && Math.Abs(a0.SystolicBP_mmHg - 120) < 0.5, "Erwachsener unverändert");
+        Check(c30.SystolicBP_mmHg > c0.SystolicBP_mmHg - 3 && c30.HeartRate_bpm > c0.HeartRate_bpm * 1.4 && a30.SystolicBP_mmHg < a0.SystolicBP_mmHg - 6,
+              $"30 % Verlust: Kind RR {c30.SystolicBP_mmHg:0} (Ruhe {c0.SystolicBP_mmHg:0}), HF {c30.HeartRate_bpm:0}; Erwachsener RR {a30.SystolicBP_mmHg:0}");
+        Check(c50.SystolicBP_mmHg < BodyVariants.HypotensionLimit_mmHg(6), $"50 % Verlust: Kind hypoton ({c50.SystolicBP_mmHg:0} mmHg)");
+        var o0 = at(mk("aelter"), 0); var o30 = at(mk("aelter"), 0.30);
+        Check(o30.HeartRate_bpm - o0.HeartRate_bpm < 0.75 * (a30.HeartRate_bpm - a0.HeartRate_bpm), $"Ältere: HF-Anstieg bei 30 % {o30.HeartRate_bpm - o0.HeartRate_bpm:0} gegen {a30.HeartRate_bpm - a0.HeartRate_bpm:0}");
+        Check(BodyVariants.PediatricPressureLoss(0.30) == 0.15 && Math.Abs(BodyVariants.PediatricPressureLoss(0.45) - 0.40) < 1e-12 && BodyVariants.PediatricPressureLoss(0.6) == 0.6, "Umrechnung Verlust für den Blutdruck");
+        // Falltext
+        var tk = mk("kind"); tk.sex = "female";
+        Check(BodyVariants.AdaptDescription("35-jähriger Motorradfahrer, mit ca. 70 km/h gegen eine Leitplanke.", true, tk, false) == "6-jährige Motorrad-Mitfahrerin, mit ca. 70 km/h gegen eine Leitplanke.", "Text: Kind auf dem Motorrad");
+        var tm = adult(); tm.betaBlocker = false;
+        Check(BodyVariants.AdaptDescription("76-jährige Fußgängerin, von einem PKW erfasst. Dauermedikation laut Angehörigen: Betablocker. Wach.", false, tm, true) == "35-jähriger Fußgänger, von einem PKW erfasst. Wach.", "Text: Mann statt Frau, Betablocker-Satz entfällt");
+        Check(BodyVariants.AdaptDescription("45-jähriger PKW-Fahrer, frontal. Nimmt Betablocker.", true, tm, true) == "35-jähriger PKW-Fahrer, frontal.", "Text: Betablocker im letzten Satz");
+        Check(BodyVariants.AdaptDescription("Unfall ohne Altersangabe.", true, tm, false) == "Unfall ohne Altersangabe.", "Text ohne Altersangabe bleibt");
         // Alarmgrenzen
         var la = BodyVariants.AlarmLimitsFor(d, 35); var lo = BodyVariants.AlarmLimitsFor(d, 78); var l6 = BodyVariants.AlarmLimitsFor(d, 6); var l1 = BodyVariants.AlarmLimitsFor(d, 1);
         Check(la.HrHigh == 120 && la.SysLow == 90 && la.RrHigh == 30, "Erwachsene: Voreinstellung");

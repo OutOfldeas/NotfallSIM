@@ -11,12 +11,15 @@ namespace NotfallSIM.Core
     {
         bool _hypotension, _hypoxia, _gcs13, _gcs8, _aniso, _mapLowTbi;
 
+        /// <summary>Systolische Hypotonie-Grenze (mmHg); Kinder: PALS-Grenze des Alters (<see cref="BodyVariants.HypotensionLimit_mmHg"/>).</summary>
+        public double HypotensionLimit = 90;
+
         public IEnumerable<(string message, string tag)> Check(VitalSigns v)
         {
             if (v.CardiacArrest) yield break;
 
-            if (!_hypotension && v.SystolicBP_mmHg < 90) { _hypotension = true; yield return ("Hypotonie (RRsys < 90 mmHg)", StateTags.Hypotension); }
-            else if (_hypotension && v.SystolicBP_mmHg >= 95) _hypotension = false;
+            if (!_hypotension && v.SystolicBP_mmHg < HypotensionLimit) { _hypotension = true; yield return ($"Hypotonie (RRsys < {HypotensionLimit:0} mmHg)", StateTags.Hypotension); }
+            else if (_hypotension && v.SystolicBP_mmHg >= HypotensionLimit + 5) _hypotension = false;
 
             if (!_hypoxia && v.SpO2_percent < 90) { _hypoxia = true; yield return ("Hypoxie (SpO2 < 90 %)", StateTags.Hypoxia); }
             else if (_hypoxia && v.SpO2_percent >= 92) _hypoxia = false;

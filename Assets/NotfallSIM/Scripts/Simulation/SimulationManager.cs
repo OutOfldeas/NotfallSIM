@@ -152,12 +152,19 @@ namespace NotfallSIM.Simulation
                 // Altersstufe, Geschlecht und Körperbau aus dem Hauptmenü: Referenzmaße, Gewicht nach BMI; Blutvolumen,
                 // Blutungsraten, Dosis, Brustwand und Auskühlung folgen (BodyVariants.Apply)
                 var bv = InjuryDatabase.LoadBodyVariants();
+                bool wasMale = Scenario.patient.IsMale, hadBb = Scenario.patient.betaBlocker; int oldAge = Scenario.patient.age;
                 if (bv != null) BodyVariants.Apply(bv, Scenario.patient, SessionSetup.AgeGroup, SessionSetup.Sex, SessionSetup.BodyBmi);
+                if (Scenario.patient.age != oldAge || Scenario.patient.IsMale != wasMale)
+                    Scenario.description = BodyVariants.AdaptDescription(Scenario.description, wasMale, Scenario.patient, hadBb);
                 else if (SessionSetup.BodyBmi > 0) Scenario.patient.weight_kg = BodyComposition.WeightForBmi(SessionSetup.BodyBmi, Scenario.patient.height_cm);
                 if (!string.IsNullOrEmpty(SessionSetup.AgeGroup) || !string.IsNullOrEmpty(SessionSetup.Sex))
                     Debug.Log($"[Sim] Patient angepasst: {Scenario.patient.age} J., {Scenario.patient.sex}, {Scenario.patient.height_cm:0} cm, {Scenario.patient.weight_kg:0.#} kg, " +
                               $"Blutvolumen {Scenario.patient.EstimatedBloodVolume_mL:0} mL, Blutung ×{(Scenario.patient.bleedRateScale > 0 ? Scenario.patient.bleedRateScale : 1):0.00}");
             }
+
+            // Kinder: Hypotonie nach PALS-Grenze des Alters (Erwachsene und Ältere bleiben bei 90 mmHg wie die Bewertungskriterien)
+            if (Scenario.patient != null && Scenario.patient.age < 18)
+                _watcher.HypotensionLimit = BodyVariants.HypotensionLimit_mmHg(Scenario.patient.age);
 
             HasAccess = !(Scenario.patient != null && Scenario.patient.noPrehospitalAccess) && !(SessionSetup.Active && SessionSetup.NoPrehospitalAccess && !fromCrash);
             Engine = CreateEngine();
@@ -317,7 +324,7 @@ namespace NotfallSIM.Simulation
             if (transport)
             {
                 _awayUntil = v.SimTime_s + total;
-                if (v.SystolicBP_mmHg < 90)
+                if (v.SystolicBP_mmHg < _watcher.HypotensionLimit)
                     Log("Warnung: hämodynamisch instabiler Patient verlässt den Schockraum", "warning:unstable-transport");
             }
             string result = $"Befund {m.label}: " + string.Join(" ", lines);

@@ -291,6 +291,14 @@
   const NeedleDefaultLength = 5;
   const NEEDS_ACCESS = new Set(["FluidInfusion", "Medication", "Vasopressor"]), ACCESS_ATTEMPT = 60, IO_SUCCESS = 0.91;
   const IntubationAttempt = 40, IntubationMaxAttempts = 3, NoPreoxygenationFactor = 0.2;
+  // Kinder (ATLS): Blutdruck normal bis 30 % Verlust, Hypotonie ab 45 % — wie BodyVariants.PediatricPressureLoss
+  function pediatricPressureLoss(f) {
+    if (f <= 0) return 0;
+    if (f <= 0.30) return f * 0.5;
+    if (f <= 0.45) return 0.15 + (f - 0.30) / 0.15 * 0.25;
+    if (f <= 0.58) return 0.40 + (f - 0.45) / 0.13 * 0.18;
+    return f;
+  }
   function bloodVolume(p) { return p.bloodVolumePerKg_mL > 0 ? p.bloodVolumePerKg_mL * p.weight_kg : Body.bloodVolume(p.weight_kg, Body.bmi(p.weight_kg, p.height_cm), isMale(p)); }
 
   class MockEngine {
@@ -312,6 +320,12 @@
       this.drugs = []; this.warming = this.fluidWarmer = this.txa = false;
       this.weight = patient.weight_kg > 0 ? patient.weight_kg : 75;
       this.bleedScale = patient.bleedRateScale > 0 ? patient.bleedRateScale : 1;
+      // Altersphysiologie (BodyVariants.SetPhysiology in C#): neutral = 1 bzw. false
+      this.hrScale = patient.vitalHrScale > 0 ? patient.vitalHrScale : 1;
+      this.sbpScale = patient.vitalSbpScale > 0 ? patient.vitalSbpScale : 1;
+      this.rrScale = patient.vitalRrScale > 0 ? patient.vitalRrScale : 1;
+      this.hrAgeResponse = patient.hrResponseScale > 0 ? patient.hrResponseScale : 1;
+      this.pedComp = !!patient.pediatricCompensation;
       this.temp = patient.initialTemperature_C > 0 ? patient.initialTemperature_C : 36.5;
       this.factors = 1; this.fib = 1; this.calciumGiven = 0;
       this.height = patient.height_cm > 40 ? patient.height_cm / 100 : 1.8;
@@ -555,11 +569,12 @@
       const sbpDrop = tp > C.TpHypotensionOnset ? (tp - C.TpHypotensionOnset) / (1 - C.TpHypotensionOnset) * C.TpMaxSbpDrop : 0;
       const tamDrop = tam > C.TamOnset ? (tam - C.TamOnset) / (1 - C.TamOnset) * C.TamMaxSbpDrop : 0;
       const hr0 = Shock.hr(m, 0);
-      const hr = hr0 + this.hrBaseOffset + (Shock.hr(m, fh) - hr0) * this.hrResponse;
+      const hr = (hr0 + this.hrBaseOffset + (Shock.hr(m, fh) - hr0) * this.hrResponse * this.hrAgeResponse) * this.hrScale;
+      const fp = this.pedComp ? pediatricPressureLoss(fh) : fh;   // Kinder: Blutdruck fällt später
       const dr = this.drugEffects(f), ica = this.ica();
       const hypoCa = Math.max(0, Math.min(1, (1.0 - ica) / 0.4));
-      const sbp = (Shock.sbp(m, fh) + this.sbpOffset - sbpDrop - tamDrop + 50 * cushing + C.VasopressorSbpRise * pressorEffect(this.pressor)) * dr.sbp - 15 * hypoCa;
-      let dbp = (Shock.dbp(m, fh) + this.sbpOffset * 0.5 - sbpDrop * 0.6 - tamDrop * C.TamDbpShare + 25 * cushing + C.VasopressorDbpRise * pressorEffect(this.pressor)) * dr.sbp - 8 * hypoCa;
+      const sbp = (Shock.sbp(m, fp) * this.sbpScale + this.sbpOffset - sbpDrop - tamDrop + 50 * cushing + C.VasopressorSbpRise * pressorEffect(this.pressor)) * dr.sbp - 15 * hypoCa;
+      let dbp = (Shock.dbp(m, fp) * this.sbpScale + this.sbpOffset * 0.5 - sbpDrop * 0.6 - tamDrop * C.TamDbpShare + 25 * cushing + C.VasopressorDbpRise * pressorEffect(this.pressor)) * dr.sbp - 8 * hypoCa;
       if (tam > 0) dbp = Math.min(dbp, sbp - 10);
       const respDep = this.intubated ? 0 : dr.resp, rrFactor = 1 - 0.5 * respDep;
       airway = Math.max(airway, respDep);
@@ -570,7 +585,7 @@
         time: this.time,
         hr: hr + dr.hr + C.TpMaxHrAdd * tp + C.TamMaxHrAdd * tam - 35 * cushing,
         sbp, dbp, map: dbp + (sbp - dbp) / 3,
-        rr: this.intubated ? 14 : (Shock.rr(m, f) + C.TpMaxRrAdd * tp + C.TamMaxRrAdd * tam - 6 * airway - 6 * cushing) * rrFactor,
+        rr: this.intubated ? 14 * this.rrScale : (Shock.rr(m, f) * this.rrScale + C.TpMaxRrAdd * tp + C.TamMaxRrAdd * tam - 6 * airway - 6 * cushing) * rrFactor,
         spo2,
         etco2: loss(f, EtCo2) - C.TpMaxEtCo2Drop * tp - C.TamMaxEtCo2Drop * tam + C.AirwayMaxEtCo2Rise * airway,
         be, lactate: Shock.lactate(f), hb, hco3, paco2, ph,

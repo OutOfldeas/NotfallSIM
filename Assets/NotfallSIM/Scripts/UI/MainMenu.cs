@@ -52,6 +52,10 @@ namespace NotfallSIM.UI
             return p;
         }
 
+        static string PreviewText(ScenarioDefinition s, PatientProfile pp) =>
+            pp.age != s.patient.age || pp.IsMale != s.patient.IsMale
+                ? BodyVariants.AdaptDescription(s.description, s.patient.IsMale, pp, s.patient.betaBlocker) : s.description;
+
         static string OverrideLine()
         {
             var bv = InjuryDatabase.LoadBodyVariants();
@@ -269,7 +273,7 @@ namespace NotfallSIM.UI
                 Toolkit.Ui.Gap(_detail, 8);
                 Toolkit.Ui.Text(_detail, s.title, "ns-h1");
                 Toolkit.Ui.Gap(_detail, 10);
-                Toolkit.Ui.Text(_detail, s.description, "ns-text");
+                Toolkit.Ui.Text(_detail, PreviewText(s, pp), "ns-text");
                 Toolkit.Ui.Gap(_detail, 16);
                 var chips = Toolkit.Ui.Row(_detail);
                 chips.style.flexWrap = UnityEngine.UIElements.Wrap.Wrap;
@@ -339,7 +343,7 @@ namespace NotfallSIM.UI
                 var s = _scenarios.First(x => "scenario:" + x.id == _choice);
                 var pp = Preview(s.patient);
                 double w = pp.weight_kg;
-                _brief.text = $"<b>{s.title}</b>\n{s.description}\n\n<color=#BFC6CE>{pp.age} J., {(pp.sex == "female" ? "weiblich" : "männlich")}, {w:0.#} kg, {pp.height_cm:0} cm · {BodyComposition.Describe(w, pp.height_cm, pp.age, pp.sex != "female")}" +
+                _brief.text = $"<b>{s.title}</b>\n{PreviewText(s, pp)}\n\n<color=#BFC6CE>{pp.age} J., {(pp.sex == "female" ? "weiblich" : "männlich")}, {w:0.#} kg, {pp.height_cm:0} cm · {BodyComposition.Describe(w, pp.height_cm, pp.age, pp.sex != "female")}" +
                               (pp.betaBlocker ? " · Betablocker" : "") + (PatientOverridden ? $" · Blutvolumen ca. {pp.EstimatedBloodVolume_mL / 1000:0.0} L" : "") + "</color>\n\n<size=85%><b>Lernziele</b>\n• " + string.Join("\n• ", s.learningGoals) + "</size>";
             }
             else

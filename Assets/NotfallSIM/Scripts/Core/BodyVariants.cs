@@ -12,6 +12,8 @@ namespace NotfallSIM.Core
 
     [Serializable] public class VitalBand { public double ageMin, ageMax; public int hrMin, hrMax, rrMin, rrMax; public string sourceId; [OptionalField] public string check; }
 
+    [Serializable] public class BaselineBand { public double ageMin, ageMax, hrMedian, rrMedian; public string sourceId; [OptionalField] public string check; }
+
     [Serializable] public class BloodVolumeBand { public double ageMin, ageMax, male_mL_kg, female_mL_kg; public string sourceId; [OptionalField] public string check; }
 
     [Serializable] public class NoteRef { public string note; [OptionalField] public string sourceId; [OptionalField] public string[] sourceIds; }
@@ -38,7 +40,9 @@ namespace NotfallSIM.Core
     [Serializable]
     public class BodyVariantsFile
     {
-        public string version, note, vitalsNote;
+        public string version, note, vitalsNote, baselineNote;
+        public BaselineBand[] baselineVitals;
+        public double elderlyHrResponse;
         public AgeGroupDef[] ageGroups;
         public GrowthPoint[] growth;
         public VitalBand[] vitals;
@@ -189,9 +193,70 @@ namespace NotfallSIM.Core
                 p.weight_kg = p.age >= 18 ? BodyComposition.WeightForBmi(bodyBmi, p.height_cm) : Math.Round(w * bodyBmi / 22, 1);
             p.bloodVolumePerKg_mL = p.age < 12 ? BloodVolumePerKg(d, p.age, p.IsMale) : 0;
             if (p.age < 18) p.betaBlocker = false;
+            SetPhysiology(d, p);
             double ratio = oldVolume > 0 ? Math.Min(1, p.EstimatedBloodVolume_mL / oldVolume) : 1;
             p.initialBloodLoss_mL = Math.Round(p.initialBloodLoss_mL * ratio);
             p.bleedRateScale = ratio;
+        }
+
+        /// <summary>Erwachsene Bezugswerte der Lehrbuch-Schocktabelle (ShockTables, Verlust 0).</summary>
+        public const double AdultHr = 75, AdultSbp = 120, AdultRr = 14;
+
+        public static double MedianSbp_mmHg(double age) => Math.Min(AdultSbp, 90 + 2 * Math.Floor(age));
+
+        /// <summary>
+        /// Kinderphysiologie und Altersphysiologie in das Profil schreiben: Skalen für HF, Blutdruck und AF (Median des Alters
+        /// gegen den Erwachsenen der Schocktabelle), längere Blutdruck-Kompensation bei Kindern, schwächere Tachykardie bei
+        /// Älteren. Erwachsene 18–64: alles neutral (0).
+        /// </summary>
+        public static void SetPhysiology(BodyVariantsFile d, PatientProfile p)
+        {
+            p.vitalHrScale = p.vitalSbpScale = p.vitalRrScale = p.hrResponseScale = 0; p.pediatricCompensation = false;
+            if (p.age >= 65) { p.hrResponseScale = d.elderlyHrResponse > 0 ? d.elderlyHrResponse : 1; return; }
+            if (p.age >= 18 || d.baselineVitals == null || d.baselineVitals.Length == 0) return;
+            var b = d.baselineVitals.FirstOrDefault(x => p.age >= x.ageMin && p.age < x.ageMax)
+                    ?? (p.age < d.baselineVitals[0].ageMin ? d.baselineVitals[0] : d.baselineVitals[d.baselineVitals.Length - 1]);
+            p.vitalHrScale = b.hrMedian / AdultHr;
+            p.vitalRrScale = b.rrMedian / AdultRr;
+            p.vitalSbpScale = MedianSbp_mmHg(p.age) / AdultSbp;
+            p.pediatricCompensation = p.age < 12;
+        }
+
+        /// <summary>
+        /// Verlustanteil, mit dem bei Kindern der Blutdruck aus der Erwachsenentabelle gelesen wird (ATLS: normal bis 30 %,
+        /// Hypotonie ab 45 %): 30 % → 15 %, 45 % → 40 %, ab 58 % gleich. Herzfrequenz bleibt beim echten Verlust (frühes Zeichen).
+        /// </summary>
+        public static double PediatricPressureLoss(double f)
+        {
+            if (f <= 0) return 0;
+            if (f <= 0.30) return f * 0.5;
+            if (f <= 0.45) return 0.15 + (f - 0.30) / 0.15 * 0.25;
+            if (f <= 0.58) return 0.40 + (f - 0.45) / 0.13 * 0.18;
+            return f;
+        }
+
+        /// <summary>
+        /// Falltext an den angepassten Patienten anpassen: „35-jähriger Motorradfahrer“ → „6-jährige Motorrad-Mitfahrerin“.
+        /// Unter 16 Jahren wird aus Fahrer(in) Mitfahrer(in) (PKW, Motorrad). Ein Satz über Betablocker entfällt, wenn der
+        /// Patient keine mehr nimmt.
+        /// </summary>
+        public static string AdaptDescription(string text, bool wasMale, PatientProfile p, bool hadBetaBlocker)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"^(\d+)-jährige(r?) ([^\s,]+)");
+            if (m.Success)
+            {
+                string noun = m.Groups[3].Value;
+                string stem = !wasMale && noun.EndsWith("in") ? noun.Substring(0, noun.Length - 2) : noun;
+                if (p.age < 16)
+                    stem = stem.Replace("PKW-Fahrer", "PKW-Mitfahrer").Replace("Motorradfahrer", "Motorrad-Mitfahrer");
+                string repl = $"{p.age}-jährige{(p.IsMale ? "r" : "")} {stem}{(p.IsMale ? "" : "in")}";
+                text = repl + text.Substring(m.Length);
+            }
+            if (hadBetaBlocker && !p.betaBlocker)
+                text = string.Join(". ", text.Split(new[] { ". " }, StringSplitOptions.None).Where(sn => !sn.Contains("Betablocker")));
+                if (text.Length > 0 && !text.EndsWith(".")) text += ".";
+            return text;
         }
 
         /// <summary>

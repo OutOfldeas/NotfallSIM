@@ -33,6 +33,18 @@
     { "ageMin": 10, "ageMax": 18,   "hrMin": 60, "hrMax": 100, "rrMin": 12, "rrMax": 16, "sourceId": "pals2010" },
     { "ageMin": 18, "ageMax": 120,  "hrMin": 60, "hrMax": 100, "rrMin": 12, "rrMax": 20, "sourceId": "", "check": "Erwachsene: übliche Lehrbuchwerte, Quelle ergänzen" }
   ],
+  "baselineVitals": [
+    { "ageMin": 1,  "ageMax": 2,   "hrMedian": 120, "rrMedian": 33, "sourceId": "fleming2011", "check": "HF 1–2 J. interpoliert zwischen Geburt/1 Monat und 113/min mit 2 J.; AF 12–24 Monate (Web-Tabelle 4: 35/31)" },
+    { "ageMin": 2,  "ageMax": 3,   "hrMedian": 113, "rrMedian": 28, "sourceId": "fleming2011", "check": "HF 113 mit 2 J. aus dem Abstract; AF aus Web-Tabelle 4" },
+    { "ageMin": 3,  "ageMax": 4,   "hrMedian": 106, "rrMedian": 25, "sourceId": "fleming2011", "check": "HF aus dem Gedächtnis (Web-Tabelle 3), prüfen; AF Web-Tabelle 4" },
+    { "ageMin": 4,  "ageMax": 6,   "hrMedian": 100, "rrMedian": 23, "sourceId": "fleming2011", "check": "HF aus dem Gedächtnis, prüfen" },
+    { "ageMin": 6,  "ageMax": 8,   "hrMedian": 93,  "rrMedian": 21, "sourceId": "fleming2011", "check": "HF aus dem Gedächtnis, prüfen" },
+    { "ageMin": 8,  "ageMax": 12,  "hrMedian": 86,  "rrMedian": 19, "sourceId": "fleming2011", "check": "HF aus dem Gedächtnis, prüfen" },
+    { "ageMin": 12, "ageMax": 15,  "hrMedian": 80,  "rrMedian": 17, "sourceId": "fleming2011", "check": "aus dem Gedächtnis, prüfen" },
+    { "ageMin": 15, "ageMax": 18,  "hrMedian": 76,  "rrMedian": 15, "sourceId": "fleming2011", "check": "aus dem Gedächtnis, prüfen" }
+  ],
+  "baselineNote": "Ausgangswerte der Kinderphysiologie: Median von HF und AF (Fleming 2011), systolisch 90 + 2 × Alter (APLS-Faustregel für den Median, höchstens Erwachsenenwert). Die Erwachsenen-Schocktabellen werden damit skaliert. Kinder kompensieren länger: Blutdruck normal bis ca. 30 % Verlust, Hypotonie erst ab ca. 45 % (ATLS, Tabelle Kinder) — Verlust für den Blutdruck umgerechnet: 30 % wie 15 %, 45 % wie 40 % beim Erwachsenen. Ältere: schwächere Tachykardie (Faktor angenommen).",
+  "elderlyHrResponse": 0.7,
   "vitalsNote": "Wachzustand. Die PALS-Bereiche sind Konsensuswerte; Fleming 2011 zeigt teils deutliche Abweichungen von den evidenzbasierten Perzentilen (z. B. Median-Herzfrequenz 145/min mit 1 Monat, 113/min mit 2 Jahren) — für den Realitätsmodus die Perzentilen übernehmen.",
   "hypotension": {
     "note": "Systolische Hypotonie-Grenze (mmHg): Neugeborene < 60, Säuglinge < 70, 1–10 Jahre < 70 + 2 × Alter, ab 10 Jahren < 90 (PALS/ATLS); ab 65 Jahren < 110 (geriatrische Triage).",
@@ -78,6 +90,7 @@
     { "id": "bose2011", "citation": "Bose D, Segui-Gomez M, Crandall JR. Vulnerability of female drivers involved in motor vehicle crashes: an analysis of US population at risk. Am J Public Health. 2011;101:2368–2373.", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3222446", "note": "" },
     { "id": "rch_trauma", "citation": "Royal Children's Hospital Melbourne, Trauma Service Manual: Chest injury.", "url": "https://rch.org.au/trauma-service/manual/chest-injury", "note": "" },
     { "id": "mikrozensus2021", "citation": "Statistisches Bundesamt (Destatis), Mikrozensus 2021: Körpermaße der Bevölkerung nach Altersgruppen.", "url": "https://www.destatis.de/DE/Themen/Gesellschaft-Umwelt/Gesundheit/Gesundheitszustand-Relevantes-Verhalten/Tabellen/liste-koerpermasse.html", "note": "Selbstangaben" },
+    { "id": "atls_peds", "citation": "American College of Surgeons. ATLS Student Course Manual, 10th ed. 2018, Kapitel Kindertrauma, Tabelle systemische Reaktion auf Blutverlust bei Kindern (< 30 %, 30–45 %, > 45 %).", "url": "https://www.tomwademd.net/?p=1183", "note": "Tabelle zitiert nach Sekundärquelle" },
     { "id": "jensen1989", "citation": "Jensen RK. Changes in segment inertia proportions between 4 and 20 years. J Biomech. 1989;22:529–536.", "url": "", "note": "" }
   ]
 }

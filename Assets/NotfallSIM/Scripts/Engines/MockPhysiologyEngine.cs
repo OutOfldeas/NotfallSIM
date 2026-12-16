@@ -416,7 +416,10 @@ namespace NotfallSIM.Engines
             return lost;
         }
 
-        double _bleedScale = 1;   // Blutungsraten bei kleinem Körper (Kinder) kleiner, PatientProfile.bleedRateScale
+        double _bleedScale = 1;
+        // Altersphysiologie (PatientProfile, BodyVariants.SetPhysiology): neutral = 1 bzw. false
+        double _hrScale = 1, _sbpScale = 1, _rrScale = 1, _hrAgeResponse = 1;
+        bool _pedComp;   // Blutungsraten bei kleinem Körper (Kinder) kleiner, PatientProfile.bleedRateScale
 
         public bool Initialize(PatientProfile patient)
         {
@@ -433,6 +436,11 @@ namespace NotfallSIM.Engines
             _drugs.Clear(); _drugDoses.Clear(); _warming = _fluidWarmer = _txa = false;
             _weight_kg = patient.weight_kg > 0 ? patient.weight_kg : 75;
             _bleedScale = patient.bleedRateScale > 0 ? patient.bleedRateScale : 1;
+            _hrScale = patient.vitalHrScale > 0 ? patient.vitalHrScale : 1;
+            _sbpScale = patient.vitalSbpScale > 0 ? patient.vitalSbpScale : 1;
+            _rrScale = patient.vitalRrScale > 0 ? patient.vitalRrScale : 1;
+            _hrAgeResponse = patient.hrResponseScale > 0 ? patient.hrResponseScale : 1;
+            _pedComp = patient.pediatricCompensation;
             _temp = patient.initialTemperature_C > 0 ? patient.initialTemperature_C : 36.5;
             _factors = 1; _fib = 1; _calciumGiven_g = 0;
             _height_m = patient.height_cm > 40 ? patient.height_cm / 100 : 1.8;
@@ -730,11 +738,12 @@ namespace NotfallSIM.Engines
             // Tamponade: Füllung behindert, Schlagvolumen sinkt; systolisch stärker als diastolisch (schmaler Pulsdruck)
             double tamDrop = tam > TamOnset ? (tam - TamOnset) / (1 - TamOnset) * TamMaxSbpDrop : 0;
             double hr0 = ShockTables.Hr(Mode, 0);
-            double hr = hr0 + _hrBaseOffset + (ShockTables.Hr(Mode, fh) - hr0) * _hrResponse;
+            double hr = (hr0 + _hrBaseOffset + (ShockTables.Hr(Mode, fh) - hr0) * _hrResponse * _hrAgeResponse) * _hrScale;
+            double fp = _pedComp ? BodyVariants.PediatricPressureLoss(fh) : fh;   // Kinder: Blutdruck fällt später
             DrugEffects(f, out double drugSbp, out double drugHr, out double drugResp);
             double hypoCa = Math.Max(0, Math.Min(1, (1.0 - IonizedCa) / 0.4));       // ionisiertes Ca < 1,0: schwächere Kontraktion (Annahme)
-            double sbp = (ShockTables.Sbp(Mode, fh) + _sbpOffset - sbpDrop - tamDrop + 50 * cushing + VasopressorSbpRise * PressorEffect(_pressor)) * drugSbp - 15 * hypoCa;
-            double dbp = (ShockTables.Dbp(Mode, fh) + _sbpOffset * 0.5 - sbpDrop * 0.6 - tamDrop * TamDbpShare + 25 * cushing + VasopressorDbpRise * PressorEffect(_pressor)) * drugSbp - 8 * hypoCa;
+            double sbp = (ShockTables.Sbp(Mode, fp) * _sbpScale + _sbpOffset - sbpDrop - tamDrop + 50 * cushing + VasopressorSbpRise * PressorEffect(_pressor)) * drugSbp - 15 * hypoCa;
+            double dbp = (ShockTables.Dbp(Mode, fp) * _sbpScale + _sbpOffset * 0.5 - sbpDrop * 0.6 - tamDrop * TamDbpShare + 25 * cushing + VasopressorDbpRise * PressorEffect(_pressor)) * drugSbp - 8 * hypoCa;
             if (tam > 0) dbp = Math.Min(dbp, sbp - 10);   // Tamponade: Pulsdruck schmal, aber nicht umgekehrt
             hr += drugHr;
             // Atemdepression durch Opioid/Hypnotikum wirkt wie ein ungeschützter Atemweg (nur spontan atmend)
@@ -755,7 +764,7 @@ namespace NotfallSIM.Engines
                 SystolicBP_mmHg = sbp,
                 DiastolicBP_mmHg = dbp,
                 MeanArterialPressure_mmHg = dbp + (sbp - dbp) / 3.0,
-                RespirationRate_bpm = _intubated ? 14 : (ShockTables.Rr(Mode, f) + TpMaxRrAdd * tp + TamMaxRrAdd * tam - 6 * airway - 6 * cushing) * rrFactor,
+                RespirationRate_bpm = _intubated ? 14 * _rrScale : (ShockTables.Rr(Mode, f) * _rrScale + TpMaxRrAdd * tp + TamMaxRrAdd * tam - 6 * airway - 6 * cushing) * rrFactor,
                 SpO2_percent = spo2,
                 EtCO2_mmHg = Interp(f, ShockTables.EtCo2) - TpMaxEtCo2Drop * tp - TamMaxEtCo2Drop * tam + AirwayMaxEtCo2Rise * airway,
                 BaseExcess = be,

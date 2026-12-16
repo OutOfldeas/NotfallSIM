@@ -49,10 +49,12 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
    - [ ] Mit „check“ markierte Zahlen gegen die Originaltabellen prüfen (WHO-Mediane, Mikrozensus, HIC 3/6 J.); Segmentmassen Kinder aus Jensen 1989 übernehmen
    - [x] Auswahl im Hauptmenü (16.12., nur offline geprüft): „Altersstufe“ und „Geschlecht“ (je „wie im Fall“), neue und alte Oberfläche; Vorschau mit Maßen und Blutvolumen. Beim Start `BodyVariants.Apply`: Referenzgröße/-gewicht, Körperbau (Kinder: Referenzgewicht × BMI/22), Blutvolumen je kg unter 12 J., präklinischer Blutverlust und Blutungsraten im Verhältnis des Blutvolumens (nie mehr als im Fall; Annahme Blutfluss ∝ Blutvolumen), kein Betablocker unter 18. Monitor-Alarmgrenzen nach Alter (Kinder aus PALS-Normbereichen, ab 65 systolisch 110/90)
    - [ ] In Unity prüfen: Menüzeile, Schockraum mit Kind (Patient wird als verkleinerter Erwachsener gezeigt, Kamera/Trage), Alarmgrenzen am Monitor
-   - [ ] Offen: Falltext nennt weiter Alter/Geschlecht des Originals; Ausgangswerte der Physiologie (HF, RR) sind noch die eines Erwachsenen (Schritt 4); Infusions- und Medikamentenmengen nicht kindgerecht vorgeschlagen; Crash-Sandbox-Ragdoll unverändert
+   - [x] Falltext folgt dem angepassten Patienten („6-jährige Motorrad-Mitfahrerin“, Betablocker-Satz entfällt), auch in der Menü-Vorschau
+   - [ ] Offen: Infusions- und Medikamentenmengen nicht kindgerecht vorgeschlagen; Bewertungskriterien nennen „RRsys < 90“; Coach-Schockheuristik (RR < 90, HF > 110) für Kinder; Crash-Sandbox-Ragdoll unverändert
+4. [~] Physiologie nach Alter (16.12., nur offline): Ausgangswerte der Kinder aus Median-HF/-AF (Fleming 2011) und systolisch 90 + 2 × Alter, Erwachsenen-Schocktabellen damit skaliert (6 J.: HF 93, RR 102, AF 21); Kinder kompensieren länger — Blutdruck normal bis ca. 30 % Verlust, Hypotonie ab ca. 45 % (ATLS Kindertrauma), HF steigt früh; Ältere (bei Vorgabe im Menü): HF-Anstieg × 0,7 (Annahme). Zustand „Hypotonie“ bei Kindern an der PALS-Grenze. C# und Browser gleich (Abgleich identisch). HF-Mediane über 2 Jahre aus dem Gedächtnis („check“)
+   - [ ] Offen: Physik (Ragdoll-Massen/Segmente Kind, altersskalierte Toleranzen in den Risikokurven anwenden, Faktor Frauen), Medikamentenwirkung bei Kindern, Ältere ohne Menüvorgabe (Szenario 76 J.) bewusst unverändert
    - Nebenbei behoben: BMI behandelte Körpergrößen unter 100 cm als ungültig (1,8 m angenommen) — jetzt ab 40 cm gültig (Unity und Browser)
 3. [ ] Körperformen aus MakeHuman (CC0) in die Vorverarbeitung: Formvarianten der Haut nach Geschlecht und Alter, innere Anatomie verformt, weibliches Becken; weibliche Organe fehlen in BodyParts3D
-4. [ ] Physik und Physiologie nach Geschlecht und Alter
 5. [ ] Modelle: feineres Hautnetz (Rohdaten auf dem PC), Schockraum, Fahrzeuge, Unfallorte
 
 ## Hautschäden im Haut-Shader (16.12.2026)

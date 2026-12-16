@@ -18,6 +18,12 @@ namespace NotfallSIM.Core
         [System.Runtime.Serialization.OptionalField] public double bloodVolumePerKg_mL;
         /// <summary>Faktor auf die Blutungsraten der Verletzungen (kleiner Körper, kleineres Herzzeitvolumen); 0 = 1.</summary>
         [System.Runtime.Serialization.OptionalField] public double bleedRateScale;
+        /// <summary>Altersphysiologie (<see cref="BodyVariants.SetPhysiology"/>): Skalen auf HF, Blutdruck, AF der Schocktabelle; 0 = 1.</summary>
+        [System.Runtime.Serialization.OptionalField] public double vitalHrScale, vitalSbpScale, vitalRrScale;
+        /// <summary>Faktor auf den Anstieg der HF bei Blutverlust (Ältere schwächer); 0 = 1.</summary>
+        [System.Runtime.Serialization.OptionalField] public double hrResponseScale;
+        /// <summary>Kind: Blutdruck bleibt bei Blutverlust länger normal (ATLS Kindertrauma).</summary>
+        [System.Runtime.Serialization.OptionalField] public bool pediatricCompensation;
 
         public bool IsMale => !string.Equals(sex, "female", StringComparison.OrdinalIgnoreCase);
 
