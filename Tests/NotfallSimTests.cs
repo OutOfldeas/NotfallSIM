@@ -69,6 +69,7 @@ static class Tests
         Run("Anatomie: body.bin vollständig lesbar, Skelett plausibel", AnatomyFileReads);
         Run("Hals: eigenes Segment zwischen Thorax und Kopf, Gelenke C7/T1 und C0/C1, Halshaut am Hals", NeckSegmentChecks);
         Run("Hand und Fuß: eigene Segmente am Hand- und Sprunggelenk, Massen nach de Leva, Haut und Knochen zugeordnet", HandFootSegmentChecks);
+        Run("Bänder und Gelenke: Hüftluxation (Rupp), Supinationstrauma, HWS-Distorsion (NIC)", LigamentInjuryChecks);
         Run("Gelenke: Bewegungsumfang mit Quellen, Grenzen ab Neutral-0, passive Momente (Silder 2007, McGill 1994)", JointRangeChecks);
         Run("Gewebe: jedes Anatomieteil zugeordnet, jede Zahl mit Quelle, Werte plausibel", TissueData);
         Run("Biomechanik: HIC und 3-ms-Clip an bekannten Pulsen", BiomechanicsMath);
@@ -1273,6 +1274,51 @@ static class Tests
         ang[2] = new JointAngles(16, 0, 0);
         model.Evaluate(ang, mom);
         Check(Math.Abs(mom[2].Flex - m16) < 1e-9, "Modell rechnet LWS-Kurve");
+    }
+
+    static void LigamentInjuryChecks()
+    {
+        // Hüfte: 5,70 kN neutral, −34 % bei +30° Beugung, −18 % bei 10° Adduktion, keine Erhöhung bei Abduktion
+        Check(Math.Abs(Biomechanics.HipTolerance(90, 0) - 5700) < 1e-6, "Hüfte neutral 5,70 kN");
+        Check(Math.Abs(Biomechanics.HipTolerance(120, 0) - 5700 * 0.66) < 1e-6 && Math.Abs(Biomechanics.HipTolerance(90, 10) - 5700 * 0.82) < 1e-6, "Hüfte Haltung");
+        Check(Biomechanics.HipTolerance(60, -10) == 5700 && Biomechanics.HipTolerance(200, 60) == 5700 * 0.3 * 0.3, "Hüfte Grenzen");
+        int idx;
+        double ratio = Biomechanics.MaxRatio(new List<double> { 1000, -4000, 3000 }, new List<double> { 5700, 5700, 2000 }, out idx);
+        Check(idx == 2 && Math.Abs(ratio - 1.5) < 1e-9, "größtes Verhältnis");
+        // NIC: konstante Relativbeschleunigung 10 m/s² über 150 ms → 0,2·10 + 1,5² = 4,25; Vorverlagerung (frontal) zählt nicht
+        double dt = 1e-4; var lin = new List<double>(); var neg = new List<double>();
+        for (int i = 0; i <= 1500; i++) { lin.Add(10 * i * dt); neg.Add(-10 * i * dt); }
+        double nic = Biomechanics.Nic(lin, dt);
+        Check(Math.Abs(nic - 4.25) < 0.3, $"NIC linear {nic:F2}");
+        Check(Biomechanics.Nic(neg, dt) < 0.5, "Protraktion ohne NIC");
+        // Heckanprall-ähnlich: T1 Halbsinus 5 g über 100 ms, Kopf 40 ms später → Größenordnung der Schlittenversuche (NIC 5–25)
+        Func<double, double> vT1 = t => t <= 0 ? 0 : t >= 0.1 ? 2 * 49.05 * 0.1 / Math.PI : 49.05 * 0.1 / Math.PI * (1 - Math.Cos(Math.PI * t / 0.1));
+        var rear = new List<double>();
+        for (int i = 0; i <= 1500; i++) rear.Add(vT1(i * dt) - vT1(i * dt - 0.04));
+        double nicRear = Biomechanics.Nic(rear, dt);
+        Check(nicRear > 5 && nicRear < 25, $"NIC Heckanprall {nicRear:F1}");
+        // Daten: Messgrößen mit Kurve und Quellen, Verletzungen in der Datenbank
+        var risk = Risk;
+        var db = Injuries;
+        foreach (var id in new[] { "Hüfte rechts.Belastung", "Hüfte links.Belastung", "Sprunggelenk rechts.Inversion", "Sprunggelenk links.Inversion", "HWS.NIC" })
+        {
+            var m = risk.metrics.FirstOrDefault(x => x.id == id);
+            Check(m != null && m.sources.Length > 0 && m.curve.type != "none", id);
+        }
+        var nicM = risk.metrics.First(x => x.id == "HWS.NIC");
+        Check(Math.Abs(InjuryRisk.Probability(nicM.curve, 16.7) - 0.10) < 0.01 && Math.Abs(InjuryRisk.Probability(nicM.curve, 23.3) - 0.30) < 0.01, "NIC-Kurve durch Linders Punkte");
+        var hip = risk.metrics.First(x => x.id == "Hüfte rechts.Belastung");
+        Check(Math.Abs(InjuryRisk.Probability(hip.curve, 1.0) - 0.5) < 1e-6 && InjuryRisk.Probability(hip.curve, 0.75) < 0.2, "Hüftkurve");
+        var ank = risk.metrics.First(x => x.id == "Sprunggelenk rechts.Inversion");
+        Check(InjuryRisk.Probability(ank.curve, 20.5) < 0.01 && Math.Abs(InjuryRisk.Probability(ank.curve, 48) - 0.5) < 1e-6, "Inversionskurve");
+        foreach (var l in risk.injuries.Where(x => x.injuryId.StartsWith("hueft") || x.injuryId.StartsWith("aussenband") || x.injuryId == "hws_distorsion"))
+        {
+            Check(db.injuries.Any(x => x.id == l.injuryId), "Verletzung fehlt: " + l.injuryId);
+            Check(risk.metrics.Any(x => x.id == l.metric) && (l.conditionMetric == "" || risk.metrics.Any(x => x.id == l.conditionMetric)), l.injuryId + ": Messgröße");
+        }
+        // Adduktion trennt reine Luxation (adduziert) und Luxationsfraktur (neutral/abduziert)
+        var lux = risk.injuries.First(x => x.injuryId == "hueftluxation_hinten_rechts"); var frac = risk.injuries.First(x => x.injuryId == "hueftluxationsfraktur_rechts");
+        Check(lux.conditionMin >= 0 && frac.conditionMax < 0, "Adduktion trennt Luxation und Luxationsfraktur");
     }
 
     static void HandFootSegmentChecks()

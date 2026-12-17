@@ -984,6 +984,22 @@ namespace NotfallSIM.Crash
             // seitlicher Landung (in Unity gesehen: Fußgänger 43 kN, Sturz in Seitenlage 11 kN → Femurschaftfraktur 51 %)
             bool axialFemur = p.MechanismId != "fussgaenger" && (p.MechanismId != "sturz_hoehe" || feetFirst);
             if (axialFemur) add("Oberschenkel rechts.Fax", Biomechanics.MaxAbs(Biomechanics.Cfc(g.FemurAxialR_N, dt, 600)) / 1000);
+            // Hüfte (Knieanprall, Rupp 2002/2003): Kraft längs des Femurs gegen die Toleranz der jeweiligen Haltung; die Adduktion
+            // im Moment der größten Belastung entscheidet zwischen reiner Luxation und Luxationsfraktur
+            if (axialFemur)
+            {
+                int iR, iL;
+                double rR = Biomechanics.MaxRatio(Biomechanics.Cfc(g.FemurAxialR_N, dt, 600), g.HipTolR_N, out iR);
+                add("Hüfte rechts.Belastung", rR); add("Hüfte rechts.Adduktion", iR >= 0 && iR < g.HipAddR_deg.Count ? g.HipAddR_deg[iR] : 0);
+                if (g.FemurAxialL_N.Count > 10)
+                {
+                    double rL = Biomechanics.MaxRatio(Biomechanics.Cfc(g.FemurAxialL_N, dt, 600), g.HipTolL_N, out iL);
+                    add("Hüfte links.Belastung", rL); add("Hüfte links.Adduktion", iL >= 0 && iL < g.HipAddL_deg.Count ? g.HipAddL_deg[iL] : 0);
+                }
+            }
+            if (rd.AnkleJointRight) add("Sprunggelenk rechts.Inversion", g.AnkleInvR_deg);
+            if (rd.AnkleJointLeft) add("Sprunggelenk links.Inversion", g.AnkleInvL_deg);
+            if (g.NeckVRel_m_s.Count > 10) add("HWS.NIC", Biomechanics.Nic(g.NeckVRel_m_s, dt));
             if (p.MechanismId == "sturz_hoehe")
                 Debug.Log($"[Crash] Sturz: {(FallOrientation >= 0 && FallOrientation < FallLandingLabels.Length ? FallLandingLabels[FallOrientation] : "?")}; Gelenkkraft längs Unterschenkel " +
                           $"{Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialR_N, dt, 600)) / 1000:0.0}/{Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialL_N, dt, 600)) / 1000:0.0} kN, " +

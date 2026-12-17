@@ -1,6 +1,6 @@
 {
   "version": "0.2.0",
-  "note": "Messwerte aus der Unfall-Sandbox → Risiko je AIS-Stufe → Verletzungen der Datenbank. Anteile (share) und Schweregrade sind didaktische Setzungen. Abdomen.lateral: −1 Anprall von links, +1 von rechts. Milz und Leber über das Organmodell (organ_model.json): Organdehnung gegen Versagensdehnung des Gewebes (tissues.json). Thorax: Deflexion und Viscous Criterion aus einem Sternum-Feder-Dämpfer-Modell; Brustbeschleunigung an der Wirbelsäule. Hals (Nij) wird angezeigt, aber noch keiner Verletzung zugeordnet.",
+  "note": "Messwerte aus der Unfall-Sandbox → Risiko je AIS-Stufe → Verletzungen der Datenbank. Anteile (share) und Schweregrade sind didaktische Setzungen. Abdomen.lateral: −1 Anprall von links, +1 von rechts. Milz und Leber über das Organmodell (organ_model.json): Organdehnung gegen Versagensdehnung des Gewebes (tissues.json). Thorax: Deflexion und Viscous Criterion aus einem Sternum-Feder-Dämpfer-Modell; Brustbeschleunigung an der Wirbelsäule. Hals: Nij → HWS-Fraktur, NIC → HWS-Distorsion. Hüfte: Femurkraft gegen die Toleranz der Haltung (Rupp), Adduktion entscheidet Luxation/Luxationsfraktur.",
   "metrics": [
     {
       "id": "HIC15",
@@ -701,6 +701,206 @@
       ],
       "evidenceStatus": "draft",
       "reviewNotes": "Wie weit der Oberarm über den Anschlag des Ragdolls (Beugung ±100°, seitlich 80°) hinaus gedrückt wird. 50 % bei 25° und Form 3 sind Annahmen."
+    },
+    {
+      "id": "Hüfte rechts.Belastung",
+      "label": "Hüfte rechts: Kraft längs des Femurs / Toleranz der Haltung",
+      "unit": "×",
+      "region": "Oberschenkel rechts",
+      "ais": "AIS2+",
+      "limit": 1.0,
+      "limitSource": "Rupp 2002",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.242,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Rupp JD, Reed MP, Van Ee CA, Kuppa S, Wang SC, Goulet JA, Schneider LW. The tolerance of the human hip to dynamic knee loading. Stapp Car Crash J. 2002;46:211–228.",
+          "url": "https://saemobilus.sae.org/content/2002-22-0011",
+          "note": "Knieanprall längs des Femurs, Becken fest: 17 Versuche mit Acetabulumfraktur bei 5,70 ± 1,38 kN; Schenkelhals 7,59 ± 1,58 kN"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Jeffreys TA, Schneider LW. Effects of hip posture on the frontal impact tolerance of the human hip joint. Stapp Car Crash J. 2003;47.",
+          "url": "https://saemobilus.sae.org/content/2003-22-0002",
+          "note": "Toleranz −34 ± 4 % bei 30° mehr Beugung, −18 ± 8 % bei 10° Adduktion gegenüber der neutralen Sitzhaltung (22 Leichen, paarweise)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Kraft im Hüftgelenk längs des Oberschenkels (CFC 600) geteilt durch die Toleranz der Hüfte in der Haltung dieses Moments: 5,70 kN in neutraler Sitzhaltung, −34 % je 30° mehr Beugung, −18 % je 10° Adduktion (linear, höchstens auf 30 %). Normalverteilung mit der Streuung der Versuche (1,38/5,70 = 0,24). Neutrale Sitzhaltung = 90° Hüftbeugung (Annahme: Sitzhaltung des Ragdolls). Nur wo die Femurkraft gewertet wird (Insasse, Sturz Füße voran)."
+    },
+    {
+      "id": "Hüfte rechts.Adduktion",
+      "label": "Adduktion der Hüfte rechts bei größter Belastung",
+      "unit": "°",
+      "region": "Oberschenkel rechts",
+      "ais": "",
+      "limit": 0,
+      "limitSource": "",
+      "curve": {
+        "type": "none",
+        "mu": 0,
+        "sigma": 0,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Agency for Clinical Innovation (NSW). Emergency Care Institute: Hip dislocation (Clinical tools).",
+          "url": "https://aci.health.nsw.gov.au/networks/eci/clinical/tools/hip-dislocation",
+          "note": "Hintere Luxation (90 %): Längsstoß bei gebeugter, adduzierter Hüfte (Armaturenbrett); mehr Beugung und Adduktion begünstigen die reine Luxation, sonst Pfannenrandfraktur; N. ischiadicus, Femurkopfnekrose"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Anatomische Adduktion (positiv) im Moment der größten Belastung — entscheidet zwischen reiner Luxation und Luxationsfraktur."
+    },
+    {
+      "id": "Hüfte links.Belastung",
+      "label": "Hüfte links: Kraft längs des Femurs / Toleranz der Haltung",
+      "unit": "×",
+      "region": "Oberschenkel links",
+      "ais": "AIS2+",
+      "limit": 1.0,
+      "limitSource": "Rupp 2002",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.242,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Rupp JD, Reed MP, Van Ee CA, Kuppa S, Wang SC, Goulet JA, Schneider LW. The tolerance of the human hip to dynamic knee loading. Stapp Car Crash J. 2002;46:211–228.",
+          "url": "https://saemobilus.sae.org/content/2002-22-0011",
+          "note": "Knieanprall längs des Femurs, Becken fest: 17 Versuche mit Acetabulumfraktur bei 5,70 ± 1,38 kN; Schenkelhals 7,59 ± 1,58 kN"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Jeffreys TA, Schneider LW. Effects of hip posture on the frontal impact tolerance of the human hip joint. Stapp Car Crash J. 2003;47.",
+          "url": "https://saemobilus.sae.org/content/2003-22-0002",
+          "note": "Toleranz −34 ± 4 % bei 30° mehr Beugung, −18 ± 8 % bei 10° Adduktion gegenüber der neutralen Sitzhaltung (22 Leichen, paarweise)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Kraft im Hüftgelenk längs des Oberschenkels (CFC 600) geteilt durch die Toleranz der Hüfte in der Haltung dieses Moments: 5,70 kN in neutraler Sitzhaltung, −34 % je 30° mehr Beugung, −18 % je 10° Adduktion (linear, höchstens auf 30 %). Normalverteilung mit der Streuung der Versuche (1,38/5,70 = 0,24). Neutrale Sitzhaltung = 90° Hüftbeugung (Annahme: Sitzhaltung des Ragdolls). Nur wo die Femurkraft gewertet wird (Insasse, Sturz Füße voran)."
+    },
+    {
+      "id": "Hüfte links.Adduktion",
+      "label": "Adduktion der Hüfte links bei größter Belastung",
+      "unit": "°",
+      "region": "Oberschenkel links",
+      "ais": "",
+      "limit": 0,
+      "limitSource": "",
+      "curve": {
+        "type": "none",
+        "mu": 0,
+        "sigma": 0,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Agency for Clinical Innovation (NSW). Emergency Care Institute: Hip dislocation (Clinical tools).",
+          "url": "https://aci.health.nsw.gov.au/networks/eci/clinical/tools/hip-dislocation",
+          "note": "Hintere Luxation (90 %): Längsstoß bei gebeugter, adduzierter Hüfte (Armaturenbrett); mehr Beugung und Adduktion begünstigen die reine Luxation, sonst Pfannenrandfraktur; N. ischiadicus, Femurkopfnekrose"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Anatomische Adduktion (positiv) im Moment der größten Belastung — entscheidet zwischen reiner Luxation und Luxationsfraktur."
+    },
+    {
+      "id": "Sprunggelenk rechts.Inversion",
+      "label": "Inversion Sprunggelenk rechts",
+      "unit": "°",
+      "region": "Unterschenkel rechts",
+      "ais": "AIS1",
+      "limit": 0,
+      "limitSource": "",
+      "curve": {
+        "type": "weibull",
+        "mu": 0,
+        "sigma": 0,
+        "x50": 48,
+        "shape": 6
+      },
+      "sources": [
+        {
+          "citation": "Fong DT, Hong Y, Shima Y, Krosshaug T, Yung PS, Chan KM. Biomechanics of supination ankle sprain: a case report of an accidental injury event in the laboratory. Am J Sports Med. 2009;37(4):822–827.",
+          "url": "https://doi.org/10.1177/0363546508328102",
+          "note": "Laborunfall (Grad-I-Distorsion): 48° Inversion, 10° Innenrotation"
+        },
+        {
+          "citation": "Fong DT, Chan YY, Mok KM, Yung PS, Chan KM. Understanding acute ankle ligamentous sprain injury in sports. Sports Med Arthrosc Rehabil Ther Technol. 2009;1:14.",
+          "url": "https://bmcsportsscimedrehabil.biomedcentral.com/track/pdf/10.1186/1758-2555-1-14",
+          "note": "Leichenversuche: Bandruptur bei 41–45 Nm Supinations-/Inversionsmoment; Peroneusreaktion 60–90 ms"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte anatomische Inversion des Fußes (Bewegungsumfang 20,5°, joint_ranges.json). 50 % bei 48°: Winkel der einzigen gemessenen echten Distorsion (Fong 2009); Formparameter 6 angenommen (10 % bei ~35°). Der weiche Anschlag des Ragdolls am Fuß (Eigenfrequenz 100 rad/s, Annahme) braucht für 48° rund 45 Nm — die Rupturmomente der Leichenversuche (41–45 Nm) liegen im selben Bereich."
+    },
+    {
+      "id": "Sprunggelenk links.Inversion",
+      "label": "Inversion Sprunggelenk links",
+      "unit": "°",
+      "region": "Unterschenkel links",
+      "ais": "AIS1",
+      "limit": 0,
+      "limitSource": "",
+      "curve": {
+        "type": "weibull",
+        "mu": 0,
+        "sigma": 0,
+        "x50": 48,
+        "shape": 6
+      },
+      "sources": [
+        {
+          "citation": "Fong DT, Hong Y, Shima Y, Krosshaug T, Yung PS, Chan KM. Biomechanics of supination ankle sprain: a case report of an accidental injury event in the laboratory. Am J Sports Med. 2009;37(4):822–827.",
+          "url": "https://doi.org/10.1177/0363546508328102",
+          "note": "Laborunfall (Grad-I-Distorsion): 48° Inversion, 10° Innenrotation"
+        },
+        {
+          "citation": "Fong DT, Chan YY, Mok KM, Yung PS, Chan KM. Understanding acute ankle ligamentous sprain injury in sports. Sports Med Arthrosc Rehabil Ther Technol. 2009;1:14.",
+          "url": "https://bmcsportsscimedrehabil.biomedcentral.com/track/pdf/10.1186/1758-2555-1-14",
+          "note": "Leichenversuche: Bandruptur bei 41–45 Nm Supinations-/Inversionsmoment; Peroneusreaktion 60–90 ms"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte anatomische Inversion des Fußes (Bewegungsumfang 20,5°, joint_ranges.json). 50 % bei 48°: Winkel der einzigen gemessenen echten Distorsion (Fong 2009); Formparameter 6 angenommen (10 % bei ~35°). Der weiche Anschlag des Ragdolls am Fuß (Eigenfrequenz 100 rad/s, Annahme) braucht für 48° rund 45 Nm — die Rupturmomente der Leichenversuche (41–45 Nm) liegen im selben Bereich."
+    },
+    {
+      "id": "HWS.NIC",
+      "label": "Neck Injury Criterion (Retraktion)",
+      "unit": "m²/s²",
+      "region": "Hals",
+      "ais": "AIS1",
+      "limit": 15,
+      "limitSource": "Boström 1996",
+      "curve": {
+        "type": "loglogistic",
+        "mu": 0,
+        "sigma": 0,
+        "x50": 28.7,
+        "shape": 4.05
+      },
+      "sources": [
+        {
+          "citation": "Boström O, Svensson MY, Aldman B, et al. A new neck injury criterion candidate based on injury findings in the cervical spinal ganglia after experimental neck extension trauma. IRCOBI-Konferenz 1996.",
+          "url": "",
+          "note": "NIC = 0,2·a_rel + v_rel², a_rel = a_x(T1) − a_x(Kopf); vorgeschlagene Schwelle 15 m²/s²"
+        },
+        {
+          "citation": "Linder A, Avery M, Kullgren A, Krafft M. Real-world rear impacts reconstructed in sled tests. IRCOBI 2004, Graz.",
+          "url": "https://cdn.euroncap.com/cars/assets/real_world_rear_impacts_reconstructed_in_sled_tests_linder_4af99b5a1a.pdf",
+          "note": "Heckanpralle mit Unfalldatenschreiber nachgestellt (BioRID IIc): NIC im Mittel 9,9 bei 0 %, 16,7 bei 10 %, 23,3 bei 30 % Risiko für Nackenbeschwerden > 1 Monat"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "T1 = unteres Halsgelenk, Kopf = Hinterhauptskondylen; Relativgeschwindigkeit nach vorn im Thoraxrahmen, Beschleunigung CFC 60, gewertet in den ersten 150 ms und nur in der Retraktion. Kurve log-logistisch durch Linders Punkte (10 % bei 16,7, 30 % bei 23,3 → 50 % bei 28,7, Form 4,05; 9,9 → 1 %). Gilt für Heckanpralle (Beschwerden > 1 Monat, Dummy BioRID); im Ragdoll ohne Kopfstütze und ohne einzelne Halswirbel nur grob."
     }
   ],
   "injuries": [
@@ -974,6 +1174,90 @@
       "share": 1.0,
       "severityMin": 0.3,
       "severityMax": 0.6,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0
+    },
+    {
+      "injuryId": "hueftluxation_hinten_rechts",
+      "metric": "Hüfte rechts.Belastung",
+      "share": 1.0,
+      "severityMin": 0.4,
+      "severityMax": 0.8,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "Hüfte rechts.Adduktion",
+      "conditionMin": 0,
+      "conditionMax": 90
+    },
+    {
+      "injuryId": "hueftluxationsfraktur_rechts",
+      "metric": "Hüfte rechts.Belastung",
+      "share": 1.0,
+      "severityMin": 0.5,
+      "severityMax": 0.9,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "Hüfte rechts.Adduktion",
+      "conditionMin": -90,
+      "conditionMax": -1e-09
+    },
+    {
+      "injuryId": "aussenbandruptur_osg_rechts",
+      "metric": "Sprunggelenk rechts.Inversion",
+      "share": 1.0,
+      "severityMin": 0.3,
+      "severityMax": 0.7,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0
+    },
+    {
+      "injuryId": "hueftluxation_hinten_links",
+      "metric": "Hüfte links.Belastung",
+      "share": 1.0,
+      "severityMin": 0.4,
+      "severityMax": 0.8,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "Hüfte links.Adduktion",
+      "conditionMin": 0,
+      "conditionMax": 90
+    },
+    {
+      "injuryId": "hueftluxationsfraktur_links",
+      "metric": "Hüfte links.Belastung",
+      "share": 1.0,
+      "severityMin": 0.5,
+      "severityMax": 0.9,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "Hüfte links.Adduktion",
+      "conditionMin": -90,
+      "conditionMax": -1e-09
+    },
+    {
+      "injuryId": "aussenbandruptur_osg_links",
+      "metric": "Sprunggelenk links.Inversion",
+      "share": 1.0,
+      "severityMin": 0.3,
+      "severityMax": 0.7,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0
+    },
+    {
+      "injuryId": "hws_distorsion",
+      "metric": "HWS.NIC",
+      "share": 1.0,
+      "severityMin": 0.2,
+      "severityMax": 0.5,
       "onsetMin_s": 0,
       "onsetMax_s": 0,
       "conditionMetric": "",

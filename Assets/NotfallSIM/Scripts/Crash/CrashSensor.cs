@@ -221,6 +221,14 @@ namespace NotfallSIM.Crash
         public readonly System.Collections.Generic.List<double> TibiaAxialR_N = new System.Collections.Generic.List<double>();
         public readonly System.Collections.Generic.List<double> TibiaAxialL_N = new System.Collections.Generic.List<double>();
         public readonly System.Collections.Generic.List<double> LumbarFz_N = new System.Collections.Generic.List<double>();
+        /// <summary>Hüfte links (Femurkraft), Toleranz der Hüfte je Haltung (Rupp 2003) und Adduktion (Grad) je Schritt, beide Seiten.</summary>
+        public readonly System.Collections.Generic.List<double> FemurAxialL_N = new System.Collections.Generic.List<double>();
+        public readonly System.Collections.Generic.List<double> HipTolR_N = new System.Collections.Generic.List<double>(), HipTolL_N = new System.Collections.Generic.List<double>();
+        public readonly System.Collections.Generic.List<double> HipAddR_deg = new System.Collections.Generic.List<double>(), HipAddL_deg = new System.Collections.Generic.List<double>();
+        /// <summary>Relativgeschwindigkeit T1 − Kopf (Hinterhauptskondylen) nach vorn im Thoraxrahmen (m/s) — für den NIC.</summary>
+        public readonly System.Collections.Generic.List<double> NeckVRel_m_s = new System.Collections.Generic.List<double>();
+        /// <summary>Größte Inversion im Sprunggelenk (Grad, anatomisch).</summary>
+        public double AnkleInvR_deg, AnkleInvL_deg;
 
         /// <summary>Größte Gelenkwinkel (Grad): Knie seitlich gebogen (Valgus/Varus) und überstreckt, Schulter über den Anschlag.</summary>
         public double KneeBendR_deg, KneeBendL_deg, KneeHyperR_deg, KneeHyperL_deg, ShoulderExceedR_deg, ShoulderExceedL_deg;
@@ -234,6 +242,8 @@ namespace NotfallSIM.Crash
             _rd = ragdoll;
             ChestDeflection_m.Clear(); NeckFz_N.Clear(); NeckMy_Nm.Clear(); FemurAxialR_N.Clear();
             TibiaAxialR_N.Clear(); TibiaAxialL_N.Clear(); LumbarFz_N.Clear();
+            FemurAxialL_N.Clear(); HipTolR_N.Clear(); HipTolL_N.Clear(); HipAddR_deg.Clear(); HipAddL_deg.Clear(); NeckVRel_m_s.Clear();
+            AnkleInvR_deg = AnkleInvL_deg = 0;
             KneeBendR_deg = KneeBendL_deg = KneeHyperR_deg = KneeHyperL_deg = ShoulderExceedR_deg = ShoulderExceedL_deg = 0;
             KneeTwistMinR_deg = KneeTwistMaxR_deg = 0;
             _recording = true;
@@ -261,6 +271,20 @@ namespace NotfallSIM.Crash
             if (_rd.KneeJointRight) TibiaAxialR_N.Add(Vector3.Dot(_rd.KneeJointRight.currentForce, _rd.Segments["Unterschenkel rechts"].transform.up));
             if (_rd.KneeJointLeft) TibiaAxialL_N.Add(Vector3.Dot(_rd.KneeJointLeft.currentForce, _rd.Segments["Unterschenkel links"].transform.up));
             if (_rd.LumbarJoint) LumbarFz_N.Add(Vector3.Dot(_rd.LumbarJoint.currentForce, _rd.Segments["Abdomen"].transform.up));
+            if (_rd.HipJointLeft) FemurAxialL_N.Add(Vector3.Dot(_rd.HipJointLeft.currentForce, _rd.Segments["Oberschenkel links"].transform.up));
+            // Toleranz der Hüfte aus der anatomischen Stellung (ohne Bewegungsumfang: neutrale Toleranz)
+            JointAngles ha;
+            bool okR = PassiveJointDriver.AnatomicalAngles(_rd.HipJointRight, out ha);
+            HipTolR_N.Add(okR ? Biomechanics.HipTolerance(ha.Flex, -ha.Abd) : Biomechanics.HipTolerance_N); HipAddR_deg.Add(okR ? -ha.Abd : 0);
+            bool okL = PassiveJointDriver.AnatomicalAngles(_rd.HipJointLeft, out ha);
+            HipTolL_N.Add(okL ? Biomechanics.HipTolerance(ha.Flex, -ha.Abd) : Biomechanics.HipTolerance_N); HipAddL_deg.Add(okL ? -ha.Abd : 0);
+            JointAngles fa;
+            if (PassiveJointDriver.AnatomicalAngles(_rd.AnkleJointRight, out fa)) AnkleInvR_deg = System.Math.Max(AnkleInvR_deg, fa.Abd);
+            if (PassiveJointDriver.AnatomicalAngles(_rd.AnkleJointLeft, out fa)) AnkleInvL_deg = System.Math.Max(AnkleInvL_deg, fa.Abd);
+            // NIC: T1 = unteres Halsgelenk (am Thorax), Kopf = oberes Halsgelenk (Hinterhauptskondylen)
+            var lower = _rd.LowerNeckJoint != null ? _rd.LowerNeckJoint : _rd.NeckJoint;
+            Vector3 t1 = lower.transform.TransformPoint(lower.anchor), oc = _rd.NeckJoint.transform.TransformPoint(_rd.NeckJoint.anchor);
+            NeckVRel_m_s.Add(Vector3.Dot(_rd.Thorax.GetPointVelocity(t1) - _rd.Head.GetPointVelocity(oc), thorax.forward));
 
             // Gelenkwinkel gegenüber der Lage beim Anlegen des Gelenks (darauf beziehen sich die Grenzen) im Gelenkrahmen. VERIFY in Unity: Vorzeichen der Beugung
             // (welche Seite ist Überstreckung) — ins Protokoll gehen Minimum und Maximum am rechten Knie.

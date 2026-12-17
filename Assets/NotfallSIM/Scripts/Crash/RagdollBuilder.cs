@@ -23,7 +23,9 @@ namespace NotfallSIM.Crash
         public Rigidbody Sternum;
         public float SternumRestOffset; // Abstand Sternum–Thorax entlang „vorn“ in Ruhe
         /// <summary>Oberes Halsgelenk (Kopf auf Hals, C0/C1; ohne Halssegment Kopf auf Thorax) — Nij; unteres C7/T1.</summary>
-        public ConfigurableJoint NeckJoint, LowerNeckJoint, HipJointRight;
+        public ConfigurableJoint NeckJoint, LowerNeckJoint, HipJointRight, HipJointLeft;
+        /// <summary>Sprunggelenke (Fuß am Unterschenkel), null ohne Fußsegment.</summary>
+        public ConfigurableJoint AnkleJointRight, AnkleJointLeft;
         /// <summary>Knie (Unterschenkel am Oberschenkel) und Lendenwirbelsäule (Abdomen am Becken): axiale Kräfte für
         /// Kalkaneus/Pilon- und Wirbelkörperbrüche.</summary>
         public ConfigurableJoint KneeJointRight, KneeJointLeft, LumbarJoint;
@@ -288,6 +290,9 @@ namespace NotfallSIM.Crash
                 else if (s.name.StartsWith("Fuß")) j = Joint(rbs[i], parent, rbs[i].position, T, 50, 15, 20, 10, 30, range: JointRange.Entry(ranges, s.name), male: male, segment: s.name);
                 else j = Joint(rbs[i], parent, rbs[i].position, T, invertKneeFlexion ? 140 : 5, invertKneeFlexion ? 5 : 140, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
                 if (s.name == "Oberschenkel rechts") rd.HipJointRight = j;
+                if (s.name == "Oberschenkel links") rd.HipJointLeft = j;
+                if (s.name == "Fuß rechts") rd.AnkleJointRight = j;
+                if (s.name == "Fuß links") rd.AnkleJointLeft = j;
                 if (s.name == "Unterschenkel rechts") rd.KneeJointRight = j;
                 if (s.name == "Unterschenkel links") rd.KneeJointLeft = j;
                 if (s.name == "Abdomen") rd.LumbarJoint = j;
@@ -424,7 +429,7 @@ namespace NotfallSIM.Crash
             Joint(uaR, oaR, P(elbowR), T, 130, 130, 10, 10, 10, range: JointRange.Entry(ranges, "Unterarm rechts"), male: male, invert: invertKneeFlexion, segment: "Unterarm rechts");
             Joint(uaL, oaL, P(elbowL), T, 130, 130, 10, 10, 10, range: JointRange.Entry(ranges, "Unterarm links"), male: male, invert: invertKneeFlexion, segment: "Unterarm links");
             rd.HipJointRight = Joint(osR, becken, P(hipR), T, 100, 100, 30, 40, 40, range: JointRange.Entry(ranges, "Oberschenkel rechts"), male: male, invert: invertKneeFlexion, segment: "Oberschenkel rechts");
-            Joint(osL, becken, P(hipL), T, 100, 100, 30, 40, 40, range: JointRange.Entry(ranges, "Oberschenkel links"), male: male, invert: invertKneeFlexion, segment: "Oberschenkel links");
+            rd.HipJointLeft = Joint(osL, becken, P(hipL), T, 100, 100, 30, 40, 40, range: JointRange.Entry(ranges, "Oberschenkel links"), male: male, invert: invertKneeFlexion, segment: "Oberschenkel links");
             float kneeLow = invertKneeFlexion ? 140 : 5, kneeHigh = invertKneeFlexion ? 5 : 140;
             rd.KneeJointRight = Joint(usR, osR, P(kneeR), T, kneeLow, kneeHigh, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, "Unterschenkel rechts"), male: male, invert: invertKneeFlexion, segment: "Unterschenkel rechts");
             rd.KneeJointLeft = Joint(usL, osL, P(kneeL), T, kneeLow, kneeHigh, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, "Unterschenkel links"), male: male, invert: invertKneeFlexion, segment: "Unterschenkel links");

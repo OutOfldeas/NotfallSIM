@@ -135,6 +135,64 @@ namespace NotfallSIM.Crash
             return best;
         }
 
+        // ---------- Hüfte bei Knieanprall (Rupp et al. 2002, 2003) ----------
+
+        /// <summary>Mittlere Bruch-/Luxationskraft der Hüfte bei Kraft längs des Femurs in neutraler Sitzhaltung (N), Streuung
+        /// (Rupp 2002: Acetabulumfrakturen bei 5,70 ± 1,38 kN, 17 Versuche mit festem Becken).</summary>
+        public const double HipTolerance_N = 5700, HipToleranceSd_N = 1380;
+        /// <summary>Neutrale Sitzhaltung des Fahrers (Grad Hüftbeugung) — Annahme: Sitzhaltung des Ragdolls.</summary>
+        public const double HipNeutralFlex_deg = 90;
+
+        /// <summary>Toleranz der Hüfte (N) je Haltung: −34 % bei 30° mehr Beugung, −18 % bei 10° Adduktion (Rupp 2003), linear
+        /// dazwischen; weniger Beugung bzw. Abduktion erhöhen sie nicht (nicht gemessen), nie unter 30 %.</summary>
+        public static double HipTolerance(double flex_deg, double adduction_deg)
+        {
+            double f = 1 - 0.34 * Math.Max(0, flex_deg - HipNeutralFlex_deg) / 30;
+            double a = 1 - 0.18 * Math.Max(0, adduction_deg) / 10;
+            return HipTolerance_N * Math.Max(0.3, f) * Math.Max(0.3, a);
+        }
+
+        /// <summary>Größtes Verhältnis Kraft/Toleranz über die Zeit und der Index dazu (Kraft gefiltert, Betrag).</summary>
+        public static double MaxRatio(IList<double> force, IList<double> tolerance, out int index)
+        {
+            index = -1; double best = 0;
+            for (int i = 0; i < Math.Min(force.Count, tolerance.Count); i++)
+            {
+                if (tolerance[i] <= 0) continue;
+                double r = Math.Abs(force[i]) / tolerance[i];
+                if (r > best) { best = r; index = i; }
+            }
+            return best;
+        }
+
+        // ---------- HWS-Distorsion: Neck Injury Criterion (Boström et al. 1996) ----------
+
+        /// <summary>
+        /// NIC = 0,2 · a_rel + v_rel² (m²/s²), a_rel = a_x(T1) − a_x(Kopf am Hinterhauptskondylus), v_rel = Integral davon, x = vorn
+        /// im Rahmen des Thorax. Gewertet in der Retraktion (v_rel ≥ 0: T1 schneller nach vorn als der Kopf, Heckanprall) bis
+        /// <paramref name="window_s"/>; Beschleunigungen CFC 60 (Euro NCAP). Eingabe: Relativgeschwindigkeit v_T1 − v_Kopf (m/s).
+        /// </summary>
+        public static double Nic(IList<double> vRel_m_s, double dt_s, double window_s = 0.15)
+        {
+            int n = Math.Min(vRel_m_s.Count, (int)Math.Round(window_s / dt_s) + 1);
+            if (n < 3) return 0;
+            var a = new List<double>(n);
+            for (int i = 0; i < n; i++)
+            {
+                int i0 = Math.Max(0, i - 1), i1 = Math.Min(n - 1, i + 1);
+                a.Add((vRel_m_s[i1] - vRel_m_s[i0]) / ((i1 - i0) * dt_s));
+            }
+            var af = Cfc(a, dt_s, 60);
+            double v = 0, best = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (i > 0) v += 0.5 * (af[i] + af[i - 1]) * dt_s;
+                if (v < 0) continue;
+                best = Math.Max(best, 0.2 * af[i] + v * v);
+            }
+            return best;
+        }
+
         public static double MaxAbs(IList<double> v)
         {
             double best = 0;

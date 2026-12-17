@@ -5299,6 +5299,566 @@
           "untilTagDelay_s": 0
         }
       ]
+    },
+    {
+      "id": "hueftluxation_hinten_rechts",
+      "name": "Hintere Hüftluxation rechts",
+      "region": "Oberschenkel rechts",
+      "icd10": "S73.0",
+      "aisSeverity": 2,
+      "effects": [],
+      "clinicalFindings": [
+        "Bein rechts verkürzt, in der Hüfte gebeugt, adduziert und innenrotiert, federnd fixiert",
+        "Stärkste Schmerzen in der Hüfte rechts, Trochanter tastbar nach hinten oben verlagert",
+        "Knieanprall (Armaturenbrett): Knie und Patella mituntersuchen"
+      ],
+      "sources": [
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Musculoskeletal Trauma: Gelenkluxationen, DMS vor und nach Reposition"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Van Ee CA, Kuppa S, Wang SC, Goulet JA, Schneider LW. The tolerance of the human hip to dynamic knee loading. Stapp Car Crash J. 2002;46:211–228.",
+          "url": "https://saemobilus.sae.org/content/2002-22-0011",
+          "note": "Knieanprall längs des Femurs, Becken fest: 17 Versuche mit Acetabulumfraktur bei 5,70 ± 1,38 kN; Schenkelhals 7,59 ± 1,58 kN"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Jeffreys TA, Schneider LW. Effects of hip posture on the frontal impact tolerance of the human hip joint. Stapp Car Crash J. 2003;47.",
+          "url": "https://saemobilus.sae.org/content/2003-22-0002",
+          "note": "Toleranz −34 ± 4 % bei 30° mehr Beugung, −18 ± 8 % bei 10° Adduktion gegenüber der neutralen Sitzhaltung (22 Leichen, paarweise)"
+        },
+        {
+          "citation": "Agency for Clinical Innovation (NSW). Emergency Care Institute: Hip dislocation (Clinical tools).",
+          "url": "https://aci.health.nsw.gov.au/networks/eci/clinical/tools/hip-dislocation",
+          "note": "Hintere Luxation (90 %): Längsstoß bei gebeugter, adduzierter Hüfte (Armaturenbrett); mehr Beugung und Adduktion begünstigen die reine Luxation, sonst Pfannenrandfraktur; N. ischiadicus, Femurkopfnekrose"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn die Kraft längs des Femurs die Toleranz der Hüfte in ihrer Haltung übersteigt und die Hüfte dabei adduziert ist (injury_risk.json › Hüfte.Belastung/Adduktion). Ohne physiologischen Effekt. Reposition als Maßnahme fehlt noch; dringlich (Femurkopfnekrose, Reposition innerhalb von 6 h).",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Hintere Luxation des Femurkopfes rechts aus dem Acetabulum, kein Frakturnachweis am Pfannenrand. Kongruenz nach Reposition prüfen.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "dms",
+          "description": "Bein rechts untersucht (Durchblutung, Motorik, Sensibilität; N. ischiadicus)",
+          "type": "deadline",
+          "tags": [
+            "exam:Oberschenkel rechts"
+          ],
+          "limit": 900,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Vor der Reposition N. ischiadicus (Fußheber) und Durchblutung dokumentieren (ATLS); Reposition dringlich, möglichst innerhalb von 6 h. Zeitziel didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Fußpulse rechts tastbar; Fußhebung und Sensibilität am Fußrücken erhalten (N. ischiadicus)",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ]
+    },
+    {
+      "id": "hueftluxationsfraktur_rechts",
+      "name": "Hintere Hüftluxationsfraktur rechts (Pfannenrandfraktur)",
+      "region": "Oberschenkel rechts",
+      "icd10": "S32.4",
+      "aisSeverity": 3,
+      "effects": [
+        {
+          "effectType": "Hemorrhage",
+          "compartment": "RightLeg",
+          "baseRate_mL_min": 10,
+          "maxTotalLoss_mL": 500,
+          "lesion": "venous",
+          "progressionRate_per_min": 0,
+          "initialLevel": 0
+        }
+      ],
+      "clinicalFindings": [
+        "Bein rechts verkürzt und innenrotiert, Hüfte rechts federnd fixiert oder instabil",
+        "Hämatom und Druckschmerz über Gesäß und Trochanter",
+        "Knieanprall (Armaturenbrett): Knie und Patella mituntersuchen"
+      ],
+      "sources": [
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Musculoskeletal Trauma: Gelenkluxationen, DMS vor und nach Reposition"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Van Ee CA, Kuppa S, Wang SC, Goulet JA, Schneider LW. The tolerance of the human hip to dynamic knee loading. Stapp Car Crash J. 2002;46:211–228.",
+          "url": "https://saemobilus.sae.org/content/2002-22-0011",
+          "note": "Knieanprall längs des Femurs, Becken fest: 17 Versuche mit Acetabulumfraktur bei 5,70 ± 1,38 kN; Schenkelhals 7,59 ± 1,58 kN"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Jeffreys TA, Schneider LW. Effects of hip posture on the frontal impact tolerance of the human hip joint. Stapp Car Crash J. 2003;47.",
+          "url": "https://saemobilus.sae.org/content/2003-22-0002",
+          "note": "Toleranz −34 ± 4 % bei 30° mehr Beugung, −18 ± 8 % bei 10° Adduktion gegenüber der neutralen Sitzhaltung (22 Leichen, paarweise)"
+        },
+        {
+          "citation": "Agency for Clinical Innovation (NSW). Emergency Care Institute: Hip dislocation (Clinical tools).",
+          "url": "https://aci.health.nsw.gov.au/networks/eci/clinical/tools/hip-dislocation",
+          "note": "Hintere Luxation (90 %): Längsstoß bei gebeugter, adduzierter Hüfte (Armaturenbrett); mehr Beugung und Adduktion begünstigen die reine Luxation, sonst Pfannenrandfraktur; N. ischiadicus, Femurkopfnekrose"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Wie die reine hintere Luxation, aber bei neutraler oder abduzierter Hüfte im Moment der größten Belastung: der Femurkopf bricht den hinteren Pfannenrand aus. Blutverlust ins Becken bis ca. 0,5 L (Annahme). AIS-Grad vorläufig.",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Fraktur des hinteren Pfannenrands rechts mit dorsaler Subluxation des Femurkopfes, intraartikuläres Fragment; Hämatom periacetabulär.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "dms",
+          "description": "Bein rechts untersucht (Durchblutung, Motorik, Sensibilität; N. ischiadicus)",
+          "type": "deadline",
+          "tags": [
+            "exam:Oberschenkel rechts"
+          ],
+          "limit": 900,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "N. ischiadicus und Durchblutung dokumentieren (ATLS); Reposition/Stabilisierung dringlich. Zeitziel didaktisch."
+        },
+        {
+          "id": "ct",
+          "description": "Bildgebung Becken/Hüfte",
+          "type": "deadline",
+          "tags": [
+            "imaging:ct_ganzkoerper"
+          ],
+          "limit": 1800,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Pfannenrandfraktur im CT beurteilen (Fragmentgröße, Stabilität). 30 min didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Fußpulse rechts tastbar; Fußhebung und Sensibilität am Fußrücken erhalten (N. ischiadicus)",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ]
+    },
+    {
+      "id": "aussenbandruptur_osg_rechts",
+      "name": "Außenbandverletzung oberes Sprunggelenk rechts (Supinationstrauma)",
+      "region": "Unterschenkel rechts",
+      "icd10": "S93.2",
+      "aisSeverity": 1,
+      "effects": [],
+      "clinicalFindings": [
+        "Schwellung und Hämatom über dem Außenknöchel rechts",
+        "Druckschmerz über dem Lig. talofibulare anterius rechts, Belastung schmerzhaft"
+      ],
+      "sources": [
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Musculoskeletal Trauma: Gelenkluxationen, DMS vor und nach Reposition"
+        },
+        {
+          "citation": "Fong DT, Hong Y, Shima Y, Krosshaug T, Yung PS, Chan KM. Biomechanics of supination ankle sprain: a case report of an accidental injury event in the laboratory. Am J Sports Med. 2009;37(4):822–827.",
+          "url": "https://doi.org/10.1177/0363546508328102",
+          "note": "Laborunfall (Grad-I-Distorsion): 48° Inversion, 10° Innenrotation"
+        },
+        {
+          "citation": "Fong DT, Chan YY, Mok KM, Yung PS, Chan KM. Understanding acute ankle ligamentous sprain injury in sports. Sports Med Arthrosc Rehabil Ther Technol. 2009;1:14.",
+          "url": "https://bmcsportsscimedrehabil.biomedcentral.com/track/pdf/10.1186/1758-2555-1-14",
+          "note": "Leichenversuche: Bandruptur bei 41–45 Nm Supinations-/Inversionsmoment; Peroneusreaktion 60–90 ms"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Entsteht, wenn der Fuß des Ragdolls weit über die Inversion hinaus gedreht wird (injury_risk.json › Sprunggelenk.Inversion). Ohne physiologischen Effekt; Fraktur nach Ottawa-Regeln ausschließen.",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Weichteilschwellung lateral am oberen Sprunggelenk rechts, kein Frakturnachweis; Bandverletzung im CT nicht beurteilbar.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "osg",
+          "description": "Sprunggelenk rechts untersucht",
+          "type": "deadline",
+          "tags": [
+            "exam:Unterschenkel rechts"
+          ],
+          "limit": 900,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Bodycheck: Knöchel, Ottawa-Regeln, pDMS. Zeitziel didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Fußpulse rechts tastbar, Sensibilität und Motorik am Fuß erhalten",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ]
+    },
+    {
+      "id": "hueftluxation_hinten_links",
+      "name": "Hintere Hüftluxation links",
+      "region": "Oberschenkel links",
+      "icd10": "S73.0",
+      "aisSeverity": 2,
+      "effects": [],
+      "clinicalFindings": [
+        "Bein links verkürzt, in der Hüfte gebeugt, adduziert und innenrotiert, federnd fixiert",
+        "Stärkste Schmerzen in der Hüfte links, Trochanter tastbar nach hinten oben verlagert",
+        "Knieanprall (Armaturenbrett): Knie und Patella mituntersuchen"
+      ],
+      "sources": [
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Musculoskeletal Trauma: Gelenkluxationen, DMS vor und nach Reposition"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Van Ee CA, Kuppa S, Wang SC, Goulet JA, Schneider LW. The tolerance of the human hip to dynamic knee loading. Stapp Car Crash J. 2002;46:211–228.",
+          "url": "https://saemobilus.sae.org/content/2002-22-0011",
+          "note": "Knieanprall längs des Femurs, Becken fest: 17 Versuche mit Acetabulumfraktur bei 5,70 ± 1,38 kN; Schenkelhals 7,59 ± 1,58 kN"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Jeffreys TA, Schneider LW. Effects of hip posture on the frontal impact tolerance of the human hip joint. Stapp Car Crash J. 2003;47.",
+          "url": "https://saemobilus.sae.org/content/2003-22-0002",
+          "note": "Toleranz −34 ± 4 % bei 30° mehr Beugung, −18 ± 8 % bei 10° Adduktion gegenüber der neutralen Sitzhaltung (22 Leichen, paarweise)"
+        },
+        {
+          "citation": "Agency for Clinical Innovation (NSW). Emergency Care Institute: Hip dislocation (Clinical tools).",
+          "url": "https://aci.health.nsw.gov.au/networks/eci/clinical/tools/hip-dislocation",
+          "note": "Hintere Luxation (90 %): Längsstoß bei gebeugter, adduzierter Hüfte (Armaturenbrett); mehr Beugung und Adduktion begünstigen die reine Luxation, sonst Pfannenrandfraktur; N. ischiadicus, Femurkopfnekrose"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn die Kraft längs des Femurs die Toleranz der Hüfte in ihrer Haltung übersteigt und die Hüfte dabei adduziert ist (injury_risk.json › Hüfte.Belastung/Adduktion). Ohne physiologischen Effekt. Reposition als Maßnahme fehlt noch; dringlich (Femurkopfnekrose, Reposition innerhalb von 6 h).",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Hintere Luxation des Femurkopfes links aus dem Acetabulum, kein Frakturnachweis am Pfannenrand. Kongruenz nach Reposition prüfen.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "dms",
+          "description": "Bein links untersucht (Durchblutung, Motorik, Sensibilität; N. ischiadicus)",
+          "type": "deadline",
+          "tags": [
+            "exam:Oberschenkel links"
+          ],
+          "limit": 900,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Vor der Reposition N. ischiadicus (Fußheber) und Durchblutung dokumentieren (ATLS); Reposition dringlich, möglichst innerhalb von 6 h. Zeitziel didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Fußpulse links tastbar; Fußhebung und Sensibilität am Fußrücken erhalten (N. ischiadicus)",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ]
+    },
+    {
+      "id": "hueftluxationsfraktur_links",
+      "name": "Hintere Hüftluxationsfraktur links (Pfannenrandfraktur)",
+      "region": "Oberschenkel links",
+      "icd10": "S32.4",
+      "aisSeverity": 3,
+      "effects": [
+        {
+          "effectType": "Hemorrhage",
+          "compartment": "LeftLeg",
+          "baseRate_mL_min": 10,
+          "maxTotalLoss_mL": 500,
+          "lesion": "venous",
+          "progressionRate_per_min": 0,
+          "initialLevel": 0
+        }
+      ],
+      "clinicalFindings": [
+        "Bein links verkürzt und innenrotiert, Hüfte links federnd fixiert oder instabil",
+        "Hämatom und Druckschmerz über Gesäß und Trochanter",
+        "Knieanprall (Armaturenbrett): Knie und Patella mituntersuchen"
+      ],
+      "sources": [
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Musculoskeletal Trauma: Gelenkluxationen, DMS vor und nach Reposition"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Van Ee CA, Kuppa S, Wang SC, Goulet JA, Schneider LW. The tolerance of the human hip to dynamic knee loading. Stapp Car Crash J. 2002;46:211–228.",
+          "url": "https://saemobilus.sae.org/content/2002-22-0011",
+          "note": "Knieanprall längs des Femurs, Becken fest: 17 Versuche mit Acetabulumfraktur bei 5,70 ± 1,38 kN; Schenkelhals 7,59 ± 1,58 kN"
+        },
+        {
+          "citation": "Rupp JD, Reed MP, Jeffreys TA, Schneider LW. Effects of hip posture on the frontal impact tolerance of the human hip joint. Stapp Car Crash J. 2003;47.",
+          "url": "https://saemobilus.sae.org/content/2003-22-0002",
+          "note": "Toleranz −34 ± 4 % bei 30° mehr Beugung, −18 ± 8 % bei 10° Adduktion gegenüber der neutralen Sitzhaltung (22 Leichen, paarweise)"
+        },
+        {
+          "citation": "Agency for Clinical Innovation (NSW). Emergency Care Institute: Hip dislocation (Clinical tools).",
+          "url": "https://aci.health.nsw.gov.au/networks/eci/clinical/tools/hip-dislocation",
+          "note": "Hintere Luxation (90 %): Längsstoß bei gebeugter, adduzierter Hüfte (Armaturenbrett); mehr Beugung und Adduktion begünstigen die reine Luxation, sonst Pfannenrandfraktur; N. ischiadicus, Femurkopfnekrose"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Wie die reine hintere Luxation, aber bei neutraler oder abduzierter Hüfte im Moment der größten Belastung: der Femurkopf bricht den hinteren Pfannenrand aus. Blutverlust ins Becken bis ca. 0,5 L (Annahme). AIS-Grad vorläufig.",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Fraktur des hinteren Pfannenrands links mit dorsaler Subluxation des Femurkopfes, intraartikuläres Fragment; Hämatom periacetabulär.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "dms",
+          "description": "Bein links untersucht (Durchblutung, Motorik, Sensibilität; N. ischiadicus)",
+          "type": "deadline",
+          "tags": [
+            "exam:Oberschenkel links"
+          ],
+          "limit": 900,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "N. ischiadicus und Durchblutung dokumentieren (ATLS); Reposition/Stabilisierung dringlich. Zeitziel didaktisch."
+        },
+        {
+          "id": "ct",
+          "description": "Bildgebung Becken/Hüfte",
+          "type": "deadline",
+          "tags": [
+            "imaging:ct_ganzkoerper"
+          ],
+          "limit": 1800,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Pfannenrandfraktur im CT beurteilen (Fragmentgröße, Stabilität). 30 min didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Fußpulse links tastbar; Fußhebung und Sensibilität am Fußrücken erhalten (N. ischiadicus)",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ]
+    },
+    {
+      "id": "aussenbandruptur_osg_links",
+      "name": "Außenbandverletzung oberes Sprunggelenk links (Supinationstrauma)",
+      "region": "Unterschenkel links",
+      "icd10": "S93.2",
+      "aisSeverity": 1,
+      "effects": [],
+      "clinicalFindings": [
+        "Schwellung und Hämatom über dem Außenknöchel links",
+        "Druckschmerz über dem Lig. talofibulare anterius links, Belastung schmerzhaft"
+      ],
+      "sources": [
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Musculoskeletal Trauma: Gelenkluxationen, DMS vor und nach Reposition"
+        },
+        {
+          "citation": "Fong DT, Hong Y, Shima Y, Krosshaug T, Yung PS, Chan KM. Biomechanics of supination ankle sprain: a case report of an accidental injury event in the laboratory. Am J Sports Med. 2009;37(4):822–827.",
+          "url": "https://doi.org/10.1177/0363546508328102",
+          "note": "Laborunfall (Grad-I-Distorsion): 48° Inversion, 10° Innenrotation"
+        },
+        {
+          "citation": "Fong DT, Chan YY, Mok KM, Yung PS, Chan KM. Understanding acute ankle ligamentous sprain injury in sports. Sports Med Arthrosc Rehabil Ther Technol. 2009;1:14.",
+          "url": "https://bmcsportsscimedrehabil.biomedcentral.com/track/pdf/10.1186/1758-2555-1-14",
+          "note": "Leichenversuche: Bandruptur bei 41–45 Nm Supinations-/Inversionsmoment; Peroneusreaktion 60–90 ms"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Entsteht, wenn der Fuß des Ragdolls weit über die Inversion hinaus gedreht wird (injury_risk.json › Sprunggelenk.Inversion). Ohne physiologischen Effekt; Fraktur nach Ottawa-Regeln ausschließen.",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Weichteilschwellung lateral am oberen Sprunggelenk links, kein Frakturnachweis; Bandverletzung im CT nicht beurteilbar.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "osg",
+          "description": "Sprunggelenk links untersucht",
+          "type": "deadline",
+          "tags": [
+            "exam:Unterschenkel links"
+          ],
+          "limit": 900,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Bodycheck: Knöchel, Ottawa-Regeln, pDMS. Zeitziel didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Fußpulse links tastbar, Sensibilität und Motorik am Fuß erhalten",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ]
+    },
+    {
+      "id": "hws_distorsion",
+      "name": "HWS-Distorsion (Schleudertrauma, Quebec-Grad II)",
+      "region": "Kopf",
+      "icd10": "S13.4",
+      "aisSeverity": 1,
+      "effects": [],
+      "clinicalFindings": [
+        "Nackenschmerz mit Muskelhartspann paravertebral, schmerzhaft eingeschränkte Beweglichkeit der HWS",
+        "Kein Druckschmerz über den Dornfortsätzen, Motorik und Sensibilität an Armen und Beinen erhalten"
+      ],
+      "sources": [
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Musculoskeletal Trauma: Gelenkluxationen, DMS vor und nach Reposition"
+        },
+        {
+          "citation": "Boström O, Svensson MY, Aldman B, et al. A new neck injury criterion candidate based on injury findings in the cervical spinal ganglia after experimental neck extension trauma. IRCOBI-Konferenz 1996.",
+          "url": "",
+          "note": "NIC = 0,2·a_rel + v_rel², a_rel = a_x(T1) − a_x(Kopf); vorgeschlagene Schwelle 15 m²/s²"
+        },
+        {
+          "citation": "Linder A, Avery M, Kullgren A, Krafft M. Real-world rear impacts reconstructed in sled tests. IRCOBI 2004, Graz.",
+          "url": "https://cdn.euroncap.com/cars/assets/real_world_rear_impacts_reconstructed_in_sled_tests_linder_4af99b5a1a.pdf",
+          "note": "Heckanpralle mit Unfalldatenschreiber nachgestellt (BioRID IIc): NIC im Mittel 9,9 bei 0 %, 16,7 bei 10 %, 23,3 bei 30 % Risiko für Nackenbeschwerden > 1 Monat"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Aus dem NIC (Relativbewegung Kopf gegen T1, injury_risk.json › HWS.NIC). Ohne physiologischen Effekt. Region „Kopf“, weil der Schockraum keine eigene HWS-Untersuchung hat. Fraktur und Instabilität ausschließen, bevor die Immobilisation endet.",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Kein Frakturnachweis der HWS, regelrechtes Alignement; prävertebrale Weichteile nicht verbreitert.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "hws_untersucht",
+          "description": "HWS untersucht (Kopf/Hals, Neurologie)",
+          "type": "deadline",
+          "tags": [
+            "exam:Kopf"
+          ],
+          "limit": 900,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "HWS-Verletzung bis zum Ausschluss annehmen (ATLS); klinische Entscheidungsregeln vor der Bildgebung. Zeitziel didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Motorik und Sensibilität an allen Extremitäten erhalten",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ]
     }
   ]
 }
