@@ -33,7 +33,7 @@ namespace NotfallSIM.Anatomy
             info.indexCount = info.submeshes.Sum();
             var cur = new AnatomyMeshData { Info = info, Positions = md.Positions, Indices = subs.SelectMany(x => x).ToArray(), Bones = md.Bones, Weight0 = md.Weight0, BlendShapes = md.BlendShapes };
             var cut = rig.Cut;
-            var r = SkinCut.Apply(cur, spec, null, cut?.Depth, cut?.Sub, SkinCut.TissueFromModel(rig.Data), cut?.Kind, cut?.Color);
+            var r = SkinCut.Apply(cur, spec, null, cut?.Depth, cut?.Sub, SkinCut.TissueFromModel(rig.Data), cut?.Kind, cut?.Color, cut?.Closed);
             if (r == null) return null;
 
             int n = r.Mesh.Positions.Length / 3;
@@ -100,9 +100,39 @@ namespace NotfallSIM.Anatomy
             for (int b = 0; b < shapes.Count; b++) smr.SetBlendShapeWeight(b, shapes[b].weight);
 
             rig.Data.Meshes[si] = r.Mesh;
-            rig.Cut = new SkinCutSnapshot { Mesh = r.Mesh, Depth = r.WallDepth, Sub = r.Subcutis, Kind = r.Tissue, Color = r.TissueColor };
+            rig.Cut = new SkinCutSnapshot { Mesh = r.Mesh, Depth = r.WallDepth, Sub = r.Subcutis, Kind = r.Tissue, Color = r.TissueColor, Closed = r.Closed };
             AnatomyBuilder.SetWoundAttributes(smr, r.WallDepth, r.Subcutis, r.Tissue, r.TissueColor);
             return r;
+        }
+
+        /// <summary>
+        /// Wunden in den Segmenten <paramref name="segments"/> schließen (Kompression/Druckverband: Wundränder aneinander, Wände
+        /// verschwinden) — als Blendshape <paramref name="name"/> mit Gewicht 100. false, wenn dort keine offene Wunde ist.
+        /// </summary>
+        public static bool AddClosure(AnatomyRig rig, string name, ICollection<string> segments)
+        {
+            var c = rig?.Cut;
+            if (c?.Closed == null || rig.Skin == null) return false;
+            var mesh = rig.Skin.sharedMesh;
+            int n = mesh.vertexCount;
+            if (c.Closed.Length != 3 * n || mesh.GetBlendShapeIndex(name) >= 0) return false;
+            var md = c.Mesh; var h = rig.Data.Header;
+            var dv = new Vector3[n]; bool any = false;
+            for (int i = 0; i < n; i++)
+            {
+                int seg = md.Weight0[i] >= 128 ? md.Bones[2 * i] : md.Bones[2 * i + 1];
+                if (!segments.Contains(h.segments[seg].name)) continue;
+                var d = new Vector3(c.Closed[3 * i], c.Closed[3 * i + 1], c.Closed[3 * i + 2]);
+                if (d.sqrMagnitude < 1e-12f) continue;
+                dv[i] = d; any = true;
+            }
+            if (!any) return false;
+            var weights = Enumerable.Range(0, mesh.blendShapeCount).Select(b => rig.Skin.GetBlendShapeWeight(b)).ToList();
+            mesh.AddBlendShapeFrame(name, 100f, dv, null, null);
+            rig.Skin.sharedMesh = mesh;
+            for (int b = 0; b < weights.Count; b++) rig.Skin.SetBlendShapeWeight(b, weights[b]);
+            rig.Skin.SetBlendShapeWeight(mesh.GetBlendShapeIndex(name), 100f);
+            return true;
         }
     }
 }

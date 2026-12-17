@@ -185,7 +185,12 @@ namespace NotfallSIM.Crash
         public CuttingModel cutting;
         public FatModel fat;
         public ImpactSource[] sources;
+        /// <summary>Blutung aus Gefäßen, die eine Wunde im Anatomiemodell durchtrennt (siehe <see cref="ImpactModel.FromSeveredVessels"/>).</summary>
+        [System.Runtime.Serialization.OptionalField] public WoundVesselRule[] woundVessels;
+        [System.Runtime.Serialization.OptionalField] public string woundVesselNote;
     }
+
+    [Serializable] public class WoundVesselRule { public string vessel; public double restFlow_mL_min; public string sourceId, injuryRight, injuryLeft, note; }
 
     // ---------- objects.json ----------
     [Serializable]
@@ -611,6 +616,37 @@ namespace NotfallSIM.Crash
                 d.Texts = Data.CaseTexts.Build(def, new Dictionary<string, string> { { "ort", site.Ort }, { "durch", site.Durch }, { "lappen", site.Lappen } });
                 if (!d.Reason.Contains("Einstich ")) d.Reason += $", Einstich {site.Ort}";
             }
+        }
+
+        /// <summary>
+        /// Verletzungen aus Gefäßen, die eine Wunde durchtrennt (Bezeichnungen wie „A. radialis rechts“): Regel nach Gefäßname,
+        /// Seite aus der Bezeichnung, Schweregrad = Ruhedurchfluss / Grundrate der Verletzung (<paramref name="baseRate"/>), höchstens 1.
+        /// Mehrere Gefäße derselben Verletzung addieren ihren Durchfluss.
+        /// </summary>
+        public static List<DirectInjury> FromSeveredVessels(ImpactModelFile m, IEnumerable<string> severed, Func<string, double> baseRate)
+        {
+            var flow = new Dictionary<string, double>(); var why = new Dictionary<string, List<string>>();
+            if (m?.woundVessels == null || severed == null) return new List<DirectInjury>();
+            foreach (var label in severed.Distinct())
+            {
+                var rule = m.woundVessels.FirstOrDefault(r => label.StartsWith(r.vessel));
+                if (rule == null) continue;
+                bool right = label.EndsWith("rechts"), left = label.EndsWith("links");
+                string id = right ? rule.injuryRight : left ? rule.injuryLeft : null;
+                if (string.IsNullOrEmpty(id)) continue;
+                flow[id] = (flow.TryGetValue(id, out var f) ? f : 0) + rule.restFlow_mL_min;
+                if (!why.TryGetValue(id, out var l)) why[id] = l = new List<string>();
+                l.Add($"{label} ({rule.restFlow_mL_min:0} mL/min in Ruhe)");
+            }
+            return flow.Select(kv =>
+            {
+                double b = baseRate(kv.Key);
+                return new DirectInjury
+                {
+                    InjuryId = kv.Key, Probability = 1, Severity = b > 0 ? Math.Min(1, kv.Value / b) : 1,
+                    Reason = "in der Wunde durchtrennt (Anatomiemodell): " + string.Join(", ", why[kv.Key]),
+                };
+            }).ToList();
         }
 
         public static List<DirectInjury> Evaluate(ImpactModelFile m, IEnumerable<BluntContact> blunt, IEnumerable<PenetrationResult> penetrations, Func<double> draw)

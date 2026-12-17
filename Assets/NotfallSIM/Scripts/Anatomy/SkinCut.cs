@@ -59,6 +59,11 @@ namespace NotfallSIM.Anatomy
         /// <summary>Je Ecke: Ecke des Eingangsnetzes, von der sie stammt (für weitere Werte je Ecke, z. B. Blendshapes).</summary>
         public int[] Source;
         public CutGeometry Geometry;
+        /// <summary>
+        /// Je Ecke (xyz): Verschiebung, die die Wunde schließt — Ränder zurück in die Ruhelage, Wundwände auf den Rand (für den
+        /// Blendshape „Wundverschluss“: Kompression, Naht). Frühere Schnitte sind enthalten.
+        /// </summary>
+        public float[] Closed;
         public int CutVertices, WallTriangles;
         public double Length_m;
     }
@@ -124,7 +129,8 @@ namespace NotfallSIM.Anatomy
         /// <param name="prevDepth">Tiefenwerte des Eingangsnetzes (Wände früherer Schnitte), null = nur Haut</param>
         public static SkinCutResult Apply(AnatomyMeshData md, SkinCutSpec spec, Func<float[], float[], double> subcutis = null,
                                           float[] prevDepth = null, float[] prevSub = null,
-                                          Func<float[], float[], TissueColumn> tissue = null, float[] prevKind = null, float[] prevColor = null)
+                                          Func<float[], float[], TissueColumn> tissue = null, float[] prevKind = null, float[] prevColor = null,
+                                          float[] prevClosed = null)
         {
             if (md == null || spec?.Start == null || spec.End == null) return null;
             int n0 = md.Positions.Length / 3;
@@ -487,6 +493,30 @@ namespace NotfallSIM.Anatomy
             info.vertexCount = total;
             info.submeshes = new[] { outTris[0].Count, outTris[1].Count, allWalls.Count };
             info.indexCount = outIdx.Length;
+            var closed = new float[3 * total];
+            for (int i = 0; i < nAll; i++)
+            {
+                var dc = rest[i] - all[i];
+                closed[3 * i] = (float)dc.X; closed[3 * i + 1] = (float)dc.Y; closed[3 * i + 2] = (float)dc.Z;
+            }
+            if (prevClosed != null)
+                for (int i = 0; i < nAll; i++)
+                {
+                    int k = i < n0 ? i : (i < n0 + nCross ? crossSrc[i - n0] : -1);
+                    if (k < 0) foreach (var kv in copyOf) if (kv.Value == i) { k = crossSrc[kv.Key - n0]; break; }
+                    if (k >= 0 && 3 * k + 2 < prevClosed.Length)
+                        for (int q = 0; q < 3; q++) closed[3 * i + q] += prevClosed[3 * k + q];
+                }
+            for (int i = 0; i < wallPos.Count; i++)
+            {
+                int v = wallSrc[i];
+                var dw = rest[v] - wallPos[i];
+                int j = nAll + i;
+                // plus den Verschluss früherer Schnitte an der Randecke
+                closed[3 * j] = (float)dw.X + closed[3 * v] - (float)(rest[v].X - all[v].X);
+                closed[3 * j + 1] = (float)dw.Y + closed[3 * v + 1] - (float)(rest[v].Y - all[v].Y);
+                closed[3 * j + 2] = (float)dw.Z + closed[3 * v + 2] - (float)(rest[v].Z - all[v].Z);
+            }
             var depthArr = new float[total]; var subArr = new float[total]; var kindArr = new float[total]; var colArr = new float[4 * total];
             for (int i = 0; i < nAll; i++)
             {
@@ -516,7 +546,7 @@ namespace NotfallSIM.Anatomy
             };
             return new SkinCutResult
             {
-                Source = src, Geometry = geo,
+                Source = src, Geometry = geo, Closed = closed,
                 Mesh = new AnatomyMeshData { Info = info, Positions = outPos, Indices = outIdx, Bones = bones, Weight0 = w0, BlendShapes = outShapes },
                 WallDepth = depthArr, Subcutis = subArr, Tissue = kindArr, TissueColor = colArr, MaxRetraction_m = maxRetract, CutVertices = copyOf.Count, WallTriangles = wallTris.Count / 3, Length_m = L,
             };

@@ -172,11 +172,26 @@ namespace NotfallSIM.Anatomy
         bool _thoracotomyDone, _laparotomyDone;
 
         /// <summary>
+        /// Druckverband am Arm: offene Wunden dieses Arms werden zusammengedrückt (Blendshape „Wundverschluss …“). Genäht wird
+        /// im Schockraum nicht — die Naht folgt in OP oder Notaufnahme.
+        /// </summary>
+        void CompressWounds(NotfallSIM.Core.LogEntry e)
+        {
+            if (e.Tag == null || !e.Tag.StartsWith("intervention:")) return;
+            string id = e.Tag.Substring(e.Tag.LastIndexOf(':') + 1);
+            string side = id == "druckverband_arm_li" ? "links" : id == "druckverband_arm_re" ? "rechts" : null;
+            if (side == null) return;
+            if (LiveSkinCut.AddClosure(_rig, "Wundverschluss Arm " + side, new[] { "Oberarm " + side, "Unterarm " + side }))
+                Debug.Log($"[Schnitt] Druckverband: Wunde am Arm {side} komprimiert");
+        }
+
+        /// <summary>
         /// Operativer Zugang, sobald er ausgeführt ist: Reanimationsthorakotomie sofort, sonst bei „Wirksam: …“ nach der Vorlaufzeit.
         /// Clamshell-Thorakotomie bzw. mediane Laparotomie (<see cref="Incisions"/>) öffnen die Haut des Patienten.
         /// </summary>
         void OperativeIncision(NotfallSIM.Core.LogEntry e)
         {
+            CompressWounds(e);
             string msg = e.Message ?? "";
             bool done = msg.StartsWith("Wirksam:") || msg.StartsWith("Reanimationsthorakotomie");
             if (!done) return;

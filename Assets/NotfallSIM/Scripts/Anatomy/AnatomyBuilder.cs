@@ -26,6 +26,8 @@ namespace NotfallSIM.Anatomy
     {
         public AnatomyMeshData Mesh;
         public float[] Depth, Sub, Kind, Color;
+        /// <summary>Verschiebung je Ecke (xyz), die die Wunden schließt (<see cref="SkinCutResult.Closed"/>).</summary>
+        public float[] Closed;
     }
 
     public class AnatomyPart

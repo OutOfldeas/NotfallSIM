@@ -23,6 +23,8 @@ namespace NotfallSIM.Crash
     {
         CrashRig _rig;
         CrashSandbox _host;
+        /// <summary>Alle bisher in Wunden durchtrennten Gefäße und Nerven (Anatomiemodell), über die Einwirkungen gesammelt.</summary>
+        readonly List<string> _severed = new List<string>();
         Camera _cam;
         ImpactModelFile _model;
         SandboxObjectFile _objects;
@@ -104,7 +106,7 @@ namespace NotfallSIM.Crash
             _rig.BuildGewalt(_p, _model, StandingChoice);
             SkinChanged();
             ClearMarkers();
-            _blunt.Clear(); _cuts.Clear(); _maxHic = 0; _maxMeasure.Clear(); _actions.Clear(); _marks.Clear(); _allPenetrations.Clear(); _run = 0; _stabMarks = 0; _lastSummary = ""; _host?.ClearSkinDamage();
+            _blunt.Clear(); _cuts.Clear(); _severed.Clear(); _maxHic = 0; _maxMeasure.Clear(); _actions.Clear(); _marks.Clear(); _allPenetrations.Clear(); _run = 0; _stabMarks = 0; _lastSummary = ""; _host?.ClearSkinDamage();
             _host.SetGewaltResult(null, null, (StandingChoice ? "Person steht bereit." : "Körper liegt bereit.") + "\n\n" + Help());
             _host.RefreshCamera();
         }
@@ -438,6 +440,15 @@ namespace NotfallSIM.Crash
 
         readonly List<SoftContact.ObjectInfo> _retracted = new List<SoftContact.ObjectInfo>();
 
+        /// <summary>Wunde mit durchtrenntem Gefäß: blutet im Schockraum als Teil dieser Verletzung (Blutung und Lache folgen der Physiologie).</summary>
+        void BleedFrom(Anatomy.CrashMark m, Anatomy.SkinCutState cutState)
+        {
+            var mapped = ImpactModel.FromSeveredVessels(_model, cutState.SeveredLabels(), _ => 1);
+            if (mapped.Count == 0 || m.Mark == null) return;
+            m.Mark.injuryId = mapped[0].InjuryId;
+            m.Mark.bleeding = true;
+        }
+
         void OnImpact(ImpactRecord rec, string action)
         {
             foreach (var r in _retracted) _rig.RemoveObject(r);
@@ -488,7 +499,11 @@ namespace NotfallSIM.Crash
                     var dirIn = new[] { pr.ModelInside[0] - entry[0], pr.ModelInside[1] - entry[1], pr.ModelInside[2] - entry[2] };
                     var col = Anatomy.TissueColumn.Sample(cutState.Data, entry, dirIn, 0.12);
                     var spec = Anatomy.SkinTear.Puncture(entry, pr.ModelInside, width / k, pr.Depth_m / k, col, Anatomy.SkinCutState.GapeAlongLanger);
-                    if (spec != null && cutState.Open(spec) && sm != null) sm.Finding += cutState.SeveredText();
+                    if (spec != null && cutState.Open(spec))
+                    {
+                        _severed.AddRange(cutState.SeveredLabels());
+                        if (sm != null) { sm.Finding += cutState.SeveredText(); BleedFrom(sm, cutState); }
+                    }
                 }
             }
             _stabMarks = pens.Count;
@@ -499,11 +514,27 @@ namespace NotfallSIM.Crash
                 var cm = Anatomy.CrashMarks.Cut(c.Segment, c.Region, c.ModelStart, c.ModelEnd, c.ModelInside, label, c.Length_m, c.Depth_m, _run * 100 + ci++);
                 if (cm != null) _marks.Add(cm);
                 // Haut der Ragdoll wirklich öffnen (Wundränder klaffen, Wundwände mit Lederhaut, Fett, Faszie, Muskel)
-                if (cutState != null && c.Depth_m >= 0.001 && cutState.Cut(c.ModelStart, c.ModelEnd, c.ModelInside, c.Depth_m) && cm != null)
-                    cm.Finding += cutState.SeveredText();
+                if (cutState != null && c.Depth_m >= 0.001 && cutState.Cut(c.ModelStart, c.ModelEnd, c.ModelInside, c.Depth_m))
+                {
+                    _severed.AddRange(cutState.SeveredLabels());
+                    if (cm != null) { cm.Finding += cutState.SeveredText(); BleedFrom(cm, cutState); }
+                }
             }
 
             var db = InjuryDatabase.Load();
+            // Gefäße aus der geöffneten Wunde (Anatomiemodell) statt der angenommenen Gefäßtiefen der Schnittregeln
+            if (cutState != null && _model.woundVessels != null)
+            {
+                var ruleIds = new HashSet<string>((_model.cutting?.rules ?? new CutRule[0]).SelectMany(r => new[] { r.injuryRight, r.injuryLeft }));
+                direct.RemoveAll(d => ruleIds.Contains(d.InjuryId) && d.Reason != null && d.Reason.StartsWith("Schnitt "));
+                System.Func<string, double> baseRate = id =>
+                {
+                    try { return db.Get(id).effects.Where(e => e.effectType == "Hemorrhage").Select(e => e.baseRate_mL_min).DefaultIfEmpty(0).Max(); }
+                    catch (KeyNotFoundException) { return 0; }
+                };
+                foreach (var d in ImpactModel.FromSeveredVessels(_model, _severed, baseRate))
+                    if (!direct.Any(x => x.InjuryId == d.InjuryId)) direct.Add(d);
+            }
             // Wundort aus dem Einstich in die Befundtexte des Falls (statt „4. ICR vordere Axillarlinie“ aus der Datenbank)
             ImpactModel.AnnotateStabSites(direct, _rig.Penetrations?.Anatomy, db.Get);
             var mech = InjuryDatabase.LoadMechanisms();

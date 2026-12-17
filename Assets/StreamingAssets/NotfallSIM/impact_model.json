@@ -116,6 +116,12 @@
     "sourceId": "bolliger2020",
     "note": "Schnittschwelle: Andruck, ab dem eine gezogene Klinge Schweinehaut durchtrennt — glatte Klinge mind. 1900 g (18,6 N), Wellenschliff 700 g (6,9 N) (Bolliger 2020). Tiefe je N darüber (0,3 mm/N) und Gefäßtiefen sind Annahmen."
   },
+  "woundVessels": [
+    { "vessel": "A. radialis", "restFlow_mL_min": 36.8, "sourceId": "frontiers2025", "injuryRight": "schnittverletzung_unterarm_rechts", "injuryLeft": "schnittverletzung_unterarm_links", "note": "Ruhedurchfluss 36,8 ± 13,5 mL/min (Doppler, Gesunde)." },
+    { "vessel": "A. ulnaris", "restFlow_mL_min": 35.7, "sourceId": "frontiers2025", "injuryRight": "schnittverletzung_unterarm_rechts", "injuryLeft": "schnittverletzung_unterarm_links", "note": "Ruhedurchfluss 35,7 ± 12,6 mL/min." },
+    { "vessel": "A. femoralis", "restFlow_mL_min": 152, "sourceId": "holland1998", "injuryRight": "stichverletzung_oberschenkel_rechts", "injuryLeft": "stichverletzung_oberschenkel_links", "note": "A. femoralis superficialis 152 ± 10 mL/min in Ruhe (communis 284 mL/min)." }
+  ],
+  "woundVesselNote": "Gefäß, das im Anatomiemodell die Schnittfläche einer Wunde kreuzt (SkinCut.Severed), blutet mit einer Rate in der Größenordnung seines Ruhedurchflusses (Annahme: Stumpf ohne den Widerstand dahinter, aber mit Gefäßspasmus; Druckabhängigkeit und Gerinnung rechnet die Physiologie). Schweregrad = Ruhedurchfluss / Grundrate der Verletzung, höchstens 1. Ersetzt die angenommenen Gefäßtiefen der Schnittregeln, wenn das Anatomiemodell da ist. A. axillaris/brachialis (75 mL/min) und A. poplitea fehlen noch: keine passende Verletzung in der Datenbank.",
   "fat": {
     "refBmi": 24, "rate1_per_s": 1000, "modulus1_Pa": 4700000, "rate2_per_s": 1900, "modulus2_Pa": 7300000, "minModulus_Pa": 20000, "maxModulus_Pa": 7300000,
     "regions": [
@@ -130,6 +136,8 @@
     "note": "Unterhautfett je Region: Dicke = ref_mm + perBmi_mm·(BMI − 24) (+ female_mm bei Frauen). Im Kontakt in Reihe vor dem Gewebe, Steifigkeit E·A/Dicke; E nach Dehnrate (Dehnrate = Schließgeschwindigkeit/Dicke) als Potenzgesetz durch die Messpunkte 4,7 MPa (1000/s) und 7,3 MPa (1900/s) von Seifert 2023 (Schweinefett), nach unten bis 20 kPa extrapoliert (Annahme). Im Stichkanal verlängert das Mehr an Fett gegenüber BMI 24 die Wand."
   },
   "sources": [
+    { "id": "frontiers2025", "citation": "Zhang R, Wang H, Shi J, Gao M, Li J, Zhang J. Clinical study on basal blood perfusion in the major arteries of the limbs. Front Med. 2025;12:1597404.", "url": "https://www.frontiersin.org/journals/medicine/articles/10.3389/fmed.2025.1597404/pdf", "note": "304 Gesunde, Doppler in Ruhe: A. brachialis 74,9 ± 22,5, A. ulnaris 35,7 ± 12,6, A. radialis 36,8 ± 13,5, A. poplitea 114,1 ± 34,2, A. tibialis posterior 59,2 ± 21,0 mL/min" },
+    { "id": "holland1998", "citation": "Holland CK, Brown JM, Scoutt LM, Taylor KJ. Lower extremity volumetric arterial blood flow in normal subjects. Ultrasound Med Biol. 1998;24(8):1079-1086.", "url": "https://doi.org/10.1016/S0301-5629(98)00103-3", "note": "40 Gesunde, Ruhe: A. femoralis communis 284 ± 21, superficialis 152 ± 10, poplitea 72 ± 5 mL/min" },
     { "id": "allsop1991", "citation": "Allsop DL, Perl TR, Warner CY. Force/deflection and fracture characteristics of the temporo-parietal region of the human head. SAE Technical Paper 912907. Stapp Car Crash Conference 1991.", "url": "https://doi.org/10.4271/912907", "note": "Steifigkeit 1800 bzw. 4200 N/mm, Fraktur 5,0 bzw. 12,5 kN (5 bzw. 52 cm²)" },
     { "id": "melvin1988", "citation": "Melvin JW, et al. Thoracic impact response (zitiert in: Thorax Injury Biomechanics, in: Accidental Injury, Springer).", "url": "https://musculoskeletalkey.com/thorax-injury-biomechanics/", "note": "Bis 41 mm ca. 26,2 N/mm, ab 76 mm ca. 120 N/mm; Kroell: AIS = −3,78 + 19,56·C" },
     { "id": "hardy2001", "citation": "Hardy WN, Schneider LW, Rouhana SW. Abdominal impact response to rigid-bar, seatbelt, and airbag loading. Stapp Car Crash J. 2001;45:1-32.", "url": "https://doi.org/10.4271/2001-22-0001", "note": "Dynamische Bauchsteifigkeit 27 bzw. 63 kN/m (6,3 bzw. 9,2 m/s), siehe organ_model.json" },

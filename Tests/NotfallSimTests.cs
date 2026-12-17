@@ -2041,6 +2041,14 @@ static class Tests
             var sevR = SkinCut.Severed(data, rf.Geometry);
             Console.WriteLine($"        Unterarm beugeseitig 4 cm × 2 cm: durchtrennt {string.Join(", ", sevR.Select(x => x.Label))}");
             Check(sevR.Any(x => x.Label.Contains("radialis rechts")), "tiefer Schnitt über der A. radialis durchtrennt sie");
+            // Blutung: Ruhedurchfluss der A. radialis (36,8 mL/min) gegen die Grundrate der Unterarm-Schnittverletzung (40 mL/min)
+            var im = Load<NotfallSIM.Crash.ImpactModelFile>("impact_model.json");
+            var bleed = NotfallSIM.Crash.ImpactModel.FromSeveredVessels(im, sevR.Select(x => x.Label), id => id.StartsWith("schnittverletzung_unterarm") ? 40 : 150);
+            Console.WriteLine("        Blutung: " + string.Join("; ", bleed.Select(x => $"{x.InjuryId} Schweregrad {x.Severity:F2} ({x.Reason})")));
+            Check(bleed.Count == 1 && bleed[0].InjuryId == "schnittverletzung_unterarm_rechts" && Math.Abs(bleed[0].Severity - 0.92) < 0.01, "durchtrennte A. radialis rechts blutet mit ihrem Ruhedurchfluss");
+            var both = NotfallSIM.Crash.ImpactModel.FromSeveredVessels(im, new[] { "A. radialis links", "A. ulnaris links", "A. femoralis rechts", "N. radialis links" }, id => id.StartsWith("schnittverletzung_unterarm") ? 40 : 150);
+            Check(both.Count == 2 && both.First(x => x.InjuryId == "schnittverletzung_unterarm_links").Severity == 1 && both.Any(x => x.InjuryId == "stichverletzung_oberschenkel_rechts"),
+                  "zwei Unterarmarterien addieren sich (höchstens 1), A. femoralis → Oberschenkel, Nerv ohne Blutung");
         }
 
         var cs = Incisions.Clamshell(data);
@@ -2353,7 +2361,28 @@ static class Tests
         var a2 = toSkin(new[] { 0.07f, 0.26f, zIn }, new[] { 0f, 0f, 1f });
         var b2 = toSkin(new[] { 0.09f, 0.19f, zIn }, new[] { 0f, 0f, 1f });
         var r2 = SkinCut.Apply(md, new SkinCutSpec { Start = a2, End = b2, Inside = new[] { 0.08f, 0.22f, zIn }, Depth_m = 0.015 },
-                               SkinCut.SubcutisFromModel(data), r.WallDepth, r.Subcutis);
+                               SkinCut.SubcutisFromModel(data), r.WallDepth, r.Subcutis, null, null, null, r.Closed);
+        // Wundverschluss: mit den Verschiebungen liegt die Haut wieder in der Ruhelage, die Wände auf dem Rand
+        {
+            var m2 = r2.Mesh; int nn = m2.Positions.Length / 3;
+            double maxSkin = 0, maxWallSpread = 0;
+            for (int i = 0; i < n0; i++)
+            {
+                double dx = m2.Positions[3 * i] + r2.Closed[3 * i] - skin.Positions[3 * i], dy = m2.Positions[3 * i + 1] + r2.Closed[3 * i + 1] - skin.Positions[3 * i + 1], dz = m2.Positions[3 * i + 2] + r2.Closed[3 * i + 2] - skin.Positions[3 * i + 2];
+                maxSkin = Math.Max(maxSkin, Math.Sqrt(dx * dx + dy * dy + dz * dz));
+            }
+            for (int i = 0; i < nn; i++)
+            {
+                if (r2.WallDepth[i] < 0) continue;
+                int sIdx = r2.Source[i];
+                // Ziel: Ruhelage der Randecke (Ecke des ersten Netzes samt dessen Verschluss)
+                double gx = md.Positions[3 * sIdx] + r.Closed[3 * sIdx], gy = md.Positions[3 * sIdx + 1] + r.Closed[3 * sIdx + 1], gz = md.Positions[3 * sIdx + 2] + r.Closed[3 * sIdx + 2];
+                double dx = m2.Positions[3 * i] + r2.Closed[3 * i] - gx, dy = m2.Positions[3 * i + 1] + r2.Closed[3 * i + 1] - gy, dz = m2.Positions[3 * i + 2] + r2.Closed[3 * i + 2] - gz;
+                maxWallSpread = Math.Max(maxWallSpread, Math.Sqrt(dx * dx + dy * dy + dz * dz));
+            }
+            Console.WriteLine($"        Wundverschluss: Haut {maxSkin * 1000:F2} mm von der Ruhelage, Wände bis {maxWallSpread * 1000:F1} mm vom Rand");
+            Check(maxSkin < 1e-4 && maxWallSpread < 0.006, "Wundverschluss bringt Haut und Wände (beider Schnitte) zurück auf die Linie");
+        }
         Check(r2 != null && r2.Mesh.Info.submeshes[2] == md.Info.submeshes[2] + 3 * r2.WallTriangles, "zweiter Schnitt: Wundwände beider Schnitte");
         Check(r2.WallDepth.Count(x => x >= 0) == r.WallDepth.Count(x => x >= 0) + (r2.Mesh.Positions.Length / 3 - md.Positions.Length / 3 - (r2.Mesh.Positions.Length / 3 - md.Positions.Length / 3 - r2.WallDepth.Skip(md.Positions.Length / 3).Count(x => x >= 0))),
               "Tiefenwerte der alten Wände mitgeführt");

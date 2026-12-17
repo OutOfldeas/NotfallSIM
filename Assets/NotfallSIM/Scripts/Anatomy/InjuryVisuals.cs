@@ -127,6 +127,9 @@ namespace NotfallSIM.Anatomy
                 // Stichwunden aus der Gewalt-Sandbox liegen am echten Einstich: die feste Wunde der Verletzung entfällt dort
                 var stabbed = new HashSet<string>(PendingCrashMarks.Where(cm => cm.Mark.kind == "stichwunde").SelectMany(cm => cm.Mark.segments ?? new string[0]));
                 if (stabbed.Count > 0) marks.RemoveAll(m => m.kind == "stichwunde" && m.injuryId != "" && (m.segments ?? new string[0]).Any(stabbed.Contains));
+                // Wunden mit durchtrenntem Gefäß tragen die Verletzung selbst: deren feste Darstellung (Beispielort) entfällt
+                var carried = new HashSet<string>(PendingCrashMarks.Select(cm => cm.Mark.injuryId).Where(id => !string.IsNullOrEmpty(id)));
+                if (carried.Count > 0) marks.RemoveAll(m => carried.Contains(m.injuryId));
                 // Prellungen und Schürfungen des Crashs zeichnet der Haut-Shader (Formen), die Befundtexte bleiben
                 bool shaderMarks = PendingDamage != null && PendingDamage.Count > 0 && SkinDamageView.Supports(rig.Skin);
                 foreach (var cm in PendingCrashMarks)

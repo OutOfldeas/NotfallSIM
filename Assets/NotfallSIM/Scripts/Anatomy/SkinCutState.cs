@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
@@ -14,7 +15,7 @@ namespace NotfallSIM.Anatomy
         /// <summary>Meter je Modelleinheit (Ecken der Ragdoll = Modell × Scale).</summary>
         public float Scale { get; private set; }
         public int Cuts { get; private set; }
-        float[] _depth, _sub, _kind, _color;
+        float[] _depth, _sub, _kind, _color, _closed;
         double _bmi; bool _male;
         Material _skin, _shorts;
         SkinnedMeshRenderer _smr;
@@ -82,6 +83,10 @@ namespace NotfallSIM.Anatomy
         /// <summary>Ergebnis des letzten Schnitts (Lage, durchtrennte Strukturen über <see cref="SkinCut.Severed"/>).</summary>
         public SkinCutResult Last { get; private set; }
 
+        /// <summary>Durchtrennte Gefäße und Nerven des letzten Schnitts (Bezeichnungen).</summary>
+        public List<string> SeveredLabels() =>
+            Last == null ? new List<string>() : SkinCut.Severed(Data, Last.Geometry).Select(x => x.Label).Distinct().ToList();
+
         /// <summary>Befundzusatz zum letzten Schnitt: durchtrennte Gefäße und Nerven im Wundgrund (leer, wenn keine).</summary>
         public string SeveredText()
         {
@@ -91,14 +96,14 @@ namespace NotfallSIM.Anatomy
         }
 
         /// <summary>Haut samt Werten je Ecke für den Schockraum (null ohne Schnitt).</summary>
-        public SkinCutSnapshot Snapshot() => Cuts > 0 ? new SkinCutSnapshot { Mesh = Mesh, Depth = _depth, Sub = _sub, Kind = _kind, Color = _color } : null;
+        public SkinCutSnapshot Snapshot() => Cuts > 0 ? new SkinCutSnapshot { Mesh = Mesh, Depth = _depth, Sub = _sub, Kind = _kind, Color = _color, Closed = _closed } : null;
 
         bool Apply(SkinCutSpec spec)
         {
-            var r = SkinCut.Apply(Mesh, spec, null, _depth, _sub, SkinCut.TissueFromModel(Data), _kind, _color);
+            var r = SkinCut.Apply(Mesh, spec, null, _depth, _sub, SkinCut.TissueFromModel(Data), _kind, _color, _closed);
             if (r == null) return false;
             Last = r;
-            Mesh = r.Mesh; _depth = r.WallDepth; _sub = r.Subcutis; _kind = r.Tissue; _color = r.TissueColor;
+            Mesh = r.Mesh; _depth = r.WallDepth; _sub = r.Subcutis; _kind = r.Tissue; _color = r.TissueColor; _closed = r.Closed;
             Cuts++;
             Rebuild();
             return true;
