@@ -22,7 +22,8 @@ namespace NotfallSIM.Crash
         /// <summary>Brustbein-Platte vor dem Thorax, federnd gelagert (Brustkorbdeflexion).</summary>
         public Rigidbody Sternum;
         public float SternumRestOffset; // Abstand Sternum–Thorax entlang „vorn“ in Ruhe
-        public ConfigurableJoint NeckJoint, HipJointRight;
+        /// <summary>Oberes Halsgelenk (Kopf auf Hals, C0/C1; ohne Halssegment Kopf auf Thorax) — Nij; unteres C7/T1.</summary>
+        public ConfigurableJoint NeckJoint, LowerNeckJoint, HipJointRight;
         /// <summary>Knie (Unterschenkel am Oberschenkel) und Lendenwirbelsäule (Abdomen am Becken): axiale Kräfte für
         /// Kalkaneus/Pilon- und Wirbelkörperbrüche.</summary>
         public ConfigurableJoint KneeJointRight, KneeJointLeft, LumbarJoint;
@@ -249,7 +250,14 @@ namespace NotfallSIM.Crash
                 if (string.IsNullOrEmpty(s.parent)) continue;
                 var parent = rbs[data.SegmentIndex(s.parent)];
                 ConfigurableJoint j;
-                if (s.name == "Kopf") j = rd.NeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 45, 45, 40, 30, 60);
+                // Halswirbelsäule in zwei Gelenken (Bewegungsumfang in vivo, Zhou 2019, je Richtung die Hälfte des Gesamtumfangs):
+                // oberes Gelenk C0/C1 = Kopfgelenke C0–C2 (Beugung/Streckung 20°, Seitneigung 9,5°, Drehung 76,6° gesamt),
+                // unteres C7/T1 = C2–T1 (77,3°, 59,1°, 23,2°). Kräfte am oberen Gelenk = Hinterhauptskondylen wie die obere
+                // Halsmessdose des Hybrid III (Nij).
+                if (s.name == "Kopf" && h.segments[data.SegmentIndex(s.parent)].name == "Hals")
+                    j = rd.NeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 10f, 10f, 4.75f, 38.3f, 60);
+                else if (s.name == "Hals") j = rd.LowerNeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 38.65f, 38.65f, 29.55f, 11.6f, 60);
+                else if (s.name == "Kopf") j = rd.NeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 45, 45, 40, 30, 60);
                 else if (s.name == "Abdomen" || s.name == "Thorax") j = Joint(rbs[i], parent, rbs[i].position, T, 25, 25, 20, 20, 300);
                 else if (s.name.StartsWith("Oberarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 100, 100, 80, 80, 20);
                 else if (s.name.StartsWith("Unterarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 130, 130, 10, 10, 10);

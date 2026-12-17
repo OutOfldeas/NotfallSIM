@@ -12,6 +12,8 @@ Schritte:
  5. Haut-Gewichte je Segment (für die Ragdoll-Haut) und Atmungs-Blendshapes
  6. Nerven und Extremitätengefäße, die BodyParts3D nicht enthält, als Röhren entlang der Knochen (schematisch)
  7. Alles in Unity-Koordinaten: Meter, y oben, z vorn (anterior), x = rechte Körperseite; Ursprung Hüftgelenkmitte
+ 8. Danach: Haut in A-Pose (tools/anatomy/apose_skin.py) und Halssegment (tools/anatomy/add_neck.py) — beide arbeiten auf der
+    fertigen body.bin; dieses Skript kennt den Hals noch nicht (Kopf ab C7/T1)
 
 Aufruf:  python3 tools/anatomy/build_anatomy.py --bp3d /pfad/zu/BodyParts3D/assets/BodyParts3D_data
 (BodyParts3D: https://github.com/Kevin-Mattheus-Moerman/BodyParts3D — Lizenz CC BY-SA 2.1 Japan)

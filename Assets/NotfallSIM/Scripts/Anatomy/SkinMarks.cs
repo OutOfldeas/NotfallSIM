@@ -209,6 +209,9 @@ namespace NotfallSIM.Anatomy
 
         public static int DominantSegment(byte[] bones, byte[] w0, int v) => w0[v] >= 128 ? bones[2 * v] : bones[2 * v + 1];
 
+        /// <summary>Untersuchungsregion eines Segments: der Hals wird mit dem Kopf untersucht (Region „Kopf“ der Befunde).</summary>
+        public static string ExamRegion(string segmentRegion) => segmentRegion == "Hals" ? "Kopf" : segmentRegion;
+
         /// <summary>Ausgangspunkt eines Ankers: Mittelpunkt der Schwerpunkte der genannten Meshes plus Versatz.</summary>
         public static float[] AnchorPoint(AnatomyData data, MarkAnchor a, float scale)
         {
@@ -255,7 +258,7 @@ namespace NotfallSIM.Anatomy
             int a0 = idx[3 * tri], b0 = idx[3 * tri + 1], c0 = idx[3 * tri + 2];
             var hn = Norm(Cross(Sub(pos, b0, a0), Sub(pos, c0, a0)));
             var patch = new SkinPatch { HitTriangle = tri, HitPoint = hit, HitNormal = hn, HiddenByShorts = tri >= triCount };
-            patch.HitRegion = data.Header.segments[DominantSegment(skin.Bones, skin.Weight0, a0)].region;
+            patch.HitRegion = ExamRegion(data.Header.segments[DominantSegment(skin.Bones, skin.Weight0, a0)].region);
 
             float r = mark.radius_m / scale;
             int level = SubdivisionLevel(mark.radius_m / Math.Max(1f, mark.stretch));

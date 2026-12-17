@@ -410,7 +410,8 @@ namespace NotfallSIM.Crash
         static FatRegion FatRule(ImpactModelFile m, string region)
         {
             if (m?.fat?.regions == null) return null;
-            string key = ContactRegion(region);
+            // Hals: wie bisher die Brustwand (die Halshaut hing vor dem Halssegment am Thorax); eigene Messung fehlt
+            string key = region == "Hals" ? "Thorax" : ContactRegion(region);
             foreach (var f in m.fat.regions) if (f.region == key) return f;
             return null;
         }

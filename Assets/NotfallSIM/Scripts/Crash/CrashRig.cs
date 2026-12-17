@@ -764,7 +764,8 @@ namespace NotfallSIM.Crash
                         foreach (var go in _spawned) if (go) { var rbk = go.GetComponent<Rigidbody>(); if (rbk) sbt.Append($" {go.name} x={rbk.position.x:0.000} z={rbk.position.z:0.000}"); }
                         if (beltShoulder) sbt.Append($" Gurt S {beltShoulder.currentForce.magnitude:0} N");
                         if (beltLap) sbt.Append($" B {beltLap.currentForce.magnitude:0} N");
-                        if (Ragdoll.NeckJoint) sbt.Append($" Hals {Ragdoll.NeckJoint.currentForce.magnitude:0} N {Ragdoll.NeckJoint.currentTorque.magnitude:0} Nm");
+                        if (Ragdoll.NeckJoint) sbt.Append($" Hals oben {Ragdoll.NeckJoint.currentForce.magnitude:0} N {Ragdoll.NeckJoint.currentTorque.magnitude:0} Nm");
+                        if (Ragdoll.LowerNeckJoint) sbt.Append($" unten {Ragdoll.LowerNeckJoint.currentForce.magnitude:0} N {Ragdoll.LowerNeckJoint.currentTorque.magnitude:0} Nm");
                         DebugTrace.Add(sbt.ToString());
                     }
                     step++;

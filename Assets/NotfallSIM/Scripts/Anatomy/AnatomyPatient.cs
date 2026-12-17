@@ -290,7 +290,7 @@ namespace NotfallSIM.Anatomy
             {
                 int vi = tris[t];
                 int seg = md.Weight0[vi] >= 128 ? md.Bones[2 * vi] : md.Bones[2 * vi + 1];
-                string region = h.segments[seg].region;
+                string region = SkinMarks.ExamRegion(h.segments[seg].region);
                 if (!byRegion.TryGetValue(region, out var list)) byRegion[region] = list = new List<int>();
                 list.Add(tris[t]); list.Add(tris[t + 1]); list.Add(tris[t + 2]);
             }

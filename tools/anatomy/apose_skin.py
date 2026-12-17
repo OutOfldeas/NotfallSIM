@@ -175,6 +175,8 @@ def main():
     inner_meshes = load_bin(args.inner)[1] if args.inner else meshes
     old = meshes[0]; assert old['info']['layer'] == 'skin'
     segs = h['segments']; names = [s['name'] for s in segs]
+    assert 'Hals' not in names, ('Eingabe hat schon das Halssegment: die Hautgewichte hier kennen nur die Segmente von '
+                                 'build_anatomy.py — mit einer body.bin ohne Hals bauen und danach tools/anatomy/add_neck.py laufen lassen')
     J = {j['name']: np.array(j['pos']) for j in h['joints']}
     seg_group = np.array([group_of(n) for n in names])
     radii = B.segment_radii(old['pos'], J)

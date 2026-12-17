@@ -853,7 +853,7 @@ namespace NotfallSIM.Crash
                     var c = kv.Value;
                     if (c.Impulse_Ns <= 0 || !sensor.ToModel(sensor.transform.TransformPoint(c.BestPointLocal), out var pt, out var inside)) continue;
                     string seg = sensor.ModelSegment;
-                    string region = header != null ? header.segments.FirstOrDefault(x => x.name == seg)?.region ?? sensor.Region : sensor.Region;
+                    string region = Anatomy.SkinMarks.ExamRegion(header != null ? header.segments.FirstOrDefault(x => x.name == seg)?.region ?? sensor.Region : sensor.Region);
                     float[] slideDir = null;
                     if (c.SlideVecLocal.sqrMagnitude > 1e-12f && sensor.ToModelDirection(sensor.transform.TransformDirection(c.SlideVecLocal), out var sd))
                         slideDir = new[] { sd.x, sd.y, sd.z };

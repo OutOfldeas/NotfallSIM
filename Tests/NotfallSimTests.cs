@@ -67,6 +67,7 @@ static class Tests
         Run("Dynamische Befunde: Bedingungen gültig, Tags erreichbar", DynamicFindingsValid);
         Run("Differenzialdiagnosen: eindeutige IDs, Argumente gültig, spezifisches Argument bevorzugt", Differentials);
         Run("Anatomie: body.bin vollständig lesbar, Skelett plausibel", AnatomyFileReads);
+        Run("Hals: eigenes Segment zwischen Thorax und Kopf, Gelenke C7/T1 und C0/C1, Halshaut am Hals", NeckSegmentChecks);
         Run("Gewebe: jedes Anatomieteil zugeordnet, jede Zahl mit Quelle, Werte plausibel", TissueData);
         Run("Biomechanik: HIC und 3-ms-Clip an bekannten Pulsen", BiomechanicsMath);
         Run("Risikokurven: HIC 700/1000, log-logistisch bei x50", RiskCurves);
@@ -1126,6 +1127,42 @@ static class Tests
     // ------------------------------------------------------------ Unfall-Sandbox
 
     static InjuryRiskDatabaseFile Risk => Load<InjuryRiskDatabaseFile>("injury_risk.json");
+
+    static void NeckSegmentChecks()
+    {
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        var h = data.Header;
+        int iT = data.SegmentIndex("Thorax"), iH = data.SegmentIndex("Hals"), iK = data.SegmentIndex("Kopf");
+        Check(iH >= 0 && iT < iH && iH < iK, "Reihenfolge Thorax → Hals → Kopf (Eltern vor Kindern)");
+        var hals = h.segments[iH]; var kopf = h.segments[iK];
+        Check(hals.parent == "Thorax" && kopf.parent == "Hals", "Eltern: Hals am Thorax, Kopf am Hals");
+        var c7 = h.joints.First(j => j.name == "C7/T1").pos; var c0 = h.joints.First(j => j.name == "C0/C1").pos;
+        double len = c0[1] - c7[1];
+        Console.WriteLine($"        Hals {len * 100:0.0} cm (C7/T1 → C0/C1), Massen Kopf {kopf.massMale:P2} + Hals {hals.massMale:P2} = {kopf.massMale + hals.massMale:P2}");
+        Check(len > 0.07 && len < 0.13, "Halslänge 7–13 cm");
+        Check(Math.Abs(kopf.massMale + hals.massMale - 0.0694) < 0.0002 && Math.Abs(kopf.massFemale + hals.massFemale - 0.0668) < 0.0002, "Kopf + Hals = Kopf mit Hals nach de Leva");
+        Check(hals.massMale / (kopf.massMale + hals.massMale) > 0.2 && hals.massMale / (kopf.massMale + hals.massMale) < 0.27, "Halsanteil wie Hybrid III (1,54 von 6,44 kg)");
+        // Haut in Halsmitte gehört dem Hals
+        var skin = data.Meshes[0]; int n = skin.Positions.Length / 3, inMid = 0, halsDom = 0;
+        float ym = (c7[1] + c0[1]) / 2;
+        for (int i = 0; i < n; i++)
+        {
+            // Seiten und Nacken; vorn unter dem Kinn (Mundboden) bewegt sich die Haut mit dem Unterkiefer und bleibt am Kopf
+            if (Math.Abs(skin.Positions[3 * i + 1] - ym) > 0.015 || Math.Abs(skin.Positions[3 * i]) > 0.07 || skin.Positions[3 * i + 2] - c7[2] > 0.05 || c7[2] - skin.Positions[3 * i + 2] > 0.09) continue;
+            inMid++;
+            if (SkinMarks.DominantSegment(skin.Bones, skin.Weight0, i) == iH) halsDom++;
+        }
+        Console.WriteLine($"        Halsmitte: {halsDom} von {inMid} Hautecken am Hals");
+        Check(inMid > 50 && halsDom > 0.9 * inMid, "Haut an Seiten und Nacken der Halsmitte hängt am Hals");
+        foreach (var name in new[] { "atlas", "axis", "fifth cervical vertebra" })
+            Check(data.Meshes.First(m => m.Info.name == name).Info.segment == iH, name + " gehört zum Hals");
+        Check(data.Meshes.First(m => m.Info.name == "mandible").Info.segment == iK, "Unterkiefer bleibt am Kopf");
+        Check(SkinMarks.ExamRegion("Hals") == "Kopf", "Hals wird mit dem Kopf untersucht");
+    }
 
     static void AnatomyFileReads()
     {

@@ -21,12 +21,20 @@
   },
   "joints": [
     {
-      "segment": "Kopf",
-      "label": "Halswirbelsäule (Extension)",
+      "segment": "Hals",
+      "label": "Untere Halswirbelsäule C7/T1 (Extension)",
       "male_Nm": 52,
       "female_Nm": 21,
       "sourceId": "vasavada2001",
-      "note": "Flexion 30/15 Nm, Seitneigung 36/16 Nm"
+      "note": "Momente um eine Achse auf Höhe C7/T1 (Mitte zwischen Dornfortsatz C7 und Jugulum). Flexion 30/15 Nm, Seitneigung 36/16 Nm"
+    },
+    {
+      "segment": "Kopf",
+      "label": "Kopfgelenke C0–C2 (Extension)",
+      "male_Nm": 52,
+      "female_Nm": 21,
+      "sourceId": "debruijn2016",
+      "note": "Die Kopfstrecker (M. splenius und semispinalis capitis) ziehen vom unteren Hals zum Hinterhaupt und wirken über beide Gelenke; im Halsmodell mit allen 8 Gelenken sinkt die Extensionskraft gegenüber C7/T1 allein nur um 3 % (de Bruijn 2016). Daher derselbe Wert wie unten (Annahme für das obere Gelenk)."
     },
     {
       "segment": "Thorax",
@@ -118,6 +126,12 @@
     }
   ],
   "sources": [
+    {
+      "id": "debruijn2016",
+      "citation": "de Bruijn E, van der Helm FCT, Happee R. Analysis of isometric cervical strength with a nonlinear musculoskeletal model with 48 degrees of freedom. Multibody Syst Dyn. 2016;36(4):339-362.",
+      "url": "https://doi.org/10.1007/s11044-015-9461-z",
+      "note": "Gleichgewicht an allen Halsgelenken senkt die isometrische Kraft in Flexion um 46 %, in Rotation um 81 %, in Extension nur um 3 % gegenüber nur T1–C7"
+    },
     {
       "id": "harbo2012",
       "citation": "Harbo T, Brincks J, Andersen H. Maximal isokinetic and isometric muscle strength of major muscle groups related to age, body mass, height, and sex in 178 healthy subjects. Eur J Appl Physiol. 2012;112:267-275.",
