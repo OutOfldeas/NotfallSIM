@@ -102,6 +102,7 @@ static class Tests
         Run("Stichkanal: getroffene Strukturen aus dem Anatomiemodell", StabChannelChecks);
         Run("Wundort aus dem Einstich: Zwischenrippenraum, Orientierungslinie, Bauchregion, Oberschenkel", WoundSiteChecks);
         Run("Hautschnitt: Haut geöffnet, Ränder klaffen, Wundwände mit Schichten", SkinCutChecks);
+        Run("Tiefer Schnitt: Muskeln aus dem Modell, Retraktion quer zur Faser, Grund am Knochen", MuscleCutChecks);
         Run("Gelenkanschläge: Winkel aus der Drehung, Überschreitung, Überstreckung; Risiko Knie/Schulter", JointStopChecks);
         Run("Verformbares Fahrzeug in allen Modi: Dellen aus dem Knautschweg (Seite, Front, Haube), Seitenaufprall zweier Gerüste", SoftImpactChecks);
         Run("Motorrad: Gabel, Nicken über das Vorderrad, PKW-Delle in Reihe; ISO-13232-Konfigurationen", MotorcycleChecks);
@@ -1966,6 +1967,77 @@ static class Tests
         Check(frontMax < c56.Body.WallZ + 0.05 && len < pkw.length_m - 0.35 && len > pkw.length_m - 0.9, $"Haut: Fahrzeug nach 56 km/h {len:0.00} m lang (vorher {pkw.length_m:0.00} m), nichts ragt durch die Wand");
     }
 
+    static void MuscleCutChecks()
+    {
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        var skin = data.Meshes[0];
+        Func<float[], float[], float[]> toSkin = (o, d) =>
+        {
+            NotfallSIM.Crash.MeshPick.Raycast(skin.Positions, skin.Indices, o[0], o[1], o[2], d[0], d[1], d[2], out double t, out _, out _, out _, out _);
+            return new[] { o[0] + d[0] * (float)t, o[1] + d[1] * (float)t, o[2] + d[2] * (float)t };
+        };
+        var tissue = SkinCut.TissueFromModel(data);
+        var hip = data.Header.joints.First(j => j.name == "Hüfte rechts").pos; var knee = data.Header.joints.First(j => j.name == "Knie rechts").pos;
+        float ty = hip[1] + (knee[1] - hip[1]) * 0.5f;
+        var fem = data.Meshes.First(m => m.Info.name == "right femur").Positions;
+        var femX = Enumerable.Range(0, fem.Length / 3).Where(i => Math.Abs(fem[3 * i + 1] - ty) < 0.01).Select(i => fem[3 * i]).ToList();
+        float tx = (femX.Min() + femX.Max()) / 2;    // über der Femurmitte
+
+        // Gewebesäule vorn am Oberschenkel: Haut+Fett, dann Quadrizeps, dann Femur
+        var s0 = toSkin(new[] { tx, ty, 0.5f }, new[] { 0f, 0f, -1f });
+        var colT = tissue(s0, new[] { 0f, 0f, -1f });
+        Console.WriteLine("        Oberschenkel vorn: Haut+Fett " + (colT.Subcutis_m * 1000).ToString("F0") + " mm; " +
+            string.Join(", ", colT.Intervals.Take(5).Select(i => $"{i.Label ?? i.Name} {i.From_m * 1000:F0}–{i.To_m * 1000:F0} mm")));
+        Check(colT.Intervals.Count > 0 && colT.Intervals[0].Kind == TissueKind.Muscle, "unter dem Fett zuerst Muskel");
+        Check(colT.Subcutis_m > 0.003 && colT.Subcutis_m < 0.04, "Haut+Fett am Oberschenkel 3–40 mm");
+        Check(colT.BoneAt_m > 0.02 && colT.BoneAt_m < 0.10, $"Femur 2–10 cm unter der Haut ({colT.BoneAt_m * 1000:F0} mm)");
+
+        // Querschnitt (quer zur Faser, 1,6 cm breit über dem Femur) 12 cm tief: Klinge hält am Femur, Muskeln ziehen sich zurück
+        var q1 = toSkin(new[] { tx - 0.008f, ty, 0.5f }, new[] { 0f, 0f, -1f });
+        var q2 = toSkin(new[] { tx + 0.008f, ty, 0.5f }, new[] { 0f, 0f, -1f });
+        var rq = SkinCut.Apply(skin, new SkinCutSpec { Start = q1, End = q2, Inside = new[] { tx, ty, 0f }, Depth_m = 0.12 }, null, null, null, tissue);
+        // für die Sichtprüfung (vor den Prüfungen)
+        var dump = Environment.GetEnvironmentVariable("NOTFALLSIM_DUMP2");
+        if (!string.IsNullOrEmpty(dump))
+            using (var w = new StreamWriter(dump))
+            {
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                var md = rq.Mesh; int n = md.Positions.Length / 3;
+                for (int i = 0; i < n; i++) w.WriteLine(string.Format(ci, "v {0} {1} {2} {3} {4} {5}", md.Positions[3 * i], md.Positions[3 * i + 1], md.Positions[3 * i + 2], rq.WallDepth[i], rq.Tissue[i], rq.Subcutis[i]));
+                int o = 0;
+                for (int s = 0; s < 3; s++)
+                {
+                    w.WriteLine($"g sub{s}");
+                    for (int k = o; k + 2 < o + md.Info.submeshes[s]; k += 3) w.WriteLine($"f {md.Indices[k] + 1} {md.Indices[k + 1] + 1} {md.Indices[k + 2] + 1}");
+                    o += md.Info.submeshes[s];
+                }
+            }
+        var kinds = rq.Tissue.Where(x => x >= 0).Select(x => (TissueKind)(int)x).Distinct().ToList();
+        double dmax = rq.WallDepth.Max();
+        Console.WriteLine($"        quer: {rq.WallTriangles} Wanddreiecke, Grund {dmax * 1000:F0} mm, Gewebe {string.Join("/", kinds)}, Retraktion {rq.MaxRetraction_m * 1000:F1} mm");
+        Check(dmax <= colT.BoneAt_m + 0.01 && dmax > 0.02, "Wundgrund am Knochen statt 12 cm");
+        Check(kinds.Contains(TissueKind.Fat) && kinds.Contains(TissueKind.Muscle) && kinds.Contains(TissueKind.Bone), "Wand zeigt Fett, Muskel, Knochen am Grund");
+        Check(rq.MaxRetraction_m > 0.002 && rq.MaxRetraction_m <= SkinCut.MaxRetract_m, "quer durchtrennter Muskel zieht sich zurück");
+        Check(rq.TissueColor.Length == 4 * rq.Mesh.Positions.Length / 3, "Farbe je Ecke");
+
+        // Längsschnitt (entlang der Faser): kaum Retraktion
+        var l1 = toSkin(new[] { tx, ty + 0.03f, 0.5f }, new[] { 0f, 0f, -1f });
+        var l2 = toSkin(new[] { tx, ty - 0.03f, 0.5f }, new[] { 0f, 0f, -1f });
+        var rl = SkinCut.Apply(skin, new SkinCutSpec { Start = l1, End = l2, Inside = new[] { tx, ty, 0f }, Depth_m = 0.04 }, null, null, null, tissue);
+        Console.WriteLine($"        längs: Retraktion {rl.MaxRetraction_m * 1000:F1} mm");
+        Check(rl.MaxRetraction_m < 0.5 * rq.MaxRetraction_m, "Längsschnitt: deutlich weniger Retraktion als quer");
+
+        // zweiter Schnitt behält Gewebe der alten Wand
+        var r2 = SkinCut.Apply(rq.Mesh, new SkinCutSpec { Start = l1, End = l2, Inside = new[] { tx, ty, 0f }, Depth_m = 0.01 },
+                               null, rq.WallDepth, rq.Subcutis, tissue, rq.Tissue, rq.TissueColor);
+        int nOld = rq.Mesh.Positions.Length / 3;
+        Check(r2 == null || Enumerable.Range(0, nOld).Where(i => rq.WallDepth[i] >= 0).All(i => r2.Tissue[i] == rq.Tissue[i]), "alte Wand behält ihr Gewebe");
+    }
+
     static void SkinCutChecks()
     {
         var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
@@ -3546,6 +3618,8 @@ static class Tests
 
     static void Run(string name, Action test)
     {
+        var only = Environment.GetEnvironmentVariable("NOTFALLSIM_ONLY");
+        if (!string.IsNullOrEmpty(only) && name.IndexOf(only, StringComparison.OrdinalIgnoreCase) < 0) return;
         try { test(); _passed++; Console.WriteLine($"  ok    {name}"); }
         catch (CheckFailed e) { _failed++; Console.WriteLine($"  FAIL  {name}: {e.Message}"); }
         catch (Exception e) { _failed++; Console.WriteLine($"  FAIL  {name}: {e.GetType().Name}: {e.Message}"); }

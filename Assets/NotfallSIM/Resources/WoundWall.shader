@@ -1,4 +1,6 @@
 // Wundwände eines echten Hautschnitts (SkinCut): Gewebeschichten nach der Tiefe unter der Haut.
+// UV3.x = Gewebeart unter dem Fett aus dem Anatomiemodell (1 Muskel, 2 Septum/Faszie zwischen Muskeln, 3 Knochen, 4 Organ),
+// UV3.yzw = Farbe der Struktur aus dem Modell (für Organe).
 // UV0 = Modellposition (Rauschen ortsfest), UV1.x = Tiefe unter der Hautoberfläche, UV1.y = Dicke von Haut + Fett an dieser
 // Stelle (beide in Modelleinheiten, aus dem Anatomiemodell). Schichten: Lederhaut 2,5 mm (hell, rosig), Unterhautfett
 // (gelb, gelappt mit Septen), Faszie ~1 mm (weißlich, glänzend), Muskel (dunkelrot, quergestreift). Blutfilm überall, zum
@@ -40,11 +42,11 @@ Shader "NotfallSIM/WoundWall"
                 float _Fascia;
             CBUFFER_END
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float3 uv0 : TEXCOORD0; float2 uv1 : TEXCOORD1; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float3 uv0 : TEXCOORD0; float2 uv1 : TEXCOORD1; float4 uv3 : TEXCOORD3; };
             struct Varyings
             {
                 float4 positionCS : SV_POSITION; float3 normalWS : TEXCOORD0; float3 positionWS : TEXCOORD1;
-                float3 model : TEXCOORD2; float2 layer : TEXCOORD3;
+                float3 model : TEXCOORD2; float2 layer : TEXCOORD3; float4 tissue : TEXCOORD4;
             };
 
             Varyings vert (Attributes i)
@@ -56,6 +58,7 @@ Shader "NotfallSIM/WoundWall"
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.model = i.uv0;
                 o.layer = i.uv1;
+                o.tissue = i.uv3;
                 return o;
             }
 
@@ -107,10 +110,18 @@ Shader "NotfallSIM/WoundWall"
                 float stria = 0.5 + 0.5 * sin(i.model.y * 2600 + n1 * 6);  // Querstreifung (Faserbündel)
                 half3 muscle = lerp(half3(0.36, 0.04, 0.04), half3(0.56, 0.10, 0.09), stria * 0.6 + n1 * 0.4);
 
+                // unter dem Fett: Gewebe aus dem Modell (interpoliert zwischen Zeilen → weiche Übergänge)
+                float kind = i.tissue.x;
+                half wM = saturate(1 - abs(kind - 1)), wS = saturate(1 - abs(kind - 2)), wB = saturate(1 - abs(kind - 3)), wO = saturate(1 - abs(kind - 4));
+                half3 bone = lerp(half3(0.80, 0.74, 0.60), half3(0.93, 0.89, 0.78), fbm(i.model * 1500));   // Kortikalis mit Periost
+                half3 organ = lerp(half3(0.45, 0.12, 0.10), (half3)i.tissue.yzw, 0.6) * (0.85 + 0.3 * n1);
+                half wSum = wM + wS + wB + wO;
+                half3 deep = wSum > 0.01 ? (muscle * wM + fascia * wS + bone * wB + organ * wO) / wSum : muscle;
+
                 half3 col = dermis;
                 col = lerp(col, fat, smoothstep(_Dermis - 0.0004, _Dermis + 0.0004, dz));
                 col = lerp(col, fascia, smoothstep(sub - 0.0004, sub, dz));
-                col = lerp(col, muscle, smoothstep(sub + _Fascia - 0.0003, sub + _Fascia + 0.0003, dz));
+                col = lerp(col, deep, smoothstep(sub + _Fascia - 0.0003, sub + _Fascia + 0.0003, dz));
 
                 // Blut: dünner Film überall, im Grund mehr; frisch hellrot, in Mulden dunkel
                 float film = _Blood * (0.55 + 0.45 * fbm(i.model * 400 + 3.1));
@@ -120,7 +131,7 @@ Shader "NotfallSIM/WoundWall"
 
                 float3 nrm = normalize(i.normalWS) * (front ? 1 : -1);
                 float3 v = normalize(GetWorldSpaceViewDir(i.positionWS));
-                half wet = _Wet;
+                half wet = _Wet * (1 - 0.5 * wB);   // Knochen matter
                 half3 c = col * SampleSH(nrm);
                 float nvw = saturate(dot(nrm, v));
                 c += GlossyEnvironmentReflection(reflect(-v, nrm), 0.12, 1) * (0.02 + 0.98 * pow(1 - nvw, 5)) * wet;

@@ -214,7 +214,8 @@ namespace NotfallSIM.Anatomy
         /// UV0 = Ruhelage in Modelleinheiten (Haut-Shader), UV2 = Normale der Ruhelage, UV1 = (Tiefe unter der Haut, Dicke Haut+Fett)
         /// für die Wundwände (Teilnetz 2, −1/0 für Haut).
         /// </summary>
-        internal static Mesh RagdollSkinMesh(AnatomyData data, AnatomyMeshData md, float scale, int boneCount, float[] wallDepth, float[] subcutis)
+        internal static Mesh RagdollSkinMesh(AnatomyData data, AnatomyMeshData md, float scale, int boneCount, float[] wallDepth, float[] subcutis,
+                                             float[] tissue = null, float[] tissueColor = null)
         {
             var mesh = ToMesh(md);
             var v = mesh.vertices;
@@ -240,6 +241,15 @@ namespace NotfallSIM.Anatomy
                 var uv1 = new List<Vector2>(n);
                 for (int i = 0; i < n; i++) uv1.Add(new Vector2(wallDepth[i], subcutis != null ? subcutis[i] : 0));
                 mesh.SetUVs(1, uv1);
+                // UV3: Gewebeart (TissueKind, −1 Haut) und Farbe der Struktur aus dem Modell (für Organe)
+                var uv3 = new List<Vector4>(n);
+                for (int i = 0; i < n; i++)
+                {
+                    float k = tissue != null && i < tissue.Length ? tissue[i] : (wallDepth[i] >= 0 ? 0 : -1);
+                    bool c = tissueColor != null && 4 * i + 2 < tissueColor.Length;
+                    uv3.Add(new Vector4(k, c ? tissueColor[4 * i] : 0, c ? tissueColor[4 * i + 1] : 0, c ? tissueColor[4 * i + 2] : 0));
+                }
+                mesh.SetUVs(3, uv3);
             }
             return mesh;
         }

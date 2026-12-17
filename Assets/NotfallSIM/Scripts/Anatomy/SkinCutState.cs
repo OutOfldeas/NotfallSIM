@@ -13,7 +13,7 @@ namespace NotfallSIM.Anatomy
         /// <summary>Meter je Modelleinheit (Ecken der Ragdoll = Modell × Scale).</summary>
         public float Scale { get; private set; }
         public int Cuts { get; private set; }
-        float[] _depth, _sub;
+        float[] _depth, _sub, _kind, _color;
         double _bmi; bool _male;
         Material _skin, _shorts;
         SkinnedMeshRenderer _smr;
@@ -28,7 +28,7 @@ namespace NotfallSIM.Anatomy
         void Rebuild()
         {
             var old = _smr.sharedMesh;
-            var mesh = AnatomyBuilder.RagdollSkinMesh(Data, Mesh, Scale, _smr.bones.Length, _depth, _sub);
+            var mesh = AnatomyBuilder.RagdollSkinMesh(Data, Mesh, Scale, _smr.bones.Length, _depth, _sub, _kind, _color);
             _smr.sharedMesh = mesh;
             _smr.sharedMaterials = mesh.subMeshCount > 2 ? new[] { _skin, _shorts, AnatomyBuilder.WoundWallMaterial() }
                                  : mesh.subMeshCount > 1 ? new[] { _skin, _shorts } : new[] { _skin };
@@ -50,9 +50,9 @@ namespace NotfallSIM.Anatomy
                 return StabChannel.SkinEntry(Data, p, dir);
             };
             var spec = new SkinCutSpec { Start = Onto(start), End = Onto(end), Inside = inside, Depth_m = depth_m / Mathf.Max(Scale, 1e-4f) };
-            var r = SkinCut.Apply(Mesh, spec, SkinCut.SubcutisFromModel(Data), _depth, _sub);
+            var r = SkinCut.Apply(Mesh, spec, null, _depth, _sub, SkinCut.TissueFromModel(Data), _kind, _color);
             if (r == null) return false;
-            Mesh = r.Mesh; _depth = r.WallDepth; _sub = r.Subcutis;
+            Mesh = r.Mesh; _depth = r.WallDepth; _sub = r.Subcutis; _kind = r.Tissue; _color = r.TissueColor;
             Cuts++;
             Rebuild();
             return true;
