@@ -1105,13 +1105,17 @@ namespace NotfallSIM.Crash
         public void Refresh() => _lastActivation = double.NaN;
         public OccupantState State => _state;
         /// <summary>Stehende Person (Haltetonus des Stands, Haltungsantwort statt Insassenreflex).</summary>
-        public bool Standing;
+        public bool Standing { get => _standing; set { _standing = value; _lastActivation = double.NaN; } }
+        bool _standing;
         /// <summary>Landung auf den Füßen: Hüfte mit dem Moment der Streckung (muscle_tone.json › landing_*).</summary>
         public bool Landing;
         readonly bool _male;
         double _lastActivation = double.NaN;
         class Driven { public string Segment; public ConfigurableJoint Joint; public float Passive; }
         readonly List<Driven> _joints = new List<Driven>();
+        /// <summary>Masse des Ragdolls und Höhe seines Schwerpunkts über den Sprunggelenken (Ausgangshaltung) — für die innere
+        /// Sprunggelenksteifigkeit im Stand (Loram & Lakie 2002).</summary>
+        readonly double _mass_kg, _comAboveAnkles_m;
 
         public MuscleToneDriver(Ragdoll rd, MuscleToneFile f, OccupantState state, bool male)
         {
@@ -1122,6 +1126,12 @@ namespace NotfallSIM.Crash
                 if (j == null || f.joints.All(x => x.segment != kv.Key)) continue;
                 _joints.Add(new Driven { Segment = kv.Key, Joint = j, Passive = j.slerpDrive.positionSpring });
             }
+            Vector3 com = Vector3.zero; double ankleY = 0; int nAnkle = 0;
+            foreach (var kv in rd.Segments) { _mass_kg += kv.Value.mass; com += kv.Value.mass * kv.Value.worldCenterOfMass; }
+            if (_mass_kg > 0) com /= (float)_mass_kg;
+            foreach (var d in _joints)
+                if (d.Segment.StartsWith("Fuß")) { ankleY += Vector3.Dot(d.Joint.transform.TransformPoint(d.Joint.anchor), rd.Body.up); nAnkle++; }
+            if (nAnkle > 0) _comAboveAnkles_m = System.Math.Max(0, Vector3.Dot(com, rd.Body.up) - ankleY / nAnkle);
             Apply(0);
         }
 
@@ -1137,6 +1147,9 @@ namespace NotfallSIM.Crash
                 var drive = MuscleTone.Drive(_f, d.Segment, _male, a, Landing);
                 double tmax = drive.Item1, k = drive.Item2;
                 float passive = d.Passive;
+                // Stehen: Sprunggelenk mit seiner inneren Steifigkeit (Fuß, Achillessehne; elastisch, nicht begrenzt wie der Muskel)
+                if (Standing && d.Segment.StartsWith("Fuß"))
+                    passive += (float)MuscleTone.StandingAnkleStiffness(_f.activation, _state, _mass_kg, _comAboveAnkles_m);
                 float spring = passive + (float)k;
                 d.Joint.slerpDrive = new JointDrive
                 {

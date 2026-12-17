@@ -17,7 +17,10 @@
     "postureLatency_s": 0.1,
     "postureLatencySourceId": "horak1996",
     "note": "Grundtonus: in Ruhe gemessene Halsmuskelaktivität liegt unter 1 % MVC (Kempter 2023); 2 % als Haltetonus angenommen. Anstiegszeit 50 ms geschätzt. Angespannt = höchste in Schlittenversuchen gemessene Aktivierung (bis 75 % MVC). Abstützen hob in Probandenversuchen (Δv 9,7 km/h) die Thoraxkompression praktisch auf (Kemper 2010).",
-    "standingNote": "Stehen (Gewalt-Sandbox): Haltetonus im ruhigen Stand 12 % MVC — gemessen am Soleus junger Erwachsener (11,8 ± 6,8 %; J Physiol 2012); Annahme: gilt für alle gehaltenen Gelenke, weil das Ragdoll kein Sprunggelenk hat und die aktive Gleichgewichtsregelung (Rückkopplung ~ alle 100 ms) nicht nachbildet. Erste automatische Haltungsantwort 70–120 ms nach der Störung (Horak & Macpherson 1996), hier 100 ms, danach wie beim Reflex. Kein Ausfallschritt; Fuß starr am Unterschenkel (Gleichgewicht reicht so weit, wie der Schwerpunkt über der Fußfläche bleibt)."
+    "standingNote": "Stehen (Gewalt-Sandbox): Haltetonus im ruhigen Stand 12 % MVC — gemessen am Soleus junger Erwachsener (11,8 ± 6,8 %; J Physiol 2012); Annahme: gilt für alle gehaltenen Gelenke, weil das Ragdoll die aktive Gleichgewichtsregelung (Rückkopplung ~ alle 100 ms) nicht nachbildet; am Sprunggelenk zusätzlich die innere Steifigkeit (standingAnkleStiffness_mgh). Erste automatische Haltungsantwort 70–120 ms nach der Störung (Horak & Macpherson 1996), hier 100 ms, danach wie beim Reflex. Kein Ausfallschritt.",
+    "standingAnkleStiffness_mgh": 0.91,
+    "standingAnkleStiffnessSourceId": "loram2002",
+    "standingAnkleNote": "Stehen: Sprunggelenk mit der im ruhigen Stand gemessenen inneren Steifigkeit, 91 ± 23 % der Lastgröße m·g·h (beide Füße zusammen, Loram & Lakie 2002) — Fuß, Achillessehne und Aponeurose, nicht reflektorisch. Reicht allein nicht ganz; den Rest liefert der Muskeltonus (Haltetonus, nach 100 ms Haltungsantwort). m = Masse des Ragdolls, h = Höhe des Körperschwerpunkts über den Sprunggelenken in der Ausgangshaltung. Bewusstlos entfällt sie."
   },
   "joints": [
     {
@@ -123,6 +126,38 @@
       "female_Nm": 185,
       "sourceId": "harbo2012",
       "note": "Alter < 30 J."
+    },
+    {
+      "segment": "Hand rechts",
+      "label": "Handgelenk (Flexion)",
+      "male_Nm": 25,
+      "female_Nm": 15,
+      "sourceId": "harbo2012",
+      "note": "isometrisch in Neutralstellung, Alter < 30 J."
+    },
+    {
+      "segment": "Hand links",
+      "label": "Handgelenk (Flexion)",
+      "male_Nm": 25,
+      "female_Nm": 15,
+      "sourceId": "harbo2012",
+      "note": "isometrisch in Neutralstellung, Alter < 30 J."
+    },
+    {
+      "segment": "Fuß rechts",
+      "label": "Sprunggelenk (Plantarflexion)",
+      "male_Nm": 44,
+      "female_Nm": 29,
+      "sourceId": "harbo2012",
+      "note": "isometrisch in Neutralstellung, Alter < 30 J. (bei Harbo „ankle extension“)"
+    },
+    {
+      "segment": "Fuß links",
+      "label": "Sprunggelenk (Plantarflexion)",
+      "male_Nm": 44,
+      "female_Nm": 29,
+      "sourceId": "harbo2012",
+      "note": "isometrisch in Neutralstellung, Alter < 30 J. (bei Harbo „ankle extension“)"
     }
   ],
   "sources": [
@@ -191,6 +226,12 @@
       "citation": "Beltman JGM, Sargeant AJ, van Mechelen W, de Haan A. Voluntary activation level and muscle fiber recruitment of human quadriceps during lengthening contractions. J Appl Physiol. 2004;97:619–626.",
       "url": "https://link.springer.com/article/10.1007/s00421-024-05626-9",
       "note": "Zitiert nach Eur J Appl Physiol 2024 (s00421-024-05626-9): exzentrisch 270 ± 55 Nm, isometrisch 252 ± 47 Nm (junge Männer)"
+    },
+    {
+      "id": "loram2002",
+      "citation": "Loram ID, Lakie M. Direct measurement of human ankle stiffness during quiet standing: the intrinsic mechanical stiffness is insufficient for stability. J Physiol 2002;545(3):1041–1053",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2290720",
+      "note": "intrinsische Steifigkeit im ruhigen Stand, direkt gemessen"
     }
   ],
   "landingNote": "Landung: Antriebe der Hüfte mit dem Moment der Streckung statt der Beugung (die Antriebe sind richtungslos). Exzentrisch erreichen Menschen willentlich kaum mehr als isometrisch (Kniestrecker 270 ± 55 gegen 252 ± 47 Nm, Beltman 2004) — daher keine Überhöhung für nachgebende Muskeln."

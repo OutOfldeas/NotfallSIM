@@ -157,8 +157,7 @@ namespace NotfallSIM.Anatomy
                 // Stumpf ganz deckend (uv1 = 1), sonst sähe man am Rand in die hohle Gliedmaße
                 var stump = BuildSkinned("Stumpf " + m.id, a.CapPositions, null, a.CapFalloff.Select(_ => 1f).ToArray(),
                                          SkinMarks.StumpColors(kind, a.CapFalloff), a.CapSource, null, a.CapTriangles, mesh, kind, 0);
-                var segs = m.segments != null && m.segments.Length > 0
-                    ? new HashSet<int>(m.segments.Select(data.SegmentIndex).Where(i => i >= 0)) : null;
+                var segs = SkinMarks.AmputationSegments(data, m.segments);
                 foreach (var p in rig.Parts)
                 {
                     var md = data.Meshes.FirstOrDefault(x => x.Info == p.Info);

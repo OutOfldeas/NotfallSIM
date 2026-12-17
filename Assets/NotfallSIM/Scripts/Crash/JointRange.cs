@@ -18,7 +18,7 @@ namespace NotfallSIM.Crash
     [Serializable]
     public class JointRangeEntry
     {
-        public string name, kind;             // kind: kugel, scharnier, wirbelsaeule
+        public string name, kind;             // kind: kugel, scharnier, wirbelsaeule, ruhelage (wie Wirbelsäule, mit Seite)
         public string[] segments;
         public int flexionSense;              // Drehsinn der Beugung um die Querachse (rechte Hand), siehe joint_ranges.json
         public double flex_male, flex_female, ext_male, ext_female;
@@ -134,10 +134,13 @@ namespace NotfallSIM.Crash
             return new JointAngles(flex, abd, 0);
         }
 
-        /// <summary>Wirbelsäule: Drehung gegenüber der aufrechten Ruhelage des Modells (Bezugslage des Gelenks), zerlegt wie
-        /// JointStops.Components.</summary>
-        public static JointAngles RestSpine(double twist, double swingY, double swingZ, int sense) =>
-            new JointAngles(-sense * twist, swingY, swingZ);
+        /// <summary>Wirbelsäule, Hand, Fuß: Drehung gegenüber der Ruhelage des Modells (Neutral-0: aufrecht, Arme hängend, Fuß
+        /// rechtwinklig), zerlegt wie JointStops.Components; side: Vorzeichen der Seitwärtsachse (Wirbelsäule +1).</summary>
+        public static JointAngles RestSpine(double twist, double swingY, double swingZ, int sense, int side = 1) =>
+            new JointAngles(-sense * twist, side * swingY, swingZ);
+
+        /// <summary>Vorzeichen der Seitwärtsachse: Wirbelsäule +1, sonst die Seite (bzw. beim Handgelenk die radiale Richtung).</summary>
+        public static int AbdSign(JointRangeEntry e, int side) => e.kind == "wirbelsaeule" ? 1 : side;
 
         // ---------- Passive Momente ----------
 

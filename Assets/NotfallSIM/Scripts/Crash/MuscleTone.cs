@@ -22,6 +22,8 @@ namespace NotfallSIM.Crash
         public double postureLatency_s;    // automatische Haltungsantwort nach der Störung
         public string postureLatencySourceId;
         public string note, standingNote;
+        [System.Runtime.Serialization.OptionalField] public double standingAnkleStiffness_mgh;   // innere Sprunggelenksteifigkeit im Stand, Anteil m·g·h (beide Füße)
+        [System.Runtime.Serialization.OptionalField] public string standingAnkleStiffnessSourceId, standingAnkleNote;
     }
 
     [Serializable]
@@ -107,6 +109,10 @@ namespace NotfallSIM.Crash
             if (landing && l > 0) return l;
             return male ? j.male_Nm : j.female_Nm;
         }
+
+        /// <summary>Innere Steifigkeit eines Sprunggelenks im Stand (Nm/rad): Anteil × m·g·h, auf zwei Füße verteilt; 0 bewusstlos.</summary>
+        public static double StandingAnkleStiffness(MuscleActivationParams a, OccupantState s, double mass_kg, double comAboveAnkles_m) =>
+            s == OccupantState.Bewusstlos ? 0 : a.standingAnkleStiffness_mgh * mass_kg * 9.81 * comAboveAnkles_m / 2;
 
         /// <summary>Haltemoment, Federsteifigkeit (Nm/rad) des Antriebs bei Aktivierung a.</summary>
         public static (double maxTorque_Nm, double stiffness_Nm_per_rad) Drive(MuscleToneFile f, string segment, bool male, double activation, bool landing = false)

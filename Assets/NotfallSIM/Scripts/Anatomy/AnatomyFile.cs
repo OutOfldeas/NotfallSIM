@@ -27,6 +27,10 @@ namespace NotfallSIM.Anatomy
         public bool capsule;       // Gliedmaßen: Kapsel, Rumpf und Kopf: Box
         public float[] boxCenter;  // relativ zum Gelenk
         public float[] boxSize;
+        /// <summary>Nur Hand: Beugeachse, Handflächennormale und radiale Richtung des Handgelenks (Ruhelage, Einheitsvektoren).</summary>
+        [System.Runtime.Serialization.OptionalField] public float[] flexAxis;
+        [System.Runtime.Serialization.OptionalField] public float[] secondAxis;
+        [System.Runtime.Serialization.OptionalField] public float[] radialAxis;
     }
 
     [Serializable]

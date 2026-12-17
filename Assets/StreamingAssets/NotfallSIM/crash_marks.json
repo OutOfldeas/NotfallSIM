@@ -20,7 +20,11 @@
   "thinTissueSegments": [
     "Kopf",
     "Unterschenkel rechts",
-    "Unterschenkel links"
+    "Unterschenkel links",
+    "Fuß rechts",
+    "Fuß links",
+    "Hand rechts",
+    "Hand links"
   ],
   "abrasionSlide_m_s": 1.0,
   "abrasionNote": "Gleiten über Straße oder Fahrzeugfront ab 1 m/s erzeugt eine Schürfung (Annahme).",

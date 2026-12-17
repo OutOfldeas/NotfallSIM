@@ -68,6 +68,7 @@ static class Tests
         Run("Differenzialdiagnosen: eindeutige IDs, Argumente gültig, spezifisches Argument bevorzugt", Differentials);
         Run("Anatomie: body.bin vollständig lesbar, Skelett plausibel", AnatomyFileReads);
         Run("Hals: eigenes Segment zwischen Thorax und Kopf, Gelenke C7/T1 und C0/C1, Halshaut am Hals", NeckSegmentChecks);
+        Run("Hand und Fuß: eigene Segmente am Hand- und Sprunggelenk, Massen nach de Leva, Haut und Knochen zugeordnet", HandFootSegmentChecks);
         Run("Gelenke: Bewegungsumfang mit Quellen, Grenzen ab Neutral-0, passive Momente (Silder 2007, McGill 1994)", JointRangeChecks);
         Run("Gewebe: jedes Anatomieteil zugeordnet, jede Zahl mit Quelle, Werte plausibel", TissueData);
         Run("Biomechanik: HIC und 3-ms-Clip an bekannten Pulsen", BiomechanicsMath);
@@ -1146,7 +1147,7 @@ static class Tests
             Check(e != null, "Gelenk ohne Bewegungsumfang: " + sg.name);
             Check(src.Contains(e.flexSourceId) && src.Contains(e.extSourceId), e.name + ": Quelle Beugung/Streckung");
             Check(e.flex_male > 0 && e.flex_female > 0 && e.ext_male >= 0 && e.abd > 0 && e.add > 0 && e.rot > 0, e.name + ": Werte");
-            Check(e.kind == "kugel" || e.kind == "scharnier" || e.kind == "wirbelsaeule", e.name + ": Art");
+            Check(e.kind == "kugel" || e.kind == "scharnier" || e.kind == "wirbelsaeule" || e.kind == "ruhelage", e.name + ": Art");
             if (!string.IsNullOrEmpty(e.abdSourceId)) Check(src.Contains(e.abdSourceId), e.name + ": Quelle Abduktion");
             if (e.passive != null) foreach (var s in e.passive) Check(src.Contains(s.sourceId) && s.k2_Nm_deg > s.k1_Nm_deg && s.a2_deg > s.a1_deg, e.name + ": " + s.label);
         }
@@ -1203,9 +1204,11 @@ static class Tests
         Check(JointRange.Exceedance(shoulder, true, new JointAngles(90, 90, 30)) == 0, "im Umfang: 0");
 
         // Passive Momente Hüfte/Knie (Silder 2007), positiv = beugend
-        var segs = new List<string> { "Oberschenkel rechts", "Unterschenkel rechts", "Abdomen", "Oberschenkel links", "Unterschenkel links" };
+        var segs = new List<string> { "Oberschenkel rechts", "Unterschenkel rechts", "Abdomen", "Oberschenkel links", "Unterschenkel links", "Fuß rechts", "Fuß links" };
         var model = new PassiveJointModel(f, segs);
-        Check(model.Terms == 7 * 2 + 4, $"Terme {model.Terms}");
+        Check(model.Terms == 8 * 2 + 4, $"Terme {model.Terms}");
+        // ohne Fuß (Grundkörper-Ragdoll) entfallen Gastrocnemius und Plantarflexoren
+        Check(new PassiveJointModel(f, segs.Take(5).ToList()).Terms == 6 * 2 + 4, "ohne Fuß");
         var ang = new JointAngles[segs.Count];
         var mom = new JointAngles[segs.Count];
         Func<double, double, JointAngles[]> eval = (h, k) =>
@@ -1225,10 +1228,33 @@ static class Tests
         // Hüfte 60° bei gestrecktem Knie (Ischiokrurale gedehnt) streckt stärker als bei 90° gebeugtem Knie
         double slr = eval(60, 0)[0].Flex, bent = eval(60, 90)[0].Flex;
         Check(slr < bent && slr < -10, $"Hüfte 60°: Knie gestreckt {slr:F1}, gebeugt {bent:F1} Nm");
-        // Linke Seite unabhängig, gleich gerechnet
-        ang[3] = new JointAngles(-17.4, 0, 0); ang[4] = new JointAngles(0, 0, 0);
+        // Sprunggelenk (Silder 2007), Dorsalextension positiv: in Neutralstellung zieht der Fuß in die Plantarflexion;
+        // am Ende der Dorsalextension (12,7°) bei gestrecktem Knie deutlich mehr; bei gebeugtem Knie ist der Gastrocnemius entspannt
+        ang[0] = new JointAngles(0, 0, 0); ang[1] = new JointAngles(0, 0, 0); ang[5] = new JointAngles(0, 0, 0);
         model.Evaluate(ang, mom);
-        Check(Math.Abs(mom[3].Flex - hExt) < 1e-9, "links wie rechts");
+        double a0 = mom[5].Flex;
+        Check(a0 < -5 && a0 > -15, $"Sprunggelenk neutral {a0:F1} Nm");
+        ang[5] = new JointAngles(12.7, 0, 0);
+        model.Evaluate(ang, mom);
+        double aDf = mom[5].Flex, kDf = mom[1].Flex;
+        Check(aDf < -15 && aDf > -40, $"Dorsalextension 12,7° {aDf:F1} Nm");
+        Check(kDf > k0, "gedehnter Gastrocnemius beugt das Knie stärker");
+        ang[1] = new JointAngles(90, 0, 0);
+        model.Evaluate(ang, mom);
+        Check(mom[5].Flex > aDf + 10, $"Knie 90°: Sprunggelenk {mom[5].Flex:F1} Nm (Gastrocnemius entspannt)");
+        var ankle = JointRange.Entry(f, "Fuß links");
+        var al = JointRange.UnityLimits(ankle, true, new JointAngles(0, 0, 0));
+        Check(Math.Abs(al.HighX - ankle.flex_male) < 1e-9 && Math.Abs(al.LowX - ankle.ext_male) < 1e-9 && al.Y == ankle.abd, "Sprunggelenk: Grenzen");
+        Check(ankle.abd > ankle.add, "Inversion > Eversion (engere Seite über den Treiber)");
+        var wrist = JointRange.Entry(f, "Hand rechts");
+        Check(wrist.flex_male > 60 && wrist.ext_male > 55 && wrist.add > wrist.abd, "Handgelenk");
+        // Ruhelage mit Seite: Seitwärts mit dem Vorzeichen der Seite, Wirbelsäule ohne
+        Check(JointRange.RestSpine(0, 5, 0, -1, -1).Abd == -5 && JointRange.AbdSign(lws, -1) == 1 && JointRange.AbdSign(ankle, -1) == -1, "Seitenvorzeichen");
+        // Linke Seite unabhängig, gleich gerechnet
+        ang[0] = new JointAngles(-17.4, 0, 0); ang[1] = new JointAngles(0, 0, 0); ang[5] = new JointAngles(0, 0, 0);
+        ang[3] = new JointAngles(-17.4, 0, 0); ang[4] = new JointAngles(0, 0, 0); ang[6] = new JointAngles(0, 0, 0);
+        model.Evaluate(ang, mom);
+        Check(Math.Abs(mom[3].Flex - mom[0].Flex) < 1e-9 && Math.Abs(mom[3].Flex - hExt) < 1e-9, "links wie rechts");
         // Begrenzung: stetig, oberhalb linear
         Check(Math.Abs(JointRange.CappedExp(Math.Log(100) - 1e-9, 100) - JointRange.CappedExp(Math.Log(100) + 1e-9, 100)) < 1e-5, "Begrenzung stetig");
         Check(JointRange.CappedExp(Math.Log(100) + 2, 100) == 300, "oberhalb linear");
@@ -1247,6 +1273,57 @@ static class Tests
         ang[2] = new JointAngles(16, 0, 0);
         model.Evaluate(ang, mom);
         Check(Math.Abs(mom[2].Flex - m16) < 1e-9, "Modell rechnet LWS-Kurve");
+    }
+
+    static void HandFootSegmentChecks()
+    {
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        var h = data.Header;
+        var J = h.joints.ToDictionary(j => j.name, j => j.pos);
+        var skin = data.Meshes[0]; int n = skin.Positions.Length / 3;
+        // Summe der Massenanteile unverändert (de Leva: Mann 100 %, Frau 100 %)
+        Check(Math.Abs(h.segments.Sum(x => x.massMale) - 1) < 0.002 && Math.Abs(h.segments.Sum(x => x.massFemale) - 1) < 0.002,
+              $"Massen {h.segments.Sum(x => x.massMale):P2} / {h.segments.Sum(x => x.massFemale):P2}");
+        foreach (var side in new[] { "rechts", "links" })
+        {
+            int iUA = data.SegmentIndex("Unterarm " + side), iH = data.SegmentIndex("Hand " + side);
+            int iUS = data.SegmentIndex("Unterschenkel " + side), iF = data.SegmentIndex("Fuß " + side);
+            Check(iH > iUA && iF > iUS, side + ": Hand/Fuß nach ihren Eltern");
+            var hand = h.segments[iH]; var fuss = h.segments[iF];
+            Check(hand.parent == "Unterarm " + side && fuss.parent == "Unterschenkel " + side, side + ": Eltern");
+            Check(hand.region == h.segments[iUA].region && fuss.region == h.segments[iUS].region, side + ": Region wie das Elternsegment");
+            Check(Math.Abs(hand.massMale - 0.0061) < 1e-6 && Math.Abs(fuss.massMale - 0.0137) < 1e-6 && Math.Abs(h.segments[iUA].massMale + hand.massMale - 0.0223) < 1e-4
+                  && Math.Abs(h.segments[iUS].massMale + fuss.massMale - 0.057) < 1e-4, side + ": Massen de Leva");
+            Check(h.segments[iUA].end.SequenceEqual(J["Handgelenk " + side]), side + ": Unterarm endet am Handgelenk");
+            // Achsen des Handgelenks: senkrecht zueinander, Handfläche zeigt in der Ruhelage nach vorn, Daumen außen
+            var fa = hand.flexAxis; var sa = hand.secondAxis; var ra = hand.radialAxis;
+            Check(fa != null && fa.Length == 3 && sa != null && ra != null, side + ": Achsen des Handgelenks");
+            Check(Math.Abs(fa[0] * sa[0] + fa[1] * sa[1] + fa[2] * sa[2]) < 1e-4 && sa[2] > 0.5 && ra[0] * (side == "rechts" ? 1 : -1) > 0.5, side + ": Achsenlage");
+            // Haut: Fingerspitze → Hand, Unterarmmitte → Unterarm; Ferse/Sohle → Fuß, Wade → Unterschenkel
+            Func<float[], int> nearestDom = pt =>
+            {
+                int best = -1; double bd = 1e9;
+                for (int i = 0; i < n; i++)
+                {
+                    double dx = skin.Positions[3 * i] - pt[0], dy = skin.Positions[3 * i + 1] - pt[1], dz = skin.Positions[3 * i + 2] - pt[2], d = dx * dx + dy * dy + dz * dz;
+                    if (d < bd) { bd = d; best = i; }
+                }
+                return SkinMarks.DominantSegment(skin.Bones, skin.Weight0, best);
+            };
+            float[] el = J["Ellbogen " + side], wr = J["Handgelenk " + side];
+            Check(nearestDom(J["Fingerspitze " + side]) == iH && nearestDom(J["Ferse " + side]) == iF && nearestDom(J["Zehe " + side]) == iF, side + ": Haut an Hand/Fuß");
+            Check(nearestDom(new[] { (el[0] + wr[0]) / 2, (el[1] + wr[1]) / 2, (el[2] + wr[2]) / 2 }) == iUA, side + ": Unterarmmitte");
+            float[] kn = J["Knie " + side], an = J["Sprunggelenk " + side];
+            Check(nearestDom(new[] { (kn[0] + an[0]) / 2, (kn[1] + an[1]) / 2, (kn[2] + an[2]) / 2 }) == iUS, side + ": Wade");
+            string en = side == "rechts" ? "right" : "left";
+            Check(data.Meshes.First(m => m.Info.name == en + " calcaneus").Info.segment == iF && data.Meshes.First(m => m.Info.name == en + " talus").Info.segment == iF, side + ": Fußwurzel am Fuß");
+            Check(data.Meshes.First(m => m.Info.name == en + " tibia").Info.segment == iUS && data.Meshes.First(m => m.Info.name == en + " radius").Info.segment == iUA, side + ": Tibia, Radius bleiben");
+            Check(data.Meshes.First(m => m.Info.name == en + " scaphoid").Info.segment == iH, side + ": Handwurzel an der Hand");
+        }
     }
 
     static void NeckSegmentChecks()
@@ -1707,6 +1784,13 @@ static class Tests
         // Kniestrecker: Harbo 2012 gegen Anderson 2007 (0,163 × Körpergewicht × Größe, Männer) — gleiche Größenordnung
         double harbo = MuscleTone.MaxTorque(f, "Unterschenkel rechts", true), anderson = 0.163 * 80 * 9.81 * 1.80;
         Check(Math.Abs(harbo / anderson - 1) < 0.3, $"Knie: Harbo {harbo:F0} Nm vs. Anderson {anderson:F0} Nm");
+        // Stehen: innere Sprunggelenksteifigkeit (Loram & Lakie 2002) je Fuß die Hälfte von 91 % m·g·h; mit der Haltungsantwort
+        // (Reflexniveau) zusammen über der kritischen Steifigkeit m·g·h, allein knapp darunter (wie gemessen)
+        Check(f.sources.Any(x => x.id == a.standingAnkleStiffnessSourceId) && Math.Abs(a.standingAnkleStiffness_mgh - 0.91) < 1e-9, "Sprunggelenk im Stand mit Quelle");
+        double kIn = MuscleTone.StandingAnkleStiffness(a, OccupantState.Entspannt, 80, 1.0), crit = 80 * 9.81 * 1.0 / 2;
+        double kRefl = MuscleTone.Drive(f, "Fuß rechts", true, a.reflexLevel).Item2;
+        Check(kIn < crit && kIn + kRefl > crit, $"Sprunggelenk: innen {kIn:F0} + Reflex {kRefl:F0} gegen kritisch {crit:F0} Nm/rad");
+        Check(MuscleTone.StandingAnkleStiffness(a, OccupantState.Bewusstlos, 80, 1.0) == 0, "bewusstlos ohne Haltesteifigkeit");
         var d = MuscleTone.Drive(f, "Unterschenkel rechts", true, a.bracedLevel);
         Check(Math.Abs(d.Item2 * f.angleAtMaxTorque_deg * Math.PI / 180 - d.Item1) < 1e-9, "Steifigkeit × Winkel = Moment");
     }
@@ -3967,7 +4051,8 @@ static class Tests
             ny += uz * vx - ux * vz; // y-Komponente des Kreuzprodukts
         }
         Check(ny < 0, "Stumpf zeigt nicht nach distal");
-        var segs = new HashSet<int> { data.SegmentIndex("Unterschenkel rechts") };
+        var segs = SkinMarks.AmputationSegments(data, amp.segments);
+        Check(segs.Contains(data.SegmentIndex("Fuß rechts")) && !segs.Contains(data.SegmentIndex("Fuß links")), "Amputation umfasst den Fuß derselben Seite");
         Func<string, bool> hidden = name => SkinMarks.IsDistal(data.Meshes.First(x => x.Info.name == name), a, segs);
         Check(hidden("right talus") || hidden("right calcaneus"), "Fußknochen nicht ausgeblendet");
         Check(!hidden("right femur") && !hidden("left tibia"), "falsche Teile ausgeblendet");

@@ -83,7 +83,7 @@ namespace NotfallSIM.Crash
                 double mFlex = _moments[i].Flex - _restMoments[i].Flex, mAbd = _moments[i].Abd - _restMoments[i].Abd, mRot = _moments[i].Rot - _restMoments[i].Rot;
                 var tr = j.Child.transform;
                 Vector3 aW = tr.TransformDirection(j.A), bW = tr.TransformDirection(j.B), cW = tr.TransformDirection(j.C);
-                int side = r.Range.kind == "wirbelsaeule" ? 1 : r.Side;
+                int side = JointRange.AbdSign(r.Range, r.Side);
                 if (j.CheckAbd || j.CheckAdd)
                 {
                     // Seitwärtsanschlag: Feder + Dämpfer wie der weiche Anschlag in Unity (Annahme, RagdollBuilder.StopFrequency_rad_s)

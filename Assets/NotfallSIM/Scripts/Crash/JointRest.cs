@@ -22,6 +22,6 @@ namespace NotfallSIM.Crash
 
         /// <summary>Anatomische Stellung aus den Winkeln gegenüber der Bezugslage (JointStops.Components).</summary>
         public JointAngles Anatomical(double twist, double swingY, double swingZ) =>
-            JointRange.Anatomical(Range, RestAngles, twist, swingY, swingZ, Range.kind == "wirbelsaeule" ? 1 : Side, Invert);
+            JointRange.Anatomical(Range, RestAngles, twist, swingY, swingZ, JointRange.AbdSign(Range, Side), Invert);
     }
 }

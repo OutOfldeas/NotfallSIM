@@ -191,7 +191,7 @@ namespace NotfallSIM.Crash
                 {
                     float r = Mathf.Max(s.radius * k * 0.6f, s.radius * k + fat);
                     float len = axis.magnitude;
-                    if (s.name.StartsWith("Unterschenkel")) { axis += new Vector3(0, -(AnatomyBuilder.V(s.end).y - h.floorY) * k * 0.8f, 0); len = axis.magnitude; }
+                    if (s.name.StartsWith("Unterschenkel") && data.SegmentIndex(s.name.Replace("Unterschenkel", "Fuß")) < 0) { axis += new Vector3(0, -(AnatomyBuilder.V(s.end).y - h.floorY) * k * 0.8f, 0); len = axis.magnitude; }
                     // Kapsel entlang der Segmentachse (Unterarm ist ~20° gegen die Senkrechte geneigt) — als Kind-Kollider,
                     // gehört weiter zum Rigidbody des Segments (Verbundkollider)
                     var cgo = new GameObject("Kollider");
@@ -241,7 +241,10 @@ namespace NotfallSIM.Crash
                 sensor.ModelSegment = s.name;
             }
 
-            int fr = data.SegmentIndex("Unterarm rechts"), fl = data.SegmentIndex("Unterarm links");
+            // Fingerspitzen: Ende der Hand bzw. (ohne Handsegment) des Unterarms
+            int fr = data.SegmentIndex("Hand rechts"), fl = data.SegmentIndex("Hand links");
+            if (fr < 0) fr = data.SegmentIndex("Unterarm rechts");
+            if (fl < 0) fl = data.SegmentIndex("Unterarm links");
             rd.HandTipRight = bones[fr].TransformPoint((AnatomyBuilder.V(h.segments[fr].end) - AnatomyBuilder.V(h.segments[fr].joint)) * k);
             rd.HandTipLeft = bones[fl].TransformPoint((AnatomyBuilder.V(h.segments[fl].end) - AnatomyBuilder.V(h.segments[fl].joint)) * k);
 
@@ -265,6 +268,24 @@ namespace NotfallSIM.Crash
                 else if (s.name.StartsWith("Oberarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 100, 100, 80, 80, 20, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
                 else if (s.name.StartsWith("Unterarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 130, 130, 10, 10, 10, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
                 else if (s.name.StartsWith("Oberschenkel")) j = Joint(rbs[i], parent, rbs[i].position, T, 100, 100, 30, 40, 40, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name.StartsWith("Hand"))
+                {
+                    // Handgelenk mit eigenen Achsen (Beugung zur Handfläche, Seitwärts = Radial-/Ulnarabduktion), aus body.bin
+                    Vector3? fa = null, sa = null; int abd = 0;
+                    if (s.flexAxis != null && s.flexAxis.Length == 3 && s.secondAxis != null && s.secondAxis.Length == 3)
+                    {
+                        fa = rbs[i].rotation * AnatomyBuilder.V(s.flexAxis); sa = rbs[i].rotation * AnatomyBuilder.V(s.secondAxis);
+                        if (s.radialAxis != null && s.radialAxis.Length == 3)
+                        {
+                            // positive Seitwärtsdrehung (rechte Hand um die Handflächennormale) zur Speiche hin = Radialabduktion
+                            Vector3 d = (AnatomyBuilder.V(s.end) - AnatomyBuilder.V(s.joint)).normalized;
+                            abd = Vector3.Dot(Vector3.Cross(AnatomyBuilder.V(s.secondAxis), d), AnatomyBuilder.V(s.radialAxis)) >= 0 ? 1 : -1;
+                        }
+                    }
+                    j = Joint(rbs[i], parent, rbs[i].position, T, 70, 70, 30, 5, 5, range: JointRange.Entry(ranges, s.name), male: male, segment: s.name,
+                              flexAxis: fa, sideAxis: sa, abdSign: abd);
+                }
+                else if (s.name.StartsWith("Fuß")) j = Joint(rbs[i], parent, rbs[i].position, T, 50, 15, 20, 10, 30, range: JointRange.Entry(ranges, s.name), male: male, segment: s.name);
                 else j = Joint(rbs[i], parent, rbs[i].position, T, invertKneeFlexion ? 140 : 5, invertKneeFlexion ? 5 : 140, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
                 if (s.name == "Oberschenkel rechts") rd.HipJointRight = j;
                 if (s.name == "Unterschenkel rechts") rd.KneeJointRight = j;
@@ -522,8 +543,11 @@ namespace NotfallSIM.Crash
         /// festen Werte; <paramref name="invert"/> („Knie umkehren“) gilt nur für das Knie.</param>
         static ConfigurableJoint Joint(Rigidbody child, Rigidbody parent, Vector3 worldAnchor, Transform body,
                           float lowX, float highX, float swingY, float swingZ, float tone, bool hingeFromStraight = false,
-                          JointRangeEntry range = null, bool male = true, bool invert = false, string segment = null)
+                          JointRangeEntry range = null, bool male = true, bool invert = false, string segment = null,
+                          Vector3? flexAxis = null, Vector3? sideAxis = null, int abdSign = 0)
         {
+            // Beugeachse und Seitwärtsachse (Welt): sonst Querachse und vorn des Körpers; Handgelenk eigene Achsen (body.bin)
+            Vector3 axisW = flexAxis ?? body.right, secW = sideAxis ?? body.forward;
             // Beugung beim Anlegen: Winkel zwischen Eltern- und Kindachse (0 = gestreckt), Vorzeichen um die Beugeachse
             float flexAtRest = 0; int extensionSign = lowX < highX ? -1 : 1;
             JointAngles rest = default(JointAngles);
@@ -533,7 +557,7 @@ namespace NotfallSIM.Crash
                 // Anatomische Stellung beim Anlegen (Neutral-0): Scharnier aus dem Winkel der Segmentachsen, Kugelgelenk aus der
                 // Kindachse gegenüber der Längsachse des Elternsegments, Wirbelsäule aus der Drehung gegenüber der aufrechten
                 // Ruhelage des Modells (dort sind alle Segmentrahmen gleich ausgerichtet)
-                int sense = JointRange.Sense(range, kneeInvert), side = JointRange.Side(segment);
+                int sense = JointRange.Sense(range, kneeInvert), side = abdSign != 0 ? abdSign : JointRange.Side(segment);
                 System.Func<Vector3, double[]> D = v => new double[] { v.x, v.y, v.z };
                 Vector3 pa = worldAnchor - parent.worldCenterOfMass, ca = child.worldCenterOfMass - worldAnchor;
                 if (range.kind == "scharnier") rest = JointRange.RestHinge(D(pa), D(ca), D(body.right), sense);
@@ -541,10 +565,10 @@ namespace NotfallSIM.Crash
                 else
                 {
                     var q = Quaternion.Inverse(parent.rotation) * child.rotation;
-                    Vector3 ax = child.transform.InverseTransformDirection(body.right), sec = child.transform.InverseTransformDirection(body.forward);
+                    Vector3 ax = child.transform.InverseTransformDirection(axisW), sec = child.transform.InverseTransformDirection(secW);
                     JointStops.RotationVector(q.x, q.y, q.z, q.w, out double rx, out double ry, out double rz);
                     JointStops.Components(rx, ry, rz, D(ax), D(sec), out double tw, out double sy, out double sz);
-                    rest = JointRange.RestSpine(tw, sy, sz, sense);
+                    rest = JointRange.RestSpine(tw, sy, sz, sense, JointRange.AbdSign(range, side));
                 }
                 var lim = JointRange.UnityLimits(range, male, rest, kneeInvert);
                 lowX = (float)lim.LowX; highX = (float)lim.HighX; swingY = (float)lim.Y; swingZ = (float)lim.Z;
@@ -571,8 +595,8 @@ namespace NotfallSIM.Crash
             j.connectedBody = parent;
             j.autoConfigureConnectedAnchor = true;
             j.anchor = child.transform.InverseTransformPoint(worldAnchor);
-            j.axis = child.transform.InverseTransformDirection(body.right);
-            j.secondaryAxis = child.transform.InverseTransformDirection(body.forward);
+            j.axis = child.transform.InverseTransformDirection(axisW);
+            j.secondaryAxis = child.transform.InverseTransformDirection(secW);
             j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Locked;
             j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Limited;
             j.lowAngularXLimit = new SoftJointLimit { limit = -lowX };
@@ -600,7 +624,7 @@ namespace NotfallSIM.Crash
             jr.FlexAtRest_deg = flexAtRest; jr.ExtensionSign = extensionSign;
             if (range != null)
             {
-                jr.Range = range; jr.Male = male; jr.Segment = segment; jr.Side = JointRange.Side(segment); jr.Invert = kneeInvert;
+                jr.Range = range; jr.Male = male; jr.Segment = segment; jr.Side = abdSign != 0 ? abdSign : JointRange.Side(segment); jr.Invert = kneeInvert;
                 jr.RestAngles = rest; jr.UnityY = swingY; jr.StopK = kStop; jr.StopC = cStop;
             }
             return j;

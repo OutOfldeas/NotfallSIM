@@ -412,14 +412,32 @@ namespace NotfallSIM.Anatomy
         /// schließt den Rand mit einem Stumpf: Ringe vom Rand zur Mitte, innen Knochen, außen Muskulatur.
         /// Jede Randkante wird umgekehrt übernommen, damit der Stumpf nach distal zeigt (geschlossene Fläche).
         /// </summary>
+        /// <summary>Segmente einer Amputation: die genannten und alle distal davon (Fuß am Unterschenkel, Hand am Unterarm);
+        /// null = alle.</summary>
+        public static HashSet<int> AmputationSegments(AnatomyData data, string[] segments)
+        {
+            if (segments == null || segments.Length == 0) return null;
+            var set = new HashSet<int>(segments.Select(x => data.SegmentIndex(x)).Where(i => i >= 0));
+            var segs = data.Header.segments;
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                for (int i = 0; i < segs.Length; i++)
+                {
+                    int p = string.IsNullOrEmpty(segs[i].parent) ? -1 : data.SegmentIndex(segs[i].parent);
+                    if (p >= 0 && set.Contains(p) && set.Add(i)) grew = true;
+                }
+            }
+            return set;
+        }
+
         public static Amputation Amputate(AnatomyData data, SkinMark mark, float scale, int triCount)
         {
             var skin = data.Meshes[0]; var pos = skin.Positions; var idx = skin.Indices;
             var o = AnchorPoint(data, mark.anchor, scale);
             if (o == null) return null;
             var nrm = Norm(mark.anchor.direction);
-            HashSet<int> segs = mark.segments != null && mark.segments.Length > 0
-                ? new HashSet<int>(mark.segments.Select(x => data.SegmentIndex(x)).Where(i => i >= 0)) : null;
+            HashSet<int> segs = AmputationSegments(data, mark.segments);
             Func<int, bool> distal = v =>
                 (pos[3 * v] - o[0]) * nrm[0] + (pos[3 * v + 1] - o[1]) * nrm[1] + (pos[3 * v + 2] - o[2]) * nrm[2] > 0 &&
                 (segs == null || segs.Contains(DominantSegment(skin.Bones, skin.Weight0, v)));
