@@ -9,5 +9,19 @@ namespace NotfallSIM.Crash
         /// <summary>Beugung beim Anlegen (Grad, 0 = gestreckt) und Richtung der Streckung (−1/+1 bezogen auf die Beugeachse).</summary>
         public float FlexAtRest_deg;
         public int ExtensionSign = -1;
+
+        // ---- Bewegungsumfang (joint_ranges.json), null ohne Datei
+        public JointRangeEntry Range;
+        public bool Male, Invert;
+        public string Segment;
+        public int Side = 1;
+        /// <summary>Anatomische Stellung beim Anlegen (Neutral-0, Grad).</summary>
+        public JointAngles RestAngles;
+        /// <summary>Symmetrische Seitwärtsgrenze in Unity (Grad) und Steifigkeit/Dämpfung des weichen Anschlags.</summary>
+        public float UnityY, StopK, StopC;
+
+        /// <summary>Anatomische Stellung aus den Winkeln gegenüber der Bezugslage (JointStops.Components).</summary>
+        public JointAngles Anatomical(double twist, double swingY, double swingZ) =>
+            JointRange.Anatomical(Range, RestAngles, twist, swingY, swingZ, Range.kind == "wirbelsaeule" ? 1 : Side, Invert);
     }
 }

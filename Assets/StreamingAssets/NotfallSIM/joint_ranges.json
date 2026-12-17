@@ -1,0 +1,165 @@
+{
+  "version": "1.0.0",
+  "note": "Bewegungsumfang (Neutral-0-Methode, Grad je Richtung) und passive Gelenkmomente des Ragdolls. Beugung = flex, Streckung = ext, Abduktion/Seitneigung = abd/add, Drehung = rot (je Richtung). flexionSense: Drehsinn der Beugung um die Querachse des Körpers (rechte Hand, Achse nach rechts): +1 = das Kindsegment kippt nach vorn, wenn es nach oben zeigt bzw. nach hinten, wenn es nach unten zeigt (Knie, Wirbelsäule, Kopf), −1 = Hüfte, Schulter, Ellbogen. kind: kugel (Winkel des Kindsegments gegenüber der Längsachse des Elternsegments), scharnier (Winkel zwischen den beiden Segmentachsen), wirbelsaeule (Winkel aus der Drehung gegenüber der aufrechten Ruhelage des Modells).",
+  "stopNote": "Jenseits des Bewegungsumfangs bremst weiter der weiche Anschlag (RagdollBuilder: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — Annahme). Unity kennt für die Seitwärtsachse nur symmetrische Grenzen; die engere Seite übernimmt der PassiveJointDriver mit derselben Steifigkeit.",
+  "passiveNote": "Passive Momente wirken zusätzlich zum Haltetonus und werden gegenüber der Ausgangshaltung gerechnet (Moment(Winkel) − Moment(Ausgangshaltung)): die Ausgangshaltung hält weiter der Tonusantrieb, die gemessenen Kurven liefern, wie viel stärker das Gewebe bei Auslenkung zurückzieht. Jeder Exponentialterm wird oberhalb von maxTerm_Nm linear fortgesetzt (jenseits der Messung; danach übernimmt der Anschlag).",
+  "maxTerm_Nm": 100,
+  "joints": [
+    {
+      "name": "Hüfte",
+      "segments": ["Oberschenkel rechts", "Oberschenkel links"],
+      "kind": "kugel",
+      "flexionSense": -1,
+      "flex_male": 130.4, "flex_female": 133.8, "flexSourceId": "soucie2011",
+      "ext_male": 17.4, "ext_female": 18.1, "extSourceId": "soucie2011",
+      "abd": 38.5, "add": 30.5, "abdSourceId": "roaas1982",
+      "rot": 33.0, "rotSourceId": "roaas1982",
+      "note": "Soucie 2011: CDC-Referenzwerte, 20–44 Jahre. Roaas & Andersson 1982: Männer 30–40 J., Innenrotation 32,5°, Außenrotation 33,6° (gemittelt, Unity kennt nur symmetrische Drehgrenzen)."
+    },
+    {
+      "name": "Knie",
+      "segments": ["Unterschenkel rechts", "Unterschenkel links"],
+      "kind": "scharnier",
+      "flexionSense": 1,
+      "flex_male": 137.7, "flex_female": 141.9, "flexSourceId": "soucie2011",
+      "ext_male": 1.0, "ext_female": 1.6, "extSourceId": "soucie2011",
+      "abd": 5, "add": 5, "abdSourceId": "",
+      "rot": 5, "rotSourceId": "",
+      "note": "Streckung = Überstreckung über die gerade Stellung. Seitliche Biegung und Drehung je 5° sind eine Annahme (wie bisher); die Biegung wertet JointStops gegen den EEVC-Grenzwert 15° aus."
+    },
+    {
+      "name": "Schulter",
+      "segments": ["Oberarm rechts", "Oberarm links"],
+      "kind": "kugel",
+      "flexionSense": -1,
+      "flex_male": 168.8, "flex_female": 172.0, "flexSourceId": "soucie2011",
+      "ext_male": 27.7, "ext_female": 27.7, "extSourceId": "gunal1996",
+      "abd": 165.7, "add": 52.5, "abdSourceId": "gunal1996",
+      "rot": 86.9, "rotSourceId": "gunal1996",
+      "note": "Gunal 1996 (Männer, dominante Seite): passive Abduktion 165,7°, Adduktion 52,5°, Innenrotation 102,2°, Außenrotation 71,5° (gemittelt 86,9°). Streckung dort nur aktiv gemessen (27,7°). Die Beugung von Gunal (121°) ist auffällig klein, daher Soucie 2011. Die Drehachse des Ragdolls ist die Körperlängsachse: bei hängendem Arm = Innen-/Außenrotation, bei vorgestrecktem Arm eher horizontale Ab-/Adduktion (Vereinfachung)."
+    },
+    {
+      "name": "Ellbogen",
+      "segments": ["Unterarm rechts", "Unterarm links"],
+      "kind": "scharnier",
+      "flexionSense": -1,
+      "flex_male": 144.6, "flex_female": 150.0, "flexSourceId": "soucie2011",
+      "ext_male": 0.8, "ext_female": 4.7, "extSourceId": "soucie2011",
+      "abd": 10, "add": 10, "abdSourceId": "",
+      "rot": 10, "rotSourceId": "",
+      "note": "Vorher ±130° gegenüber der Ausgangshaltung, also z. B. 130° Überstreckung. Seitliche Stabilität ±10° ist eine Annahme; die Unterarmdrehung (Pro-/Supination 77/85°, Soucie 2011) bildet das Ragdoll nicht ab — die Hand gehört zum Unterarmsegment. Das Modell steht mit 21° gebeugten Ellbogen (Winkel aus den Segmentachsen)."
+    },
+    {
+      "name": "Lendenwirbelsäule",
+      "segments": ["Abdomen"],
+      "kind": "wirbelsaeule",
+      "flexionSense": 1,
+      "flex_male": 72, "flex_female": 72, "flexSourceId": "troke2005",
+      "ext_male": 29, "ext_female": 29, "extSourceId": "troke2005",
+      "abd": 28, "add": 28, "abdSourceId": "troke2005",
+      "rot": 7, "rotSourceId": "troke2005",
+      "note": "Troke 2005/2001 (405 Probanden, CA-6000): jüngste Altersgruppe Beugung 72°, Streckung 29°, Seitneigung 28° je Seite; Drehung ≈ 7° je Richtung, ohne Altersabhängigkeit. Mit dem Alter nimmt der Umfang stark ab (Beugung bis 40°, Streckung bis 6°) — noch nicht nach Alter abgestuft.",
+      "passive": [
+        { "label": "LWS Beugung", "kind": "steifigkeit", "axis": "flex", "direction": 1, "k1_Nm_deg": 0.29, "a1_deg": 2, "k2_Nm_deg": 1.34, "a2_deg": 16, "sourceId": "mcgill1994" },
+        { "label": "LWS Streckung", "kind": "steifigkeit", "axis": "flex", "direction": -1, "k1_Nm_deg": 0.17, "a1_deg": 2, "k2_Nm_deg": 0.86, "a2_deg": 22, "sourceId": "mcgill1994" },
+        { "label": "LWS Seitneigung", "kind": "steifigkeit", "axis": "abd", "direction": 0, "k1_Nm_deg": 0.32, "a1_deg": 2, "k2_Nm_deg": 2.16, "a2_deg": 20, "sourceId": "mcgill1994" },
+        { "label": "LWS Drehung", "kind": "steifigkeit", "axis": "rot", "direction": 0, "k1_Nm_deg": 0.13, "a1_deg": 2, "k2_Nm_deg": 0.64, "a2_deg": 24, "sourceId": "mcgill1994" }
+      ]
+    },
+    {
+      "name": "Brustwirbelsäule",
+      "segments": ["Thorax"],
+      "kind": "wirbelsaeule",
+      "flexionSense": 1,
+      "flex_male": 21, "flex_female": 21, "flexSourceId": "pan2018",
+      "ext_male": 13, "ext_female": 13, "extSourceId": "pan2018",
+      "abd": 26, "add": 26, "abdSourceId": "pan2018",
+      "rot": 40, "rotSourceId": "pan2018",
+      "note": "Übersicht über 45 In-vivo-Studien, nicht radiologische Messung im Stand. Lesart je Richtung ist eine Annahme (die Zusammenfassung nennt Drehung 40°, Seitneigung 26°, Beugung 21°). Keine passive Kurve für die Brustwirbelsäule gefunden: nur der Anschlag."
+    },
+    {
+      "name": "Untere Halswirbelsäule C2–T1",
+      "segments": ["Hals"],
+      "kind": "wirbelsaeule",
+      "flexionSense": 1,
+      "flex_male": 38.65, "flex_female": 38.65, "flexSourceId": "zhou2020",
+      "ext_male": 38.65, "ext_female": 38.65, "extSourceId": "zhou2020",
+      "abd": 29.55, "add": 29.55, "abdSourceId": "zhou2020",
+      "rot": 11.6, "rotSourceId": "zhou2020",
+      "note": "Gesamtumfang C2–T1 in vivo: Beugung+Streckung 77,3°, Seitneigung 59,1°, Drehung 23,2°; je Richtung die Hälfte (Aufteilung Beugung/Streckung Annahme)."
+    },
+    {
+      "name": "Kopfgelenke C0–C2",
+      "segments": ["Kopf"],
+      "kind": "wirbelsaeule",
+      "flexionSense": 1,
+      "flex_male": 10, "flex_female": 10, "flexSourceId": "zhou2020",
+      "ext_male": 10, "ext_female": 10, "extSourceId": "zhou2020",
+      "abd": 4.75, "add": 4.75, "abdSourceId": "zhou2020",
+      "rot": 38.3, "rotSourceId": "zhou2020",
+      "note": "Gesamtumfang C0–C2: Beugung+Streckung 20°, Seitneigung 9,5°, Drehung 76,6°; je Richtung die Hälfte."
+    }
+  ],
+  "coupled": [
+    {
+      "label": "M. rectus femoris (zweigelenkig)",
+      "gains": [ { "segment": "Oberschenkel", "gain_per_rad": -3.1 }, { "segment": "Unterschenkel", "gain_per_rad": 1.9 } ],
+      "offsetGain_per_rad": 3.1, "offset_deg": 24.4,
+      "moments": [ { "segment": "Oberschenkel", "factor": 1 }, { "segment": "Unterschenkel", "factor": -0.6129 } ],
+      "sourceId": "silder2007"
+    },
+    {
+      "label": "Ischiokrurale Muskeln (zweigelenkig)",
+      "gains": [ { "segment": "Oberschenkel", "gain_per_rad": 5.1 }, { "segment": "Unterschenkel", "gain_per_rad": -3.9 } ],
+      "offsetGain_per_rad": -5.1, "offset_deg": 30.8,
+      "moments": [ { "segment": "Oberschenkel", "factor": -1 }, { "segment": "Unterschenkel", "factor": 0.7647 } ],
+      "sourceId": "silder2007"
+    },
+    {
+      "label": "M. gastrocnemius (Sprunggelenk neutral)",
+      "gains": [ { "segment": "Unterschenkel", "gain_per_rad": -4.5 } ],
+      "offsetGain_per_rad": 4.5, "offset_deg": 26.0,
+      "moments": [ { "segment": "Unterschenkel", "factor": 1 } ],
+      "sourceId": "silder2007"
+    },
+    {
+      "label": "Hüftbeuger (eingelenkig)",
+      "gains": [ { "segment": "Oberschenkel", "gain_per_rad": -5.1 } ],
+      "offsetGain_per_rad": 5.1, "offset_deg": 19.5,
+      "moments": [ { "segment": "Oberschenkel", "factor": 1 } ],
+      "sourceId": "silder2007"
+    },
+    {
+      "label": "Hüftstrecker (eingelenkig)",
+      "gains": [ { "segment": "Oberschenkel", "gain_per_rad": 2.0 } ],
+      "offsetGain_per_rad": -2.0, "offset_deg": 27.3,
+      "moments": [ { "segment": "Oberschenkel", "factor": -1 } ],
+      "sourceId": "silder2007"
+    },
+    {
+      "label": "Kniebeuger (eingelenkig)",
+      "gains": [ { "segment": "Unterschenkel", "gain_per_rad": -5.8 } ],
+      "offsetGain_per_rad": 5.8, "offset_deg": 12.8,
+      "moments": [ { "segment": "Unterschenkel", "factor": 1 } ],
+      "sourceId": "silder2007"
+    },
+    {
+      "label": "Kniestrecker (eingelenkig)",
+      "gains": [ { "segment": "Unterschenkel", "gain_per_rad": 3.5 } ],
+      "offsetGain_per_rad": -3.5, "offset_deg": 101.9,
+      "moments": [ { "segment": "Unterschenkel", "factor": -1 } ],
+      "sourceId": "silder2007"
+    }
+  ],
+  "coupledNote": "Silder et al. 2007, Mittelwerte von 20 Probanden: Moment = exp(Σ gain·Winkel + offsetGain·offset), Winkel in rad (Beugung positiv), Moment in Nm, positiv = beugend. Zweigelenkige Muskeln wirken auf Hüfte und Knie (Faktor = Verhältnis der Hebel, gain Knie / gain Hüfte). Das Ragdoll hat kein Sprunggelenk: der Gastrocnemius mit Sprunggelenk in Neutralstellung (0°). Segmente ohne Seitenangabe gelten für beide Seiten (die Seite des Gelenks).",
+  "sources": [
+    { "id": "soucie2011", "citation": "Soucie JM, Wang C, Forsyth A, et al. Range of motion measurements: reference values and a database for comparison studies. Haemophilia 2011;17(3):500–507", "url": "https://doi.org/10.1111/j.1365-2516.2010.02399.x" },
+    { "id": "roaas1982", "citation": "Roaas A, Andersson GBJ. Normal range of motion of the hip, knee and ankle joints in male subjects, 30–40 years of age. Acta Orthop Scand 1982;53(2):205–208", "url": "https://actaorthop.org/actao/article/download/28654/33535/82106" },
+    { "id": "gunal1996", "citation": "Gunal I, Kose N, Erdogan O, et al. Normal range of motion of the joints of the upper extremity in male subjects, with special reference to side. J Bone Joint Surg Am 1996;78(9):1401–1404 (Werte nach Donnelly et al., Open Orthop J 2013;7:310–315, Tab. 2)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3785041/" },
+    { "id": "troke2005", "citation": "Troke M, Moore AP, Maillardet FJ, Cheek E. A normative database of lumbar spine ranges of motion. Man Ther 2005;10(3):198–206; Troke M et al. Clin Rehabil 2001;15(4):371–379", "url": "https://doi.org/10.1016/j.math.2004.10.004" },
+    { "id": "pan2018", "citation": "Pan F, Firouzabadi A, Reitmaier S, Zander T, Schmidt H. The shape and mobility of the thoracic spine in asymptomatic adults – A systematic review of in vivo studies. J Biomech 2018;78:21–35", "url": "https://doi.org/10.1016/j.jbiomech.2018.07.041" },
+    { "id": "zhou2020", "citation": "Zhou C et al. Intervertebral range of motion characteristics of normal cervical spinal segments (C0–T1) during in vivo neck motions. J Biomech 2020;98:109418 (online 2019)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC6938025" },
+    { "id": "silder2007", "citation": "Silder A, Whittington B, Heiderscheit B, Thelen DG. Identification of passive elastic joint moment-angle relationships in the lower extremity. J Biomech 2007;40(12):2628–2635 (Tab. 4)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC2020832/" },
+    { "id": "mcgill1994", "citation": "McGill S, Seguin J, Bennett G. Passive stiffness of the lumbar torso in flexion, extension, lateral bending, and axial rotation. Spine 1994;19(6):696–704 (Steifigkeit je Grad nach Tab. 3 der Metaanalyse in Med Biol Eng Comput 2022;60:2133–2157)", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9293810" }
+  ]
+}

@@ -68,6 +68,7 @@ static class Tests
         Run("Differenzialdiagnosen: eindeutige IDs, Argumente gültig, spezifisches Argument bevorzugt", Differentials);
         Run("Anatomie: body.bin vollständig lesbar, Skelett plausibel", AnatomyFileReads);
         Run("Hals: eigenes Segment zwischen Thorax und Kopf, Gelenke C7/T1 und C0/C1, Halshaut am Hals", NeckSegmentChecks);
+        Run("Gelenke: Bewegungsumfang mit Quellen, Grenzen ab Neutral-0, passive Momente (Silder 2007, McGill 1994)", JointRangeChecks);
         Run("Gewebe: jedes Anatomieteil zugeordnet, jede Zahl mit Quelle, Werte plausibel", TissueData);
         Run("Biomechanik: HIC und 3-ms-Clip an bekannten Pulsen", BiomechanicsMath);
         Run("Risikokurven: HIC 700/1000, log-logistisch bei x50", RiskCurves);
@@ -1127,6 +1128,126 @@ static class Tests
     // ------------------------------------------------------------ Unfall-Sandbox
 
     static InjuryRiskDatabaseFile Risk => Load<InjuryRiskDatabaseFile>("injury_risk.json");
+
+    static void JointRangeChecks()
+    {
+        var f = Load<JointRangeFile>("joint_ranges.json");
+        var src = new HashSet<string>(f.sources.Select(x => x.id));
+        var bytes = File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin"));
+        var data = AnatomyFile.Read(bytes, json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        // Jedes Gelenk des Ragdolls hat einen Bewegungsumfang; Beugung/Streckung immer mit Quelle
+        foreach (var sg in data.Header.segments.Where(x => x.parent != ""))
+        {
+            var e = JointRange.Entry(f, sg.name);
+            Check(e != null, "Gelenk ohne Bewegungsumfang: " + sg.name);
+            Check(src.Contains(e.flexSourceId) && src.Contains(e.extSourceId), e.name + ": Quelle Beugung/Streckung");
+            Check(e.flex_male > 0 && e.flex_female > 0 && e.ext_male >= 0 && e.abd > 0 && e.add > 0 && e.rot > 0, e.name + ": Werte");
+            Check(e.kind == "kugel" || e.kind == "scharnier" || e.kind == "wirbelsaeule", e.name + ": Art");
+            if (!string.IsNullOrEmpty(e.abdSourceId)) Check(src.Contains(e.abdSourceId), e.name + ": Quelle Abduktion");
+            if (e.passive != null) foreach (var s in e.passive) Check(src.Contains(s.sourceId) && s.k2_Nm_deg > s.k1_Nm_deg && s.a2_deg > s.a1_deg, e.name + ": " + s.label);
+        }
+        foreach (var c in f.coupled) Check(src.Contains(c.sourceId), c.label + ": Quelle");
+        var elbow = JointRange.Entry(f, "Unterarm rechts");
+        var knee = JointRange.Entry(f, "Unterschenkel links");
+        var hip = JointRange.Entry(f, "Oberschenkel rechts");
+        var shoulder = JointRange.Entry(f, "Oberarm links");
+        var lws = JointRange.Entry(f, "Abdomen");
+        // Ellbogen anatomisch (Soucie 2011): Beugung 140–155°, Überstreckung höchstens 5° — vorher ±130°
+        Check(elbow.flex_male > 140 && elbow.flex_female < 155 && elbow.ext_male <= 5 && elbow.ext_female <= 5, "Ellbogen");
+        Check(knee.ext_male <= 2 && knee.flex_male > 130, "Knie");
+
+        // Geometrie der Ausgangshaltung (Körperachsen: x rechts, y oben, z vorn)
+        double[] R = { 1, 0, 0 }, U = { 0, 1, 0 }, F = { 0, 0, 1 }, D = { 0, -1, 0 };
+        // Knie sitzend: Oberschenkel nach vorn, Unterschenkel nach unten → 90° gebeugt (Drehsinn +1)
+        var kRest = JointRange.RestHinge(F, D, R, JointRange.Sense(knee));
+        Check(Math.Abs(kRest.Flex - 90) < 1e-6, $"Knie sitzend {kRest.Flex:F1}°");
+        // Ellbogen: Oberarm hängt, Unterarm nach vorn → 90° gebeugt (Drehsinn −1); Überstreckung negativ
+        var eRest = JointRange.RestHinge(D, F, R, JointRange.Sense(elbow));
+        Check(Math.Abs(eRest.Flex - 90) < 1e-6, $"Ellbogen gebeugt {eRest.Flex:F1}°");
+        var eHyper = JointRange.RestHinge(D, new[] { 0, -1, -0.1 }, R, JointRange.Sense(elbow));
+        Check(eHyper.Flex < 0 && eHyper.Flex > -7, $"Ellbogen überstreckt {eHyper.Flex:F1}°");
+        Check(Math.Abs(JointRange.RestHinge(D, D, R, 1).Flex) < 1e-6, "gestreckt = 0");
+        // Hüfte sitzend: Oberschenkel nach vorn → 90° Beugung; Bein 20° seitlich → Abduktion +20 rechts, links gespiegelt
+        var hRest = JointRange.RestBall(F, U, F, R, 1, JointRange.Sense(hip));
+        Check(Math.Abs(hRest.Flex - 90) < 1e-6 && Math.Abs(hRest.Abd) < 1e-6, $"Hüfte sitzend {hRest.Flex:F1}°");
+        double s20 = Math.Sin(20 * Math.PI / 180), c20 = Math.Cos(20 * Math.PI / 180);
+        Check(Math.Abs(JointRange.RestBall(new[] { s20, -c20, 0 }, U, F, R, 1, -1).Abd - 20) < 1e-6, "Abduktion rechts");
+        Check(Math.Abs(JointRange.RestBall(new[] { -s20, -c20, 0 }, U, F, R, -1, -1).Abd - 20) < 1e-6, "Abduktion links");
+        Check(Math.Abs(JointRange.RestBall(new[] { 0, -c20, -s20 }, U, F, R, 1, -1).Flex + 20) < 1e-6, "Hüfte gestreckt = negativ");
+
+        // Unity-Grenzen ab Neutral-0: sitzendes Knie (86° gebeugt) — Beugung auf −X wie bisher aus der Geometrie (in Unity geprüft)
+        var kl = JointRange.UnityLimits(knee, true, new JointAngles(86, 0, 0));
+        Check(Math.Abs(kl.LowX - (knee.flex_male - 86)) < 1e-9 && Math.Abs(kl.HighX - (knee.ext_male + 86)) < 1e-9, $"Knie sitzend {kl.LowX:F1}/{kl.HighX:F1}");
+        // Ellbogen am Lenkrad (76°): Beugung +X bis 68,6°, Streckung bis 76,8° — nicht mehr 130° in beide Richtungen
+        var el = JointRange.UnityLimits(elbow, true, new JointAngles(76, 0, 0));
+        Check(Math.Abs(el.HighX - 68.6) < 0.05 && Math.Abs(el.LowX - 76.8) < 0.05, $"Ellbogen {el.LowX:F1}/{el.HighX:F1}");
+        // Knopf „Knie umkehren“ tauscht die Seiten
+        var kli = JointRange.UnityLimits(knee, true, new JointAngles(86, 0, 0), invert: true);
+        Check(kli.HighX == kl.LowX && kli.LowX == kl.HighX, "Knie umgekehrt");
+        // Schulter mit 10° Abduktion: Unity-Grenze seitlich = weitere Seite (165,7 − 10), die engere (52,5 + 10) übernimmt der Treiber
+        var sl = JointRange.UnityLimits(shoulder, true, new JointAngles(0, 10, 0));
+        Check(Math.Abs(sl.Y - 155.7) < 1e-9, $"Schulter seitlich {sl.Y:F1}");
+        // Ausgangshaltung jenseits des Umfangs: mindestens 1°
+        Check(JointRange.UnityLimits(elbow, true, new JointAngles(160, 0, 0)).HighX == 1, "mindestens 1°");
+
+        // Anatomische Stellung aus den Unity-Winkeln: Knie (Drehsinn +1) sitzend 86°, twist +86 = gestreckt
+        var ka = JointRange.Anatomical(knee, new JointAngles(86, 0, 0), 86, 0, 0, 1);
+        Check(Math.Abs(ka.Flex) < 1e-9, "Knie gestreckt");
+        Check(JointStops.Hyperextension(90, JointRange.Sense(knee), 86) == 4, "Überstreckung wie JointStops");
+        Check(Math.Abs(JointRange.Exceedance(knee, true, new JointAngles(-5, 0, 0)) - 4) < 1e-9, "Überschreitung Streckung");
+        Check(Math.Abs(JointRange.Exceedance(shoulder, true, new JointAngles(0, -60, 0)) - 7.5) < 1e-9, "Überschreitung Adduktion");
+        Check(JointRange.Exceedance(shoulder, true, new JointAngles(90, 90, 30)) == 0, "im Umfang: 0");
+
+        // Passive Momente Hüfte/Knie (Silder 2007), positiv = beugend
+        var segs = new List<string> { "Oberschenkel rechts", "Unterschenkel rechts", "Abdomen", "Oberschenkel links", "Unterschenkel links" };
+        var model = new PassiveJointModel(f, segs);
+        Check(model.Terms == 7 * 2 + 4, $"Terme {model.Terms}");
+        var ang = new JointAngles[segs.Count];
+        var mom = new JointAngles[segs.Count];
+        Func<double, double, JointAngles[]> eval = (h, k) =>
+        {
+            ang[0] = new JointAngles(h, 0, 0); ang[1] = new JointAngles(k, 0, 0);
+            model.Evaluate(ang, mom);
+            return mom;
+        };
+        // Stehen (Hüfte, Knie 0): Knie wird gebeugt (Gastrocnemius, Kniebeuger), 5–15 Nm
+        double k0 = eval(0, 0)[1].Flex;
+        Check(k0 > 5 && k0 < 15, $"Knie gestreckt {k0:F1} Nm");
+        // Hüfte am Ende der Streckung (−17,4°): Hüftbeuger und Rectus femoris ziehen nach vorn, 20–60 Nm
+        double hExt = eval(-17.4, 0)[0].Flex;
+        Check(hExt > 20 && hExt < 60, $"Hüfte gestreckt {hExt:F1} Nm");
+        // Knie 130° gebeugt: Kniestrecker und Rectus femoris strecken
+        Check(eval(0, 130)[1].Flex < -5, $"Knie gebeugt {mom[1].Flex:F1} Nm");
+        // Hüfte 60° bei gestrecktem Knie (Ischiokrurale gedehnt) streckt stärker als bei 90° gebeugtem Knie
+        double slr = eval(60, 0)[0].Flex, bent = eval(60, 90)[0].Flex;
+        Check(slr < bent && slr < -10, $"Hüfte 60°: Knie gestreckt {slr:F1}, gebeugt {bent:F1} Nm");
+        // Linke Seite unabhängig, gleich gerechnet
+        ang[3] = new JointAngles(-17.4, 0, 0); ang[4] = new JointAngles(0, 0, 0);
+        model.Evaluate(ang, mom);
+        Check(Math.Abs(mom[3].Flex - hExt) < 1e-9, "links wie rechts");
+        // Begrenzung: stetig, oberhalb linear
+        Check(Math.Abs(JointRange.CappedExp(Math.Log(100) - 1e-9, 100) - JointRange.CappedExp(Math.Log(100) + 1e-9, 100)) < 1e-5, "Begrenzung stetig");
+        Check(JointRange.CappedExp(Math.Log(100) + 2, 100) == 300, "oberhalb linear");
+
+        // LWS (McGill 1994): Rückstellmoment gegen die Auslenkung, Steifigkeit wie gemessen
+        var flexS = lws.passive.First(p => p.axis == "flex" && p.direction == 1);
+        double m16 = JointRange.StiffnessMoment(flexS, 16);
+        Check(m16 < -8 && m16 > -14, $"LWS Beugung 16°: {m16:F1} Nm");
+        double kAt = (JointRange.StiffnessMoment(flexS, 2.01) - JointRange.StiffnessMoment(flexS, 1.99)) / 0.02;
+        Check(Math.Abs(kAt + 0.29) < 1e-3, $"Steifigkeit bei 2°: {-kAt:F3} Nm/°");
+        Check(JointRange.StiffnessMoment(flexS, -10) == 0, "Beugekurve wirkt nicht bei Streckung");
+        var lat = lws.passive.First(p => p.axis == "abd");
+        Check(JointRange.StiffnessMoment(lat, 10) == -JointRange.StiffnessMoment(lat, -10), "Seitneigung symmetrisch");
+        double k30 = (JointRange.StiffnessMoment(lat, 30.01) - JointRange.StiffnessMoment(lat, 29.99)) / 0.02;
+        Check(Math.Abs(k30 + lat.k2_Nm_deg) < 1e-6, "jenseits der Messung linear");
+        ang[2] = new JointAngles(16, 0, 0);
+        model.Evaluate(ang, mom);
+        Check(Math.Abs(mom[2].Flex - m16) < 1e-9, "Modell rechnet LWS-Kurve");
+    }
 
     static void NeckSegmentChecks()
     {

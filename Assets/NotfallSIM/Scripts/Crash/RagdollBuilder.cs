@@ -28,6 +28,8 @@ namespace NotfallSIM.Crash
         /// Kalkaneus/Pilon- und Wirbelkörperbrüche.</summary>
         public ConfigurableJoint KneeJointRight, KneeJointLeft, LumbarJoint;
         public ConfigurableJoint ShoulderJointRight, ShoulderJointLeft;   // Überdehnung → Luxation (JointStops)
+        /// <summary>Passive Gelenkmomente und engere Seitwärtsanschläge (joint_ranges.json); vor jedem Physikschritt Apply().</summary>
+        public PassiveJointDriver Passive;
         public Transform Body => Root.transform;
         /// <summary>Für die Risiko-Heatmap: je Segment ein einfärbbarer Körper (beim anatomischen Ragdoll anfangs unsichtbar).</summary>
         public readonly Dictionary<string, Renderer> Heat = new Dictionary<string, Renderer>();
@@ -243,26 +245,27 @@ namespace NotfallSIM.Crash
             rd.HandTipRight = bones[fr].TransformPoint((AnatomyBuilder.V(h.segments[fr].end) - AnatomyBuilder.V(h.segments[fr].joint)) * k);
             rd.HandTipLeft = bones[fl].TransformPoint((AnatomyBuilder.V(h.segments[fl].end) - AnatomyBuilder.V(h.segments[fl].joint)) * k);
 
-            // Gelenke: Anker am Segmentursprung, Beugeachse = Querachse des Körpers
+            // Gelenke: Anker am Segmentursprung, Beugeachse = Querachse des Körpers. Grenzen aus dem Bewegungsumfang
+            // (joint_ranges.json) ab der anatomischen Stellung beim Anlegen; ohne Datei die festen Werte unten
+            var ranges = LoadJointRanges();
             for (int i = 0; i < n; i++)
             {
                 var s = h.segments[i];
                 if (string.IsNullOrEmpty(s.parent)) continue;
                 var parent = rbs[data.SegmentIndex(s.parent)];
                 ConfigurableJoint j;
-                // Halswirbelsäule in zwei Gelenken (Bewegungsumfang in vivo, Zhou 2019, je Richtung die Hälfte des Gesamtumfangs):
-                // oberes Gelenk C0/C1 = Kopfgelenke C0–C2 (Beugung/Streckung 20°, Seitneigung 9,5°, Drehung 76,6° gesamt),
-                // unteres C7/T1 = C2–T1 (77,3°, 59,1°, 23,2°). Kräfte am oberen Gelenk = Hinterhauptskondylen wie die obere
-                // Halsmessdose des Hybrid III (Nij).
+                // Halswirbelsäule in zwei Gelenken: oberes Gelenk C0/C1 = Kopfgelenke C0–C2, unteres C7/T1 = C2–T1
+                // (Bewegungsumfang in joint_ranges.json, die Zahlen hier gelten nur ohne Datei). Kräfte am oberen Gelenk =
+                // Hinterhauptskondylen wie die obere Halsmessdose des Hybrid III (Nij).
                 if (s.name == "Kopf" && h.segments[data.SegmentIndex(s.parent)].name == "Hals")
-                    j = rd.NeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 10f, 10f, 4.75f, 38.3f, 60);
-                else if (s.name == "Hals") j = rd.LowerNeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 38.65f, 38.65f, 29.55f, 11.6f, 60);
-                else if (s.name == "Kopf") j = rd.NeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 45, 45, 40, 30, 60);
-                else if (s.name == "Abdomen" || s.name == "Thorax") j = Joint(rbs[i], parent, rbs[i].position, T, 25, 25, 20, 20, 300);
-                else if (s.name.StartsWith("Oberarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 100, 100, 80, 80, 20);
-                else if (s.name.StartsWith("Unterarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 130, 130, 10, 10, 10);
-                else if (s.name.StartsWith("Oberschenkel")) j = Joint(rbs[i], parent, rbs[i].position, T, 100, 100, 30, 40, 40);
-                else j = Joint(rbs[i], parent, rbs[i].position, T, invertKneeFlexion ? 140 : 5, invertKneeFlexion ? 5 : 140, 5, 5, 30, hingeFromStraight: true);
+                    j = rd.NeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 10f, 10f, 4.75f, 38.3f, 60, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name == "Hals") j = rd.LowerNeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 38.65f, 38.65f, 29.55f, 11.6f, 60, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name == "Kopf") j = rd.NeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 45, 45, 40, 30, 60, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name == "Abdomen" || s.name == "Thorax") j = Joint(rbs[i], parent, rbs[i].position, T, 25, 25, 20, 20, 300, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name.StartsWith("Oberarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 100, 100, 80, 80, 20, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name.StartsWith("Unterarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 130, 130, 10, 10, 10, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name.StartsWith("Oberschenkel")) j = Joint(rbs[i], parent, rbs[i].position, T, 100, 100, 30, 40, 40, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else j = Joint(rbs[i], parent, rbs[i].position, T, invertKneeFlexion ? 140 : 5, invertKneeFlexion ? 5 : 140, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
                 if (s.name == "Oberschenkel rechts") rd.HipJointRight = j;
                 if (s.name == "Unterschenkel rechts") rd.KneeJointRight = j;
                 if (s.name == "Unterschenkel links") rd.KneeJointLeft = j;
@@ -306,6 +309,7 @@ namespace NotfallSIM.Crash
             // Haut-Shader (Streuung, Poren) auch am Ragdoll — er zeigt die Hautschäden (SkinDamage) schon während der Wiedergabe
             rd.Skin = AnatomyBuilder.BuildSkinForBones(T, bones, k, AnatomyBuilder.SkinMaterial(new Color(0.86f, 0.67f, 0.55f)), CrashPhysics.Mat(new Color(0.12f, 0.15f, 0.22f)),
                                                        Core.BodyComposition.Bmi(mass_kg, H * 100), male);
+            rd.Passive = PassiveJointDriver.Create(rd, ranges);
             return rd;
         }
 
@@ -389,20 +393,22 @@ namespace NotfallSIM.Crash
             var usR = Capsule(rd, "Unterschenkel rechts", "Unterschenkel rechts", P(kneeR), P(footR), 0.03f * H, m[7] * mass_kg);
             var usL = Capsule(rd, "Unterschenkel links", "Unterschenkel links", P(kneeL), P(footL), 0.03f * H, m[7] * mass_kg);
 
-            // ---- Gelenke (Winkel in Grad; X = Beugung um die Querachse des Körpers)
-            rd.LumbarJoint = Joint(abdomen, becken, P(new Vector3(0, pelvisTop, 0)), T, 25, 25, 20, 20, 300);
-            Joint(thorax, abdomen, P(new Vector3(0, abdomenTop, 0)), T, 25, 25, 20, 20, 300);
-            rd.NeckJoint = Joint(kopf, thorax, P(new Vector3(0, shoulderY + 0.02f * H, 0)), T, 45, 45, 40, 30, 60);
-            rd.ShoulderJointRight = Joint(oaR, thorax, P(shR), T, 100, 100, 80, 80, 20);
-            rd.ShoulderJointLeft = Joint(oaL, thorax, P(shL), T, 100, 100, 80, 80, 20);
-            Joint(uaR, oaR, P(elbowR), T, 130, 130, 10, 10, 10);
-            Joint(uaL, oaL, P(elbowL), T, 130, 130, 10, 10, 10);
-            rd.HipJointRight = Joint(osR, becken, P(hipR), T, 100, 100, 30, 40, 40);
-            Joint(osL, becken, P(hipL), T, 100, 100, 30, 40, 40);
+            // ---- Gelenke (Winkel in Grad; X = Beugung um die Querachse des Körpers; Bewegungsumfang aus joint_ranges.json)
+            var ranges = LoadJointRanges();
+            rd.LumbarJoint = Joint(abdomen, becken, P(new Vector3(0, pelvisTop, 0)), T, 25, 25, 20, 20, 300, range: JointRange.Entry(ranges, "Abdomen"), male: male, invert: invertKneeFlexion, segment: "Abdomen");
+            Joint(thorax, abdomen, P(new Vector3(0, abdomenTop, 0)), T, 25, 25, 20, 20, 300, range: JointRange.Entry(ranges, "Thorax"), male: male, invert: invertKneeFlexion, segment: "Thorax");
+            rd.NeckJoint = Joint(kopf, thorax, P(new Vector3(0, shoulderY + 0.02f * H, 0)), T, 45, 45, 40, 30, 60, range: JointRange.Entry(ranges, "Kopf"), male: male, invert: invertKneeFlexion, segment: "Kopf");
+            rd.ShoulderJointRight = Joint(oaR, thorax, P(shR), T, 100, 100, 80, 80, 20, range: JointRange.Entry(ranges, "Oberarm rechts"), male: male, invert: invertKneeFlexion, segment: "Oberarm rechts");
+            rd.ShoulderJointLeft = Joint(oaL, thorax, P(shL), T, 100, 100, 80, 80, 20, range: JointRange.Entry(ranges, "Oberarm links"), male: male, invert: invertKneeFlexion, segment: "Oberarm links");
+            Joint(uaR, oaR, P(elbowR), T, 130, 130, 10, 10, 10, range: JointRange.Entry(ranges, "Unterarm rechts"), male: male, invert: invertKneeFlexion, segment: "Unterarm rechts");
+            Joint(uaL, oaL, P(elbowL), T, 130, 130, 10, 10, 10, range: JointRange.Entry(ranges, "Unterarm links"), male: male, invert: invertKneeFlexion, segment: "Unterarm links");
+            rd.HipJointRight = Joint(osR, becken, P(hipR), T, 100, 100, 30, 40, 40, range: JointRange.Entry(ranges, "Oberschenkel rechts"), male: male, invert: invertKneeFlexion, segment: "Oberschenkel rechts");
+            Joint(osL, becken, P(hipL), T, 100, 100, 30, 40, 40, range: JointRange.Entry(ranges, "Oberschenkel links"), male: male, invert: invertKneeFlexion, segment: "Oberschenkel links");
             float kneeLow = invertKneeFlexion ? 140 : 5, kneeHigh = invertKneeFlexion ? 5 : 140;
-            rd.KneeJointRight = Joint(usR, osR, P(kneeR), T, kneeLow, kneeHigh, 5, 5, 30, hingeFromStraight: true);
-            rd.KneeJointLeft = Joint(usL, osL, P(kneeL), T, kneeLow, kneeHigh, 5, 5, 30, hingeFromStraight: true);
+            rd.KneeJointRight = Joint(usR, osR, P(kneeR), T, kneeLow, kneeHigh, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, "Unterschenkel rechts"), male: male, invert: invertKneeFlexion, segment: "Unterschenkel rechts");
+            rd.KneeJointLeft = Joint(usL, osL, P(kneeL), T, kneeLow, kneeHigh, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, "Unterschenkel links"), male: male, invert: invertKneeFlexion, segment: "Unterschenkel links");
             AddSternum(rd, thorax, T, H, (shoulderY + 0.015f * H - abdomenTop));
+            rd.Passive = PassiveJointDriver.Create(rd, ranges);
             return rd;
         }
 
@@ -490,6 +496,21 @@ namespace NotfallSIM.Crash
             return rb;
         }
 
+        static JointRangeFile _ranges;
+        static bool _rangesTried;
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetRanges() { _ranges = null; _rangesTried = false; }
+
+        /// <summary>Bewegungsumfang und passive Momente (joint_ranges.json); null ohne Datei — dann die festen Grenzen.</summary>
+        public static JointRangeFile LoadJointRanges()
+        {
+            if (_ranges != null || _rangesTried) return _ranges;
+            _rangesTried = true;
+            string path = System.IO.Path.Combine(Data.InjuryDatabase.Root, "joint_ranges.json");
+            if (!System.IO.File.Exists(path)) { Debug.LogWarning("[Ragdoll] joint_ranges.json fehlt — feste Gelenkgrenzen, keine passiven Momente."); return null; }
+            return _ranges = JsonUtility.FromJson<JointRangeFile>(System.IO.File.ReadAllText(path));
+        }
+
         /// <summary>ConfigurableJoint mit Grenzen in Grad und leichtem „Muskeltonus“ (hält die Ausgangshaltung).</summary>
         /// <summary>Eigenfrequenz des weichen Gelenkanschlags (rad/s), siehe <see cref="Joint"/>.</summary>
         public const float StopFrequency_rad_s = 100f;
@@ -497,11 +518,39 @@ namespace NotfallSIM.Crash
         /// <param name="hingeFromStraight">Knie: Grenzen gelten ab gestrecktem Bein, nicht ab der Haltung beim Anlegen. Sitzende
         /// werden gebeugt angelegt (≈ 86°); vorher lag dort die große Grenze (140°) auf der Streckseite, das Knie konnte also
         /// über 50° überstrecken.</param>
+        /// <param name="range">Bewegungsumfang (joint_ranges.json): Grenzen ab der anatomischen Stellung beim Anlegen statt der
+        /// festen Werte; <paramref name="invert"/> („Knie umkehren“) gilt nur für das Knie.</param>
         static ConfigurableJoint Joint(Rigidbody child, Rigidbody parent, Vector3 worldAnchor, Transform body,
-                          float lowX, float highX, float swingY, float swingZ, float tone, bool hingeFromStraight = false)
+                          float lowX, float highX, float swingY, float swingZ, float tone, bool hingeFromStraight = false,
+                          JointRangeEntry range = null, bool male = true, bool invert = false, string segment = null)
         {
             // Beugung beim Anlegen: Winkel zwischen Eltern- und Kindachse (0 = gestreckt), Vorzeichen um die Beugeachse
             float flexAtRest = 0; int extensionSign = lowX < highX ? -1 : 1;
+            JointAngles rest = default(JointAngles);
+            bool kneeInvert = invert && segment != null && segment.StartsWith("Unterschenkel");
+            if (range != null)
+            {
+                // Anatomische Stellung beim Anlegen (Neutral-0): Scharnier aus dem Winkel der Segmentachsen, Kugelgelenk aus der
+                // Kindachse gegenüber der Längsachse des Elternsegments, Wirbelsäule aus der Drehung gegenüber der aufrechten
+                // Ruhelage des Modells (dort sind alle Segmentrahmen gleich ausgerichtet)
+                int sense = JointRange.Sense(range, kneeInvert), side = JointRange.Side(segment);
+                System.Func<Vector3, double[]> D = v => new double[] { v.x, v.y, v.z };
+                Vector3 pa = worldAnchor - parent.worldCenterOfMass, ca = child.worldCenterOfMass - worldAnchor;
+                if (range.kind == "scharnier") rest = JointRange.RestHinge(D(pa), D(ca), D(body.right), sense);
+                else if (range.kind == "kugel") rest = JointRange.RestBall(D(ca), D(parent.transform.up), D(parent.transform.forward), D(parent.transform.right), side, sense);
+                else
+                {
+                    var q = Quaternion.Inverse(parent.rotation) * child.rotation;
+                    Vector3 ax = child.transform.InverseTransformDirection(body.right), sec = child.transform.InverseTransformDirection(body.forward);
+                    JointStops.RotationVector(q.x, q.y, q.z, q.w, out double rx, out double ry, out double rz);
+                    JointStops.Components(rx, ry, rz, D(ax), D(sec), out double tw, out double sy, out double sz);
+                    rest = JointRange.RestSpine(tw, sy, sz, sense);
+                }
+                var lim = JointRange.UnityLimits(range, male, rest, kneeInvert);
+                lowX = (float)lim.LowX; highX = (float)lim.HighX; swingY = (float)lim.Y; swingZ = (float)lim.Z;
+                flexAtRest = (float)rest.Flex; extensionSign = sense;
+                hingeFromStraight = false;
+            }
             if (hingeFromStraight)
             {
                 Vector3 pa = worldAnchor - parent.worldCenterOfMass, ca = child.worldCenterOfMass - worldAnchor;
@@ -549,6 +598,11 @@ namespace NotfallSIM.Crash
             var jr = child.gameObject.AddComponent<JointRest>();
             jr.Rest = Quaternion.Inverse(parent.rotation) * child.rotation;
             jr.FlexAtRest_deg = flexAtRest; jr.ExtensionSign = extensionSign;
+            if (range != null)
+            {
+                jr.Range = range; jr.Male = male; jr.Segment = segment; jr.Side = JointRange.Side(segment); jr.Invert = kneeInvert;
+                jr.RestAngles = rest; jr.UnityY = swingY; jr.StopK = kStop; jr.StopC = cStop;
+            }
             return j;
         }
     }

@@ -286,8 +286,14 @@ namespace NotfallSIM.Crash
             return r == null ? 0 : JointStops.Hyperextension(tw, r.ExtensionSign, r.FlexAtRest_deg);
         }
 
-        static double Exceed(ConfigurableJoint j, double tw, double sy, double sz) =>
-            JointStops.Exceedance(tw, sy, sz, -j.lowAngularXLimit.limit, j.highAngularXLimit.limit, j.angularYLimit.limit, j.angularZLimit.limit);
+        /// <summary>Überschreitung des Bewegungsumfangs: anatomisch (joint_ranges.json, beide Seiten getrennt), ohne Datei gegen die
+        /// Unity-Grenzen.</summary>
+        static double Exceed(ConfigurableJoint j, double tw, double sy, double sz)
+        {
+            var r = j.GetComponent<JointRest>();
+            if (r != null && r.Range != null) return JointRange.Exceedance(r.Range, r.Male, r.Anatomical(tw, sy, sz));
+            return JointStops.Exceedance(tw, sy, sz, -j.lowAngularXLimit.limit, j.highAngularXLimit.limit, j.angularYLimit.limit, j.angularZLimit.limit);
+        }
 
         /// <summary>Beugung und Seitendrehungen (Grad) des Gelenks gegenüber seiner Bezugslage (<see cref="JointRest"/>).</summary>
         bool Angles(ConfigurableJoint j, out double twist, out double swingY, out double swingZ)

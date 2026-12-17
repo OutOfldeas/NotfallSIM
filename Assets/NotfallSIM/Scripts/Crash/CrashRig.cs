@@ -713,6 +713,7 @@ namespace NotfallSIM.Crash
                                 float sp = vel.magnitude;
                                 if (sp > 0.01f) rb.AddForce(-vel / sp * 9.81f * (sp / vt) * (sp / vt), ForceMode.Acceleration);
                             }
+                        Ragdoll.Passive?.Apply();   // passive Gelenkmomente (nur freie Körper, z. B. im Fall)
                         SoftContact.StepDt = da;
                         Physics.Simulate(da);
                         if (ta - lastFrame >= recordInterval_s - 1e-6f) { RecordFrame(ta); lastFrame = ta; }
@@ -750,6 +751,7 @@ namespace NotfallSIM.Crash
                     // Reihenfolge wie früher in FixedUpdate: Antrieb, Muskeln, Messung des letzten Schritts, dann Physik
                     drive?.Invoke(t, dt);
                     muscles?.Apply(t);
+                    Ragdoll.Passive?.Apply();
                     foreach (var s in Ragdoll.Sensors) s.Step(dt);
                     if (beltShoulder) ShoulderBeltImpulse_Ns += beltShoulder.currentForce.magnitude * dt;
                     if (beltRibs) ShoulderBeltImpulse_Ns += beltRibs.currentForce.magnitude * dt;

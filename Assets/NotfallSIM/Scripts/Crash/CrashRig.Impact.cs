@@ -258,6 +258,7 @@ namespace NotfallSIM.Crash
                         abdF.Add(fa);
                     }
                     Penetrations?.Step(dt);
+                    Ragdoll.Passive?.Apply();
                     Physics.Simulate(dt);
                     Penetrations?.ProcessRequests();
                     t += dt;
