@@ -33,6 +33,7 @@ mcs -nologo -warnaserror- \
     $SCRIPTS/Anatomy/BoneFracture.cs \
     $SCRIPTS/Anatomy/StabChannel.cs \
     $SCRIPTS/Anatomy/WoundSite.cs \
+    $SCRIPTS/Anatomy/SkinCut.cs \
     $SCRIPTS/Crash/InjuryRisk.cs \
     $SCRIPTS/Crash/OrganMechanics.cs \
     $SCRIPTS/Crash/MuscleTone.cs \

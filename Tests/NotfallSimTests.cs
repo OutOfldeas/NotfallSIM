@@ -101,6 +101,7 @@ static class Tests
         Run("Zielen auf die Haut (Strahl gegen Dreiecksnetz)", MeshPickChecks);
         Run("Stichkanal: getroffene Strukturen aus dem Anatomiemodell", StabChannelChecks);
         Run("Wundort aus dem Einstich: Zwischenrippenraum, Orientierungslinie, Bauchregion, Oberschenkel", WoundSiteChecks);
+        Run("Hautschnitt: Haut geöffnet, Ränder klaffen, Wundwände mit Schichten", SkinCutChecks);
         Run("Gelenkanschläge: Winkel aus der Drehung, Überschreitung, Überstreckung; Risiko Knie/Schulter", JointStopChecks);
         Run("Verformbares Fahrzeug in allen Modi: Dellen aus dem Knautschweg (Seite, Front, Haube), Seitenaufprall zweier Gerüste", SoftImpactChecks);
         Run("Motorrad: Gabel, Nicken über das Vorderrad, PKW-Delle in Reihe; ISO-13232-Konfigurationen", MotorcycleChecks);
@@ -1963,6 +1964,124 @@ static class Tests
         for (int i = 0; i < mesh.Count; i++) { frontMax = Math.Max(frontMax, mesh.V[3 * i + 2]); rearMin = Math.Min(rearMin, mesh.V[3 * i + 2]); }
         double len = frontMax - rearMin;
         Check(frontMax < c56.Body.WallZ + 0.05 && len < pkw.length_m - 0.35 && len > pkw.length_m - 0.9, $"Haut: Fahrzeug nach 56 km/h {len:0.00} m lang (vorher {pkw.length_m:0.00} m), nichts ragt durch die Wand");
+    }
+
+    static void SkinCutChecks()
+    {
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        var skin = data.Meshes[0];
+        Func<float[], float[], float[]> toSkin = (o, d) =>
+        {
+            NotfallSIM.Crash.MeshPick.Raycast(skin.Positions, skin.Indices, o[0], o[1], o[2], d[0], d[1], d[2], out double t, out _, out _, out _, out _);
+            return new[] { o[0] + d[0] * (float)t, o[1] + d[1] * (float)t, o[2] + d[2] * (float)t };
+        };
+        // Schnitt 8 cm senkrecht am linken Oberbauch, 3 cm tief
+        float zIn = data.Meshes.First(m => m.Info.name == "second lumbar vertebra").Positions.Where((v, i) => i % 3 == 2).Average() + 0.05f;
+        var a = toSkin(new[] { -0.07f, 0.26f, zIn }, new[] { 0f, 0f, 1f });
+        var b = toSkin(new[] { -0.07f, 0.18f, zIn }, new[] { 0f, 0f, 1f });
+        var spec = new SkinCutSpec { Start = a, End = b, Inside = new[] { -0.07f, 0.22f, zIn }, Depth_m = 0.03 };
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var r = SkinCut.Apply(skin, spec, SkinCut.SubcutisFromModel(data));
+        Console.WriteLine($"        Schnitt {r?.Length_m * 100:F1} cm: {r?.CutVertices} Ecken gedoppelt, {r?.WallTriangles} Wanddreiecke, {sw.ElapsedMilliseconds} ms");
+        Check(r != null && r.CutVertices >= 6 && r.WallTriangles > 20, "Schnitt erzeugt offene Ränder und Wundwände");
+        var md = r.Mesh;
+        int n0 = skin.Positions.Length / 3, n = md.Positions.Length / 3;
+        Check(md.Bones.Length == 2 * n && md.Weight0.Length == n && md.BlendShapes.All(x => x.Length == 3 * n), "Gewichte und Blendshapes für alle Ecken");
+        Check(md.Bones.All(x => x < data.Header.segments.Length), "Segmentindizes gültig");
+        Check(md.Info.submeshes.Length == 3 && md.Info.submeshes.Sum() == md.Indices.Length && md.Indices.All(i => i >= 0 && i < n), "drei Teilnetze (Haut, Unterhose, Wundwand), Indizes gültig");
+
+        // Randkanten der Haut (Teilnetz 0+1): vorher keine/wenige, nachher eine Schleife entlang des Schnitts (≈ 2 × Länge)
+        Func<int[], int, int, Dictionary<long, int>> edges = (idx, from, count) =>
+        {
+            var e = new Dictionary<long, int>();
+            for (int k = from; k + 2 < from + count; k += 3)
+                for (int j = 0; j < 3; j++)
+                {
+                    int p = idx[k + j], q = idx[k + (j + 1) % 3];
+                    long key = p < q ? ((long)p << 32) | (uint)q : ((long)q << 32) | (uint)p;
+                    e[key] = e.TryGetValue(key, out int c) ? c + 1 : 1;
+                }
+            return e;
+        };
+        int skinCount = md.Info.submeshes[0] + md.Info.submeshes[1];
+        var before = edges(skin.Indices, 0, skin.Indices.Length).Count(kv => kv.Value == 1);
+        var after = edges(md.Indices, 0, skinCount).Where(kv => kv.Value == 1).ToList();
+        double openLen = after.Sum(kv => { int p = (int)(kv.Key >> 32), q = (int)(kv.Key & 0xffffffff);
+            double dx = md.Positions[3 * p] - md.Positions[3 * q], dy = md.Positions[3 * p + 1] - md.Positions[3 * q + 1], dz = md.Positions[3 * p + 2] - md.Positions[3 * q + 2];
+            return Math.Sqrt(dx * dx + dy * dy + dz * dz); });
+        Console.WriteLine($"        Randkanten vorher {before}, nachher {after.Count} (Länge {openLen * 100:F1} cm)");
+        Check(after.Count > before && openLen > 1.6 * r.Length_m && openLen < 3.0 * r.Length_m, "Haut entlang des Schnitts offen (Randlänge ≈ 2 × Schnitt)");
+
+        // Klaffen in der Mitte: Abstand gegenüberliegender Randecken nahe t = 0,5
+        var mid = new[] { (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 };
+        var rim = after.SelectMany(kv => new[] { (int)(kv.Key >> 32), (int)(kv.Key & 0xffffffff) }).Distinct()
+                       .Where(i => Math.Abs(md.Positions[3 * i + 1] - mid[1]) < 0.006).ToList();
+        double gap = 0;
+        foreach (var i in rim) foreach (var j in rim) gap = Math.Max(gap, Math.Abs(md.Positions[3 * i] - md.Positions[3 * j]));
+        double expect = 2 * SkinCut.DefaultGape(r.Length_m);
+        Console.WriteLine($"        Öffnung in der Mitte {gap * 1000:F1} mm (erwartet ≈ {expect * 1000:F1} mm)");
+        Check(gap > 0.7 * expect && gap < 1.4 * expect, "Wundränder klaffen in der Mitte wie vorgegeben");
+
+        // Haut weiter als 6 cm vom Schnitt und auf der Rückseite unverändert
+        int moved = 0;
+        for (int i = 0; i < n0; i++)
+        {
+            double dy = Math.Max(0, Math.Max(skin.Positions[3 * i + 1] - a[1], b[1] - skin.Positions[3 * i + 1]));
+            double dx = skin.Positions[3 * i] - a[0], dz = skin.Positions[3 * i + 2] - a[2];
+            if (Math.Sqrt(dx * dx + dz * dz + dy * dy) < 0.06) continue;
+            if (Math.Abs(md.Positions[3 * i] - skin.Positions[3 * i]) + Math.Abs(md.Positions[3 * i + 1] - skin.Positions[3 * i + 1]) + Math.Abs(md.Positions[3 * i + 2] - skin.Positions[3 * i + 2]) > 1e-7) moved++;
+        }
+        Check(moved == 0, $"Haut außerhalb von 6 cm unverändert ({moved} verschoben)");
+
+        // Wundwände: Tiefe bis zur Schnitttiefe, Fettdicke plausibel (Bauchwand: Haut + Fett 0,5–5 cm im Modell)
+        var depths = r.WallDepth.Where(x => x >= 0).ToList();
+        var subs = r.Subcutis.Where(x => x > 0).ToList();
+        Console.WriteLine($"        Wand: Tiefe bis {depths.Max() * 1000:F0} mm, Haut+Fett {subs.Min() * 1000:F0}–{subs.Max() * 1000:F0} mm");
+        Check(Math.Abs(depths.Max() - 0.03) < 0.002, "Wundgrund in der Schnitttiefe");
+        Check(subs.Min() >= 0.003 && subs.Max() < 0.06, "Dicke Haut + Fett aus dem Modell plausibel");
+
+        // zweiter Schnitt rechts: Wände des ersten bleiben erhalten, Werte werden mitgeführt
+        var a2 = toSkin(new[] { 0.07f, 0.26f, zIn }, new[] { 0f, 0f, 1f });
+        var b2 = toSkin(new[] { 0.09f, 0.19f, zIn }, new[] { 0f, 0f, 1f });
+        var r2 = SkinCut.Apply(md, new SkinCutSpec { Start = a2, End = b2, Inside = new[] { 0.08f, 0.22f, zIn }, Depth_m = 0.015 },
+                               SkinCut.SubcutisFromModel(data), r.WallDepth, r.Subcutis);
+        Check(r2 != null && r2.Mesh.Info.submeshes[2] == md.Info.submeshes[2] + 3 * r2.WallTriangles, "zweiter Schnitt: Wundwände beider Schnitte");
+        Check(r2.WallDepth.Count(x => x >= 0) == r.WallDepth.Count(x => x >= 0) + (r2.Mesh.Positions.Length / 3 - md.Positions.Length / 3 - (r2.Mesh.Positions.Length / 3 - md.Positions.Length / 3 - r2.WallDepth.Skip(md.Positions.Length / 3).Count(x => x >= 0))),
+              "Tiefenwerte der alten Wände mitgeführt");
+        Check(Enumerable.Range(0, md.Positions.Length / 3).Where(i => r.WallDepth[i] >= 0).All(i => r2.WallDepth[i] == r.WallDepth[i]), "alte Wandecken unverändert");
+
+        // Querschnitt über die Vorderseite des rechten Oberschenkels: der linke Oberschenkel bleibt unberührt
+        var hip = data.Header.joints.First(j => j.name == "Hüfte rechts").pos; var knee = data.Header.joints.First(j => j.name == "Knie rechts").pos;
+        float ty = hip[1] + (knee[1] - hip[1]) * 0.45f, tx = hip[0] + (knee[0] - hip[0]) * 0.45f;
+        var c1 = toSkin(new[] { tx - 0.025f, ty, 0f }, new[] { 0f, 0f, 1f });
+        var c2 = toSkin(new[] { tx + 0.03f, ty - 0.01f, 0f }, new[] { 0f, 0f, 1f });
+        var r3 = SkinCut.Apply(skin, new SkinCutSpec { Start = c1, End = c2, Inside = new[] { tx, ty, 0f }, Depth_m = 0.02 }, SkinCut.SubcutisFromModel(data));
+        int movedLeft = 0;
+        for (int i = 0; i < n0; i++)
+            if (skin.Positions[3 * i] < 0 && Math.Abs(r3.Mesh.Positions[3 * i] - skin.Positions[3 * i]) + Math.Abs(r3.Mesh.Positions[3 * i + 1] - skin.Positions[3 * i + 1]) + Math.Abs(r3.Mesh.Positions[3 * i + 2] - skin.Positions[3 * i + 2]) > 1e-7) movedLeft++;
+        Console.WriteLine($"        Oberschenkel: {r3?.CutVertices} Ecken gedoppelt, {r3?.WallTriangles} Wanddreiecke, Haut+Fett {r3.Subcutis.Where(x => x > 0).DefaultIfEmpty(0).Min() * 1000:F0}–{r3.Subcutis.Max() * 1000:F0} mm, links verschoben {movedLeft}");
+        Check(r3 != null && r3.CutVertices >= 3 && movedLeft == 0, "Oberschenkel geschnitten, anderes Bein unberührt");
+
+        // für die Sichtprüfung
+        var dump = Environment.GetEnvironmentVariable("NOTFALLSIM_DUMP");
+        if (!string.IsNullOrEmpty(dump))
+            using (var w = new StreamWriter(dump))
+            {
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                for (int i = 0; i < n; i++) w.WriteLine(string.Format(ci, "v {0} {1} {2} {3}", md.Positions[3 * i], md.Positions[3 * i + 1], md.Positions[3 * i + 2], r.WallDepth[i]));
+                int o = 0;
+                for (int s = 0; s < 3; s++)
+                {
+                    w.WriteLine($"g sub{s}");
+                    for (int k = o; k + 2 < o + md.Info.submeshes[s]; k += 3) w.WriteLine($"f {md.Indices[k] + 1} {md.Indices[k + 1] + 1} {md.Indices[k + 2] + 1}");
+                    o += md.Info.submeshes[s];
+                }
+                for (int i = 0; i < n; i++) if (r.Subcutis[i] > 0) w.WriteLine(string.Format(ci, "# sub {0} {1}", i, r.Subcutis[i]));
+            }
     }
 
     static void WoundSiteChecks()

@@ -1,0 +1,348 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace NotfallSIM.Anatomy
+{
+    /// <summary>Ein Schnitt durch die Haut (Modellkoordinaten der Ruhelage).</summary>
+    public class SkinCutSpec
+    {
+        public float[] Start, End;        // Schnittlinie auf der Haut
+        public float[] Inside;           // Punkt unter der Haut (gibt die Richtung nach innen), darf null sein
+        public double Depth_m;           // Schnitttiefe unter der Hautoberfläche (Mitte der Wunde)
+        /// <summary>Halbe Öffnung der Wunde in der Mitte (m). Negativ = aus der Länge (<see cref="SkinCut.DefaultGape"/>).</summary>
+        public double HalfGape_m = -1;
+    }
+
+    /// <summary>Ergebnis: neues Hautnetz (Submesh 0 Haut, 1 Unterhose, 2 Wundwände) und Werte je Ecke für den Wundwand-Shader.</summary>
+    public class SkinCutResult
+    {
+        public AnatomyMeshData Mesh;
+        /// <summary>Je Ecke: Tiefe unter der Haut (m) für Wundwände, −1 für Haut.</summary>
+        public float[] WallDepth;
+        /// <summary>Je Ecke: Dicke von Haut und Unterhautfett an dieser Stelle (m), 0 für Haut.</summary>
+        public float[] Subcutis;
+        public int CutVertices, WallTriangles;
+        public double Length_m;
+    }
+
+    /// <summary>
+    /// Öffnet das Hautnetz entlang eines Schnitts: Dreiecke werden an der Schnittebene (durch die Schnittlinie und die
+    /// Hautnormale) geteilt, die Ecken auf der Linie verdoppelt (außer an den Wundwinkeln), die Ränder klaffen mit elliptischem
+    /// Profil auseinander, und zwischen Rand und Wundgrund entstehen Wundwände (V-förmig, Grund auf der Schnittlinie in der
+    /// Schnitttiefe). Je Ecke der Wundwand: Tiefe unter der Haut und örtliche Dicke von Haut und Fett (Abstand zum ersten
+    /// Muskel/Knochen nach innen im Anatomiemodell), damit der Shader Lederhaut, Fett, Faszie und Muskel zeichnet.
+    /// Gewichte und Blendshapes der neuen Ecken werden übernommen bzw. interpoliert. Ohne Unity, getestet.
+    /// Annahme: Öffnung in der Mitte 15 % der Länge, höchstens 1,2 cm je Seite (ohne Richtung der Langer-Linien).
+    /// </summary>
+    public static class SkinCut
+    {
+        public const int WallRows = 5;
+        const double Reach_m = 0.04;      // nur Haut so nah an der Schnittlinie wird geschnitten bzw. verschoben
+
+        public static double DefaultGape(double length_m) => Math.Min(0.012, 0.15 * length_m);
+
+        struct V3
+        {
+            public double X, Y, Z;
+            public V3(double x, double y, double z) { X = x; Y = y; Z = z; }
+            public static V3 operator +(V3 a, V3 b) => new V3(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+            public static V3 operator -(V3 a, V3 b) => new V3(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+            public static V3 operator *(V3 a, double s) => new V3(a.X * s, a.Y * s, a.Z * s);
+            public double Dot(V3 b) => X * b.X + Y * b.Y + Z * b.Z;
+            public V3 Cross(V3 b) => new V3(Y * b.Z - Z * b.Y, Z * b.X - X * b.Z, X * b.Y - Y * b.X);
+            public double Len => Math.Sqrt(Dot(this));
+            public V3 Norm { get { double l = Len; return l > 1e-12 ? this * (1 / l) : new V3(0, 0, 0); } }
+        }
+
+        static V3 P(float[] a, int i) => new V3(a[3 * i], a[3 * i + 1], a[3 * i + 2]);
+        static V3 P(float[] a) => new V3(a[0], a[1], a[2]);
+
+        static double Smooth(double e0, double e1, double x) { double t = Math.Max(0, Math.Min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
+        static double Profile(double t) => t <= 0 || t >= 1 ? 0 : Math.Sqrt(1 - (2 * t - 1) * (2 * t - 1));
+
+        static V3[] VertexNormals(float[] pos, int[] idx, int n)
+        {
+            var nn = new V3[n];
+            for (int k = 0; k + 2 < idx.Length; k += 3)
+            {
+                int a = idx[k], b = idx[k + 1], c = idx[k + 2];
+                var f = (P(pos, b) - P(pos, a)).Cross(P(pos, c) - P(pos, a));
+                nn[a] += f; nn[b] += f; nn[c] += f;
+            }
+            for (int i = 0; i < n; i++) nn[i] = nn[i].Norm;
+            return nn;
+        }
+
+        /// <param name="subcutis">Dicke von Haut und Fett an einem Hautpunkt (Punkt, Richtung nach innen) in m; null = 1 cm</param>
+        /// <param name="prevDepth">Tiefenwerte des Eingangsnetzes (Wände früherer Schnitte), null = nur Haut</param>
+        public static SkinCutResult Apply(AnatomyMeshData md, SkinCutSpec spec, Func<float[], float[], double> subcutis = null,
+                                          float[] prevDepth = null, float[] prevSub = null)
+        {
+            if (md == null || spec?.Start == null || spec.End == null) return null;
+            int n0 = md.Positions.Length / 3;
+            var pos = md.Positions;
+            var idx = md.Indices;
+            var normals = VertexNormals(pos, idx, n0);
+            V3 A = P(spec.Start), B = P(spec.End);
+            V3 d = B - A; double L = d.Len;
+            if (L < 0.005) return null;
+            V3 u = d * (1 / L);
+            // Hautnormale an der Schnittlinie: Mittel der Eckennormalen nahe der Linie (bzw. Richtung zum Punkt innen)
+            V3 nAvg = new V3(0, 0, 0);
+            for (int i = 0; i < n0; i++)
+            {
+                var p = P(pos, i); double t = (p - A).Dot(u) / L;
+                if (t < 0 || t > 1) continue;
+                var q = A + u * (t * L);
+                if ((p - q).Len < 0.01) nAvg += normals[i];
+            }
+            V3 n = nAvg.Len > 1e-9 ? nAvg.Norm : spec.Inside != null ? (A - P(spec.Inside)).Norm : new V3(0, 0, 1);
+            n = (n - u * n.Dot(u)).Norm;                       // senkrecht zur Schnittlinie
+            V3 m = u.Cross(n).Norm;                             // Normale der Schnittebene
+            double halfGape = spec.HalfGape_m >= 0 ? spec.HalfGape_m : DefaultGape(L);
+
+            // Ecken im Einflussbereich: nah an der Linie, auf derselben Hautseite (nicht der gegenüberliegende Arm/Rücken)
+            var f = new double[n0]; var tt = new double[n0]; var inZone = new bool[n0];
+            for (int i = 0; i < n0; i++)
+            {
+                var p = P(pos, i) - A;
+                f[i] = p.Dot(m); tt[i] = p.Dot(u) / L;
+                if (Math.Abs(f[i]) < 1e-7) f[i] = 1e-7;
+                double along = Math.Max(0, Math.Max(-tt[i] * L, (tt[i] - 1) * L));
+                bool oldWall = prevDepth != null && i < prevDepth.Length && prevDepth[i] >= 0;
+                inZone[i] = !oldWall && Math.Abs(p.Dot(n)) < 0.025 && Math.Abs(f[i]) < Reach_m && along < Reach_m && normals[i].Dot(n) > 0.2;
+            }
+
+            var newPos = new List<V3>(); var newB = new List<byte>(); var newW = new List<byte>();
+            var shapes = md.BlendShapes.Select(s => new List<V3>()).ToList();
+            var newT = new List<double>(); var newNorm = new List<V3>();
+            var edgeVert = new Dictionary<long, int>();
+            Func<int, int, int> Crossing = (a, b) =>
+            {
+                long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+                if (edgeVert.TryGetValue(key, out int id)) return id;
+                double sf = f[a] / (f[a] - f[b]);
+                newPos.Add(P(pos, a) + (P(pos, b) - P(pos, a)) * sf);
+                int near = sf < 0.5 ? a : b;
+                newB.Add(md.Bones[2 * near]); newB.Add(md.Bones[2 * near + 1]); newW.Add(md.Weight0[near]);
+                for (int k = 0; k < shapes.Count; k++) shapes[k].Add(P(md.BlendShapes[k], a) + (P(md.BlendShapes[k], b) - P(md.BlendShapes[k], a)) * sf);
+                newT.Add(tt[a] + (tt[b] - tt[a]) * sf);
+                newNorm.Add((normals[a] * (1 - sf) + normals[b] * sf).Norm);
+                int nid = n0 + newPos.Count - 1;
+                edgeVert[key] = nid;
+                return nid;
+            };
+
+            // Submesh-Grenzen: Haut | Unterhose
+            var sub = md.Info.submeshes != null && md.Info.submeshes.Length > 0 ? md.Info.submeshes : new[] { idx.Length };
+            var outTris = new List<int>[] { new List<int>(), new List<int>() };
+            var triSide = new List<int>[] { new List<int>(), new List<int>() };   // Seite je Teildreieck (+1/−1/0 unberührt)
+            int off = 0;
+            for (int s = 0; s < sub.Length && s < 2; s++)
+            {
+                for (int k = off; k + 2 < off + sub[s]; k += 3)
+                {
+                    int a = idx[k], b = idx[k + 1], c = idx[k + 2];
+                    bool sa = f[a] > 0, sb = f[b] > 0, sc = f[c] > 0;
+                    bool split = inZone[a] && inZone[b] && inZone[c] && !(sa == sb && sb == sc);
+                    if (split)
+                    {
+                        // Schnittpunkte auf den gekreuzten Kanten; geteilt wird nur, wenn ein Schnittpunkt im Schnitt liegt
+                        var tri = new[] { a, b, c };
+                        var sg = new[] { sa, sb, sc };
+                        int lone = sg[0] == sg[1] ? 2 : sg[0] == sg[2] ? 1 : 0;
+                        int x = tri[lone], y = tri[(lone + 1) % 3], z = tri[(lone + 2) % 3];
+                        double t1 = tt[x] + (tt[y] - tt[x]) * (f[x] / (f[x] - f[y]));
+                        double t2 = tt[x] + (tt[z] - tt[x]) * (f[x] / (f[x] - f[z]));
+                        if (Math.Max(t1, t2) < -0.02 || Math.Min(t1, t2) > 1.02) split = false;
+                        else
+                        {
+                            int xy = Crossing(x, y), xz = Crossing(x, z);
+                            int sx = f[x] > 0 ? 1 : -1;
+                            outTris[s].AddRange(new[] { x, xy, xz }); triSide[s].Add(sx);
+                            outTris[s].AddRange(new[] { xy, y, z }); triSide[s].Add(-sx);
+                            outTris[s].AddRange(new[] { xy, z, xz }); triSide[s].Add(-sx);
+                            continue;
+                        }
+                    }
+                    outTris[s].AddRange(new[] { a, b, c }); triSide[s].Add(0);
+                }
+                off += sub[s];
+            }
+            if (newPos.Count == 0) return null;
+            var oldWallTris = new List<int>();
+            if (sub.Length > 2) for (int k = sub[0] + sub[1]; k < sub[0] + sub[1] + sub[2]; k++) oldWallTris.Add(idx[k]);
+
+            // Ecken auf der Schnittlinie verdoppeln (nicht an den Wundwinkeln): Seite +1 behält das Original, −1 bekommt die Kopie
+            const double tipMargin = 0.02;
+            int nCross = newPos.Count;
+            var copyOf = new Dictionary<int, int>();
+            for (int i = 0; i < nCross; i++)
+            {
+                if (newT[i] <= tipMargin || newT[i] >= 1 - tipMargin) continue;
+                newPos.Add(newPos[i]); newB.Add(newB[2 * i]); newB.Add(newB[2 * i + 1]); newW.Add(newW[i]);
+                for (int k = 0; k < shapes.Count; k++) shapes[k].Add(shapes[k][i]);
+                newT.Add(newT[i]); newNorm.Add(newNorm[i]);
+                copyOf[n0 + i] = n0 + newPos.Count - 1;
+            }
+            for (int s = 0; s < 2; s++)
+                for (int k = 0; k < triSide[s].Count; k++)
+                {
+                    if (triSide[s][k] >= 0) continue;
+                    for (int j = 0; j < 3; j++)
+                        if (copyOf.TryGetValue(outTris[s][3 * k + j], out int cp)) outTris[s][3 * k + j] = cp;
+                }
+
+            // Alle Ecken zusammen; Ränder klaffen lassen
+            int nAll = n0 + newPos.Count;
+            var all = new V3[nAll]; var side = new int[nAll]; var tAll = new double[nAll]; var fAll = new double[nAll]; var nrm = new V3[nAll];
+            for (int i = 0; i < n0; i++) { all[i] = P(pos, i); side[i] = f[i] > 0 ? 1 : -1; tAll[i] = tt[i]; fAll[i] = f[i]; nrm[i] = normals[i]; }
+            for (int i = 0; i < newPos.Count; i++) { all[n0 + i] = newPos[i]; side[n0 + i] = 1; tAll[n0 + i] = newT[i]; fAll[n0 + i] = 0; nrm[n0 + i] = newNorm[i]; }
+            foreach (var kv in copyOf) side[kv.Value] = -1;
+            var rest = (V3[])all.Clone();
+            double R = Math.Max(0.015, 3 * halfGape);
+            for (int i = 0; i < nAll; i++)
+            {
+                bool zone = i < n0 ? inZone[i] : true;
+                if (!zone) continue;
+                double pr = Profile(tAll[i]);
+                if (pr <= 0) continue;
+                double fall = 1 - Smooth(0, R, Math.Abs(fAll[i]));
+                if (fall <= 0) continue;
+                var mt = (m - nrm[i] * m.Dot(nrm[i])).Norm;       // in der Hautebene
+                all[i] = all[i] + mt * (side[i] * halfGape * pr * fall);
+                // Rand sinkt leicht ein (Haut rollt nach innen), dadurch keine scharfe Kante
+                all[i] = all[i] - nrm[i] * (0.15 * halfGape * pr * fall * fall);
+            }
+
+            // Wundwände: Ränder je Seite nach t sortiert, Wundwinkel (unverdoppelte Schnittpunkte) an beiden Enden
+            var edgePlus = Enumerable.Range(0, nCross).Select(i => n0 + i).Where(v => copyOf.ContainsKey(v)).OrderBy(v => tAll[v]).ToList();
+            var tips = Enumerable.Range(0, nCross).Select(i => n0 + i).Where(v => !copyOf.ContainsKey(v)).ToList();
+            int tip0 = tips.Count > 0 ? tips.OrderBy(v => tAll[v]).First() : -1;
+            int tip1 = tips.Count > 0 ? tips.OrderBy(v => tAll[v]).Last() : -1;
+            var wallPos = new List<V3>(); var wallB = new List<byte>(); var wallW = new List<byte>();
+            var wallShapes = shapes.Select(_ => new List<V3>()).ToList();
+            var wallDepth = new List<float>(); var wallSub = new List<float>();
+            var wallTris = new List<int>();
+            var chainPlus = new List<int>(); var chainMinus = new List<int>();
+            if (tip0 >= 0) { chainPlus.Add(tip0); chainMinus.Add(tip0); }
+            foreach (var v in edgePlus) { chainPlus.Add(v); chainMinus.Add(copyOf[v]); }
+            if (tip1 >= 0 && tip1 != tip0) { chainPlus.Add(tip1); chainMinus.Add(tip1); }
+            var floorRest = new V3[chainPlus.Count]; var depthAt = new double[chainPlus.Count]; var subAt = new double[chainPlus.Count];
+            for (int c = 0; c < chainPlus.Count; c++)
+            {
+                int v = chainPlus[c];
+                double pr = Profile(tAll[v]);
+                depthAt[c] = spec.Depth_m * Math.Sqrt(pr);
+                floorRest[c] = rest[v] - nrm[v] * depthAt[c];
+                subAt[c] = subcutis != null ? subcutis(ToF(rest[v]), ToF(nrm[v] * -1)) : 0.01;
+            }
+            int baseIndex = nAll;
+            foreach (var chain in new[] { chainPlus, chainMinus })
+            {
+                int sideSign = chain == chainPlus ? 1 : -1;
+                int start = wallPos.Count;
+                for (int c = 0; c < chain.Count; c++)
+                {
+                    int v = chain[c];
+                    for (int r = 0; r <= WallRows; r++)
+                    {
+                        double a = (double)r / WallRows;
+                        // vom (klaffenden) Hautrand zum Grund auf der Schnittlinie; leicht gewölbt (Fett quillt)
+                        var p = all[v] * (1 - a) + floorRest[c] * a + m * (sideSign * 0.25 * halfGape * Profile(tAll[v]) * Math.Sin(Math.PI * a));
+                        wallPos.Add(p);
+                        int srcV = v;
+                        wallB.Add(B2(md, newB, n0, srcV, 0)); wallB.Add(B2(md, newB, n0, srcV, 1)); wallW.Add(W1(md, newW, n0, srcV));
+                        for (int k = 0; k < shapes.Count; k++) wallShapes[k].Add(ShapeAt(md, shapes, n0, srcV, k));
+                        wallDepth.Add((float)(depthAt[c] * a));
+                        wallSub.Add((float)subAt[c]);
+                    }
+                }
+                int rows = WallRows + 1;
+                for (int c = 0; c + 1 < chain.Count; c++)
+                    for (int r = 0; r < WallRows; r++)
+                    {
+                        int i00 = baseIndex + start + c * rows + r, i01 = i00 + 1, i10 = i00 + rows, i11 = i10 + 1;
+                        // Wand zeigt in die Wunde (zur Schnittebene hin bzw. nach außen)
+                        var nrmTri = (wallPos[i10 - baseIndex] - wallPos[i00 - baseIndex]).Cross(wallPos[i01 - baseIndex] - wallPos[i00 - baseIndex]);
+                        var want = m * (-sideSign) + n * 0.3;
+                        if (nrmTri.Dot(want) >= 0) { wallTris.AddRange(new[] { i00, i10, i01 }); wallTris.AddRange(new[] { i01, i10, i11 }); }
+                        else { wallTris.AddRange(new[] { i00, i01, i10 }); wallTris.AddRange(new[] { i01, i11, i10 }); }
+                    }
+            }
+            // Richtung prüfen: oben gewählte Reihenfolge so, dass die Normale in die Wunde zeigt
+            for (int k = 0; k + 2 < wallTris.Count; k += 3)
+            {
+                var a = wallPos[wallTris[k] - baseIndex]; var b = wallPos[wallTris[k + 1] - baseIndex]; var c = wallPos[wallTris[k + 2] - baseIndex];
+                var nt = (b - a).Cross(c - a);
+                var centre = (a + b + c) * (1.0 / 3);
+                double sgn = (centre - A).Dot(m);                      // Seite der Wand
+                var want = m * (sgn > 0 ? -1 : 1) + n * 0.3;
+                if (nt.Dot(want) < 0) { int tmp = wallTris[k + 1]; wallTris[k + 1] = wallTris[k + 2]; wallTris[k + 2] = tmp; }
+            }
+
+            // zusammensetzen
+            int total = nAll + wallPos.Count;
+            var outPos = new float[3 * total];
+            for (int i = 0; i < nAll; i++) { outPos[3 * i] = (float)all[i].X; outPos[3 * i + 1] = (float)all[i].Y; outPos[3 * i + 2] = (float)all[i].Z; }
+            for (int i = 0; i < wallPos.Count; i++) { int j = nAll + i; outPos[3 * j] = (float)wallPos[i].X; outPos[3 * j + 1] = (float)wallPos[i].Y; outPos[3 * j + 2] = (float)wallPos[i].Z; }
+            var bones = new byte[2 * total]; Array.Copy(md.Bones, bones, 2 * n0);
+            for (int i = 0; i < newB.Count; i++) bones[2 * n0 + i] = newB[i];
+            for (int i = 0; i < wallB.Count; i++) bones[2 * nAll + i] = wallB[i];
+            var w0 = new byte[total]; Array.Copy(md.Weight0, w0, n0);
+            for (int i = 0; i < newW.Count; i++) w0[n0 + i] = newW[i];
+            for (int i = 0; i < wallW.Count; i++) w0[nAll + i] = wallW[i];
+            var outShapes = new List<float[]>();
+            for (int k = 0; k < md.BlendShapes.Count; k++)
+            {
+                var a = new float[3 * total]; Array.Copy(md.BlendShapes[k], a, 3 * n0);
+                for (int i = 0; i < shapes[k].Count; i++) { int j = n0 + i; a[3 * j] = (float)shapes[k][i].X; a[3 * j + 1] = (float)shapes[k][i].Y; a[3 * j + 2] = (float)shapes[k][i].Z; }
+                for (int i = 0; i < wallShapes[k].Count; i++) { int j = nAll + i; a[3 * j] = (float)wallShapes[k][i].X; a[3 * j + 1] = (float)wallShapes[k][i].Y; a[3 * j + 2] = (float)wallShapes[k][i].Z; }
+                outShapes.Add(a);
+            }
+            var allWalls = oldWallTris.Concat(wallTris).ToList();
+            var outIdx = outTris[0].Concat(outTris[1]).Concat(allWalls).ToArray();
+            var info = Clone(md.Info);
+            info.vertexCount = total;
+            info.submeshes = new[] { outTris[0].Count, outTris[1].Count, allWalls.Count };
+            info.indexCount = outIdx.Length;
+            var depthArr = new float[total]; var subArr = new float[total];
+            for (int i = 0; i < nAll; i++)
+            {
+                bool old = prevDepth != null && i < n0 && i < prevDepth.Length;
+                depthArr[i] = old ? prevDepth[i] : -1;
+                subArr[i] = old && prevSub != null && i < prevSub.Length ? prevSub[i] : 0;
+            }
+            for (int i = 0; i < wallPos.Count; i++) { depthArr[nAll + i] = wallDepth[i]; subArr[nAll + i] = wallSub[i]; }
+            return new SkinCutResult
+            {
+                Mesh = new AnatomyMeshData { Info = info, Positions = outPos, Indices = outIdx, Bones = bones, Weight0 = w0, BlendShapes = outShapes },
+                WallDepth = depthArr, Subcutis = subArr, CutVertices = copyOf.Count, WallTriangles = wallTris.Count / 3, Length_m = L,
+            };
+        }
+
+        static float[] ToF(V3 v) => new[] { (float)v.X, (float)v.Y, (float)v.Z };
+        static byte B2(AnatomyMeshData md, List<byte> newB, int n0, int v, int k) => v < n0 ? md.Bones[2 * v + k] : newB[2 * (v - n0) + k];
+        static byte W1(AnatomyMeshData md, List<byte> newW, int n0, int v) => v < n0 ? md.Weight0[v] : newW[v - n0];
+        static V3 ShapeAt(AnatomyMeshData md, List<List<V3>> shapes, int n0, int v, int k) => v < n0 ? P(md.BlendShapes[k], v) : shapes[k][v - n0];
+
+        static AnatomyMeshInfo Clone(AnatomyMeshInfo i)
+        {
+            var c = (AnatomyMeshInfo)Activator.CreateInstance(typeof(AnatomyMeshInfo));
+            foreach (var fi in typeof(AnatomyMeshInfo).GetFields()) fi.SetValue(c, fi.GetValue(i));
+            return c;
+        }
+
+        /// <summary>Dicke von Haut und Fett: Abstand bis zum ersten Muskel, Knochen oder Organ nach innen (Stichkanal-Strahl).</summary>
+        public static Func<float[], float[], double> SubcutisFromModel(AnatomyData data, double fallback_m = 0.01)
+        {
+            return (p, dir) =>
+            {
+                var hits = StabChannel.Trace(data, p, dir, 0.08, new[] { "muscle", "bone", "organ" });
+                var first = hits?.OrderBy(h => h.Depth_m).FirstOrDefault();
+                return first != null ? Math.Max(0.003, first.Depth_m) : fallback_m;
+            };
+        }
+    }
+}

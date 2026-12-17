@@ -198,6 +198,24 @@ namespace NotfallSIM.Anatomy
         {
             var data = Load();
             var md = data.Meshes.Find(m => m.Info.layer == "skin");
+            var go = new GameObject("Haut");
+            go.transform.SetParent(parent, false);
+            var smr = go.AddComponent<SkinnedMeshRenderer>();
+            smr.bones = bones;
+            smr.rootBone = bones[0];
+            smr.updateWhenOffscreen = true;
+            var state = go.AddComponent<SkinCutState>();
+            state.Init(data, md, scale, bmi, male, skin, shorts);
+            return smr;
+        }
+
+        /// <summary>
+        /// Hautnetz der Ragdoll aus Anatomiedaten (auch nach einem Schnitt): Ecken auf Körpergröße skaliert, Bindposen = Ruhelage,
+        /// UV0 = Ruhelage in Modelleinheiten (Haut-Shader), UV2 = Normale der Ruhelage, UV1 = (Tiefe unter der Haut, Dicke Haut+Fett)
+        /// für die Wundwände (Teilnetz 2, −1/0 für Haut).
+        /// </summary>
+        internal static Mesh RagdollSkinMesh(AnatomyData data, AnatomyMeshData md, float scale, int boneCount, float[] wallDepth, float[] subcutis)
+        {
             var mesh = ToMesh(md);
             var v = mesh.vertices;
             mesh.SetUVs(0, new List<Vector3>(v)); // Ruhelage in Modelleinheiten für den Haut-Shader
@@ -211,22 +229,36 @@ namespace NotfallSIM.Anatomy
                 w[i] = new BoneWeight { boneIndex0 = md.Bones[2 * i], weight0 = w0, boneIndex1 = md.Bones[2 * i + 1], weight1 = 1 - w0 };
             }
             mesh.boneWeights = w;
-            var bind = new Matrix4x4[bones.Length];
+            var bind = new Matrix4x4[boneCount];
             for (int i = 0; i < bind.Length; i++) bind[i] = Matrix4x4.Translate(-V(data.Header.segments[i].joint) * scale);
             mesh.bindposes = bind;
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             mesh.SetUVs(2, new List<Vector3>(mesh.normals));  // Normale der Ruhelage (Hautschäden: nur zugewandte Haut)
-            var go = new GameObject("Haut");
-            go.transform.SetParent(parent, false);
-            var smr = go.AddComponent<SkinnedMeshRenderer>();
-            smr.sharedMesh = mesh;
-            smr.bones = bones;
-            smr.rootBone = bones[0];
-            smr.sharedMaterials = mesh.subMeshCount > 1 ? new[] { skin, shorts } : new[] { skin };
-            smr.updateWhenOffscreen = true;
-            BodyFatShape.Apply(smr, data, md, bmi, male, 1f);   // Mesh bereits in Metern
-            return smr;
+            if (wallDepth != null)
+            {
+                var uv1 = new List<Vector2>(n);
+                for (int i = 0; i < n; i++) uv1.Add(new Vector2(wallDepth[i], subcutis != null ? subcutis[i] : 0));
+                mesh.SetUVs(1, uv1);
+            }
+            return mesh;
+        }
+
+        static Material _woundWall;
+        /// <summary>Material der Wundwände (NotfallSIM/WoundWall), Fallback URP/Lit dunkelrot.</summary>
+        internal static Material WoundWallMaterial()
+        {
+            if (_woundWall != null) return _woundWall;
+            var sh = Shader.Find("NotfallSIM/WoundWall");
+            _woundWall = sh != null ? new Material(sh) { name = "Wundwand" } : CrashLitFallback(new Color(0.45f, 0.06f, 0.05f));
+            return _woundWall;
+        }
+
+        static Material CrashLitFallback(Color c)
+        {
+            var sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var m = new Material(sh) { color = c, name = "Wundwand (Ersatz)" };
+            return m;
         }
 
         /// <summary>URP-Lit-Material (zur Laufzeit), Fallback Standard-Shader.</summary>

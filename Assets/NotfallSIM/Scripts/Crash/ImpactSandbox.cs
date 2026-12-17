@@ -482,6 +482,9 @@ namespace NotfallSIM.Crash
                 var label = _objects.objects.FirstOrDefault(x => x.id == c.ObjectId)?.label ?? "Klinge";
                 var cm = Anatomy.CrashMarks.Cut(c.Segment, c.Region, c.ModelStart, c.ModelEnd, c.ModelInside, label, c.Length_m, c.Depth_m, _run * 100 + ci++);
                 if (cm != null) _marks.Add(cm);
+                // Haut der Ragdoll wirklich öffnen (Wundränder klaffen, Wundwände mit Lederhaut, Fett, Faszie, Muskel)
+                var cutState = _rig.Ragdoll?.Skin != null ? _rig.Ragdoll.Skin.GetComponent<Anatomy.SkinCutState>() : null;
+                if (cutState != null && c.Depth_m >= 0.001) cutState.Cut(c.ModelStart, c.ModelEnd, c.ModelInside, c.Depth_m);
             }
 
             var db = InjuryDatabase.Load();

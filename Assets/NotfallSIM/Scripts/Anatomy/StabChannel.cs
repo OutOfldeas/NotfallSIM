@@ -26,8 +26,9 @@ namespace NotfallSIM.Anatomy
         /// <param name="origin">Einstich (Modellkoordinaten)</param>
         /// <param name="dir">Stichrichtung (wird normiert)</param>
         /// <param name="maxDepth">Klingenlänge bzw. erreichte Tiefe im Modellmaß</param>
-        public static List<ChannelHit> Trace(AnatomyData data, float[] origin, float[] dir, double maxDepth)
+        public static List<ChannelHit> Trace(AnatomyData data, float[] origin, float[] dir, double maxDepth, string[] layers = null)
         {
+            layers = layers ?? Layers;
             var hits = new List<ChannelHit>();
             if (data == null || origin == null || dir == null || maxDepth <= 0) return hits;
             double len = Math.Sqrt(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
@@ -35,7 +36,7 @@ namespace NotfallSIM.Anatomy
             double dx = dir[0] / len, dy = dir[1] / len, dz = dir[2] / len;
             foreach (var m in data.Meshes)
             {
-                if (m.Info == null || Array.IndexOf(Layers, m.Info.layer) < 0 || m.Positions == null || m.Indices == null) continue;
+                if (m.Info == null || Array.IndexOf(layers, m.Info.layer) < 0 || m.Positions == null || m.Indices == null) continue;
                 float[][] box;
                 lock (Boxes)
                 {
