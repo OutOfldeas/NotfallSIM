@@ -103,6 +103,7 @@ static class Tests
         Run("Wundort aus dem Einstich: Zwischenrippenraum, Orientierungslinie, Bauchregion, Oberschenkel", WoundSiteChecks);
         Run("Hautschnitt: Haut geöffnet, Ränder klaffen, Wundwände mit Schichten", SkinCutChecks);
         Run("Tiefer Schnitt: Muskeln aus dem Modell, Retraktion quer zur Faser, Grund am Knochen", MuscleCutChecks);
+        Run("Haut reißt: Platzwunde über Knochen (stumpf/Kante), Stichspalt, Spaltlinien", SkinTearChecks);
         Run("Gelenkanschläge: Winkel aus der Drehung, Überschreitung, Überstreckung; Risiko Knie/Schulter", JointStopChecks);
         Run("Verformbares Fahrzeug in allen Modi: Dellen aus dem Knautschweg (Seite, Front, Haube), Seitenaufprall zweier Gerüste", SoftImpactChecks);
         Run("Motorrad: Gabel, Nicken über das Vorderrad, PKW-Delle in Reihe; ISO-13232-Konfigurationen", MotorcycleChecks);
@@ -1965,6 +1966,132 @@ static class Tests
         for (int i = 0; i < mesh.Count; i++) { frontMax = Math.Max(frontMax, mesh.V[3 * i + 2]); rearMin = Math.Min(rearMin, mesh.V[3 * i + 2]); }
         double len = frontMax - rearMin;
         Check(frontMax < c56.Body.WallZ + 0.05 && len < pkw.length_m - 0.35 && len > pkw.length_m - 0.9, $"Haut: Fahrzeug nach 56 km/h {len:0.00} m lang (vorher {pkw.length_m:0.00} m), nichts ragt durch die Wand");
+    }
+
+    static void SkinTearChecks()
+    {
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        CrashMarkRules rules;
+        using (var st = File.OpenRead(Path.Combine(DataRoot, "crash_marks.json"))) rules = (CrashMarkRules)new DataContractJsonSerializer(typeof(CrashMarkRules)).ReadObject(st);
+        var skin = data.Meshes[0];
+        Func<float[], float[], float[]> toSkin = (o, d) =>
+        {
+            NotfallSIM.Crash.MeshPick.Raycast(skin.Positions, skin.Indices, o[0], o[1], o[2], d[0], d[1], d[2], out double t, out _, out _, out _, out _);
+            return new[] { o[0] + d[0] * (float)t, o[1] + d[1] * (float)t, o[2] + d[2] * (float)t };
+        };
+        Func<float[], float[], TissueColumn> tissue = (p, d) => TissueColumn.Sample(data, StabChannel.SkinEntry(data, p, d), d, 0.12);
+        Func<string, float[], float[]> centre = (name, _) =>
+        {
+            var m = data.Meshes.First(x => x.Info.name == name).Positions; int n = m.Length / 3;
+            return new[] { Enumerable.Range(0, n).Average(i => m[3 * i]), Enumerable.Range(0, n).Average(i => m[3 * i + 1]), Enumerable.Range(0, n).Average(i => m[3 * i + 2]) }.Select(x => (float)x).ToArray();
+        };
+        // Stirn, Schienbeinkante, Oberschenkel vorn, Bauch
+        var fb = centre("frontal bone", null);
+        var head = toSkin(new[] { fb[0] + 0.02f, fb[1], fb[2] + 0.3f }, new[] { 0f, 0f, -1f });
+        var headIn = new[] { fb[0] + 0.02f, fb[1], fb[2] - 0.06f };
+        var tib = data.Meshes.First(x => x.Info.name == "right tibia").Positions;
+        var hipJ = data.Header.joints.First(j => j.name == "Hüfte rechts").pos; var kneeJ = data.Header.joints.First(j => j.name == "Knie rechts").pos;
+        float ky = kneeJ[1] - 0.15f;
+        var crest = Enumerable.Range(0, tib.Length / 3).Where(i => Math.Abs(tib[3 * i + 1] - ky) < 0.008).OrderByDescending(i => tib[3 * i + 2]).First();
+        var shin = toSkin(new[] { tib[3 * crest], ky, 0.5f }, new[] { 0f, 0f, -1f });
+        var shinIn = new[] { tib[3 * crest], ky, tib[3 * crest + 2] - 0.02f };
+        float my = (hipJ[1] + kneeJ[1]) / 2;
+        var fem = data.Meshes.First(m => m.Info.name == "right femur").Positions;
+        var femX = Enumerable.Range(0, fem.Length / 3).Where(i => Math.Abs(fem[3 * i + 1] - my) < 0.01).Select(i => fem[3 * i]).ToList();
+        float fx = (femX.Min() + femX.Max()) / 2;
+        var thigh = toSkin(new[] { fx, my, 0.5f }, new[] { 0f, 0f, -1f });
+        var thighIn = new[] { fx, my, 0f };
+        Func<float[], float[], float[]> inward = (a, b) => new[] { b[0] - a[0], b[1] - a[1], b[2] - a[2] };
+        var cHead = tissue(head, inward(head, headIn)); var cShin = tissue(shin, inward(shin, shinIn)); var cThigh = tissue(thigh, inward(thigh, thighIn));
+        Console.WriteLine($"        Knochen unter der Haut: Stirn {cHead.BoneAt_m * 1000:F0} mm, Schienbein {cShin.BoneAt_m * 1000:F0} mm, Oberschenkel {cThigh.BoneAt_m * 1000:F0} mm");
+        Check(SkinTear.ThinOverBone(rules, cHead) && SkinTear.ThinOverBone(rules, cShin), "Stirn und Schienbeinkante: Knochen dicht unter der Haut");
+        Check(!SkinTear.ThinOverBone(rules, cThigh), "Oberschenkel: Muskelmantel, keine Platzwunde über Knochen");
+
+        Func<float[], float[], double, string, float[], ContactSummary> contact = (pt, inn, f, seg, axis) => new ContactSummary
+        {
+            Segment = seg, Region = seg, Surface = "object:x", Impulse_Ns = 20, PeakForce_N = f, ModelPoint = pt, ModelInside = inn, PartnerAxis = axis,
+        };
+        Func<ContactSummary, double, CrashMark> lac = (c, area) => CrashMarks.Generate(rules, new[] { c }, 0, 0, tissue, _ => area).FirstOrDefault(m => m.Mark.kind == "platzwunde");
+        var mStumpf = lac(contact(head, headIn, 4500, "Kopf", null), 30);
+        var mSchwach = lac(contact(head, headIn, 3000, "Kopf", null), 30);
+        var mKante = lac(contact(head, headIn, 2000, "Kopf", new[] { 1f, 0f, 0f }), 8);
+        var mThigh = lac(contact(thigh, thighIn, 10000, "Oberschenkel rechts", null), 30);
+        Console.WriteLine($"        Stirn 4,5 kN stumpf: {mStumpf?.Finding}; 3 kN: {(mSchwach == null ? "keine" : "Platzwunde")}; Kante 2 kN: {mKante?.Finding}; Oberschenkel 10 kN: {(mThigh == null ? "keine" : "Platzwunde")}");
+        Check(mStumpf?.Tear != null && mSchwach == null, "stumpf: Platzwunde ab 4000 N (Sharkey 2012)");
+        Check(mKante?.Tear != null, "Kante: Platzwunde schon bei 2 kN (Gadd 1970, bis 1800 N)");
+        Check(mThigh == null, "Oberschenkel trotz 10 kN ohne Platzwunde");
+        var tk = mKante.Tear;
+        var dv = new[] { tk.End[0] - tk.Start[0], tk.End[1] - tk.Start[1], tk.End[2] - tk.Start[2] };
+        double tl = Math.Sqrt(dv.Sum(x => x * x));
+        Check(Math.Abs(dv[0]) / tl > 0.9, "Platzwunde entlang der Kante");
+        Check(Math.Abs(tk.Depth_m - cHead.BoneAt_m) < 0.003, "Riss bis auf den Knochen");
+
+        // geöffnet: Wundgrund am Knochen
+        var rs = SkinCut.Apply(skin, tk, null, null, null, SkinCut.TissueFromModel(data));
+        var dump3 = Environment.GetEnvironmentVariable("NOTFALLSIM_DUMP3");
+        if (rs != null && !string.IsNullOrEmpty(dump3))
+            using (var w = new StreamWriter(dump3))
+            {
+                var ci = System.Globalization.CultureInfo.InvariantCulture; var md = rs.Mesh; int n = md.Positions.Length / 3;
+                for (int i = 0; i < n; i++) w.WriteLine(string.Format(ci, "v {0} {1} {2} {3} {4} {5}", md.Positions[3 * i], md.Positions[3 * i + 1], md.Positions[3 * i + 2], rs.WallDepth[i], rs.Tissue[i], rs.Subcutis[i]));
+                int o = 0;
+                for (int sm = 0; sm < 3; sm++)
+                {
+                    w.WriteLine($"g sub{sm}");
+                    for (int q = o; q + 2 < o + md.Info.submeshes[sm]; q += 3) w.WriteLine($"f {md.Indices[q] + 1} {md.Indices[q + 1] + 1} {md.Indices[q + 2] + 1}");
+                    o += md.Info.submeshes[sm];
+                }
+            }
+        Check(rs != null && rs.Tissue.Any(x => x == (float)TissueKind.Bone), "geöffnete Platzwunde zeigt Knochen im Grund");
+        {
+            // Haut hat genau ein Loch (die Wunde), keine Spalten an den Wundwinkeln
+            var md = rs.Mesh; int nIdx = md.Info.submeshes[0] + md.Info.submeshes[1];
+            var e = new Dictionary<long, int>();
+            for (int q = 0; q < nIdx; q += 3)
+                for (int j = 0; j < 3; j++)
+                {
+                    int p0 = md.Indices[q + j], p1 = md.Indices[q + (j + 1) % 3];
+                    long key = p0 < p1 ? ((long)p0 << 32) | (uint)p1 : ((long)p1 << 32) | (uint)p0;
+                    e[key] = e.TryGetValue(key, out int cc) ? cc + 1 : 1;
+                }
+            var adj = new Dictionary<int, List<int>>();
+            foreach (var kv in e.Where(x => x.Value == 1))
+            {
+                int p0 = (int)(kv.Key >> 32), p1 = (int)(kv.Key & 0xffffffff);
+                if (!adj.ContainsKey(p0)) adj[p0] = new List<int>(); if (!adj.ContainsKey(p1)) adj[p1] = new List<int>();
+                adj[p0].Add(p1); adj[p1].Add(p0);
+            }
+            int loops = 0; var seen = new HashSet<int>();
+            foreach (var v0 in adj.Keys)
+            {
+                if (!seen.Add(v0)) continue;
+                loops++; var st = new Stack<int>(); st.Push(v0);
+                while (st.Count > 0) foreach (var nb in adj[st.Pop()]) if (seen.Add(nb)) st.Push(nb);
+            }
+            Check(loops == 1, $"Haut nur an der Wunde offen ({loops} Ränder)");
+        }
+
+        // Schienbein: ohne Kante entlang der Spaltlinie bzw. Segmentachse (längs)
+        var mShin = lac(contact(shin, shinIn, 5000, "Unterschenkel rechts", null), 30);
+        Check(mShin?.Tear != null, "Schienbeinkante: Platzwunde bei 5 kN");
+        var sv = new[] { mShin.Tear.End[0] - mShin.Tear.Start[0], mShin.Tear.End[1] - mShin.Tear.Start[1], mShin.Tear.End[2] - mShin.Tear.Start[2] };
+        Console.WriteLine($"        Schienbein: {mShin.Finding}, Richtung ({sv[0]:F2}, {sv[1]:F2}, {sv[2]:F2})");
+
+        // Spaltlinie am Oberschenkel: Fasern des Quadrizeps ≈ längs
+        var lt = SkinTear.LangerDir(cThigh, inward(thighIn, thigh));
+        Check(lt != null && Math.Abs(lt[1]) > 0.8, "Spaltlinie am Oberschenkel längs");
+        Check(SkinTear.GapeFactor(new[] { 1f, 0f, 0f }, lt, 0.4) > 2 * SkinTear.GapeFactor(new[] { 0f, 1f, 0f }, lt, 0.4), "quer zur Spaltlinie klafft mehr");
+
+        // Stich mit rundem Stab (16 mm): Spalt 16 mm entlang der Spaltlinie
+        var pu = SkinTear.Puncture(thigh, thighIn, 0.016, 0.05, cThigh, 0.4);
+        var pv = new[] { pu.End[0] - pu.Start[0], pu.End[1] - pu.Start[1], pu.End[2] - pu.Start[2] };
+        double pl = Math.Sqrt(pv.Sum(x => x * x));
+        Check(Math.Abs(pl - 0.016) < 0.001 && Math.Abs(pv[1]) / pl > 0.8, "runder Einstich wird Spalt entlang der Spaltlinie");
+        Check(Math.Abs(SkinTear.BladeWidth(0.01, 35, 0.025) - 0.0063) < 0.0003 && SkinTear.BladeWidth(0.2, 35, 0.025) == 0.025, "Klingenbreite aus dem Spitzenwinkel, begrenzt");
     }
 
     static void MuscleCutChecks()

@@ -152,6 +152,62 @@ namespace NotfallSIM.Anatomy
 
             // Submesh-Grenzen: Haut | Unterhose
             var sub = md.Info.submeshes != null && md.Info.submeshes.Length > 0 ? md.Info.submeshes : new[] { idx.Length };
+
+            // Vorlauf: welche Dreiecke die Schnittebene innerhalb des Schnitts kreuzen; nur die zusammenhängende Kette, die der
+            // Mitte des Schnitts am nächsten liegt, wird geteilt (sonst schneidet die Ebene auch eine zweite Hautfalte, z. B. Braue/Lid)
+            var keepSplit = new HashSet<int>();
+            {
+                var cand = new List<int>();
+                int skinTris = 0; for (int q = 0; q < sub.Length && q < 2; q++) skinTris += sub[q];
+                for (int k = 0; k + 2 < skinTris; k += 3)
+                {
+                    int a = idx[k], b = idx[k + 1], c = idx[k + 2];
+                    if (!(inZone[a] && inZone[b] && inZone[c])) continue;
+                    bool sa = f[a] > 0, sb = f[b] > 0, sc = f[c] > 0;
+                    if (sa == sb && sb == sc) continue;
+                    var tri = new[] { a, b, c }; var sg = new[] { sa, sb, sc };
+                    int lone = sg[0] == sg[1] ? 2 : sg[0] == sg[2] ? 1 : 0;
+                    int x = tri[lone], y = tri[(lone + 1) % 3], z = tri[(lone + 2) % 3];
+                    double t1 = tt[x] + (tt[y] - tt[x]) * (f[x] / (f[x] - f[y]));
+                    double t2 = tt[x] + (tt[z] - tt[x]) * (f[x] / (f[x] - f[z]));
+                    if (Math.Max(t1, t2) < -0.02 || Math.Min(t1, t2) > 1.02) continue;
+                    cand.Add(k);
+                }
+                // Nachbarschaft über gemeinsame gekreuzte Kanten
+                var byEdge = new Dictionary<long, List<int>>();
+                Func<int, int, long> Key = (p0, p1) => p0 < p1 ? ((long)p0 << 32) | (uint)p1 : ((long)p1 << 32) | (uint)p0;
+                foreach (int k in cand)
+                    for (int j = 0; j < 3; j++)
+                    {
+                        int p0 = idx[k + j], p1 = idx[k + (j + 1) % 3];
+                        if ((f[p0] > 0) == (f[p1] > 0)) continue;
+                        long key = Key(p0, p1);
+                        if (!byEdge.TryGetValue(key, out var l)) byEdge[key] = l = new List<int>();
+                        l.Add(k);
+                    }
+                var mid = (A + B) * 0.5;
+                int seed = -1; double best = double.MaxValue;
+                foreach (int k in cand)
+                {
+                    var cen = (P(pos, idx[k]) + P(pos, idx[k + 1]) + P(pos, idx[k + 2])) * (1.0 / 3);
+                    double dd = (cen - mid).Len;
+                    if (dd < best) { best = dd; seed = k; }
+                }
+                if (seed >= 0)
+                {
+                    var stack = new Stack<int>(); stack.Push(seed); keepSplit.Add(seed);
+                    while (stack.Count > 0)
+                    {
+                        int k = stack.Pop();
+                        for (int j = 0; j < 3; j++)
+                        {
+                            int p0 = idx[k + j], p1 = idx[k + (j + 1) % 3];
+                            if ((f[p0] > 0) == (f[p1] > 0)) continue;
+                            foreach (int nb in byEdge[Key(p0, p1)]) if (keepSplit.Add(nb)) stack.Push(nb);
+                        }
+                    }
+                }
+            }
             var outTris = new List<int>[] { new List<int>(), new List<int>() };
             var triSide = new List<int>[] { new List<int>(), new List<int>() };   // Seite je Teildreieck (+1/−1/0 unberührt)
             int off = 0;
@@ -161,7 +217,7 @@ namespace NotfallSIM.Anatomy
                 {
                     int a = idx[k], b = idx[k + 1], c = idx[k + 2];
                     bool sa = f[a] > 0, sb = f[b] > 0, sc = f[c] > 0;
-                    bool split = inZone[a] && inZone[b] && inZone[c] && !(sa == sb && sb == sc);
+                    bool split = keepSplit.Contains(k) && inZone[a] && inZone[b] && inZone[c] && !(sa == sb && sb == sc);
                     if (split)
                     {
                         // Schnittpunkte auf den gekreuzten Kanten; geteilt wird nur, wenn ein Schnittpunkt im Schnitt liegt
@@ -187,6 +243,28 @@ namespace NotfallSIM.Anatomy
                 off += sub[s];
             }
             if (newPos.Count == 0) return null;
+            // T-Stellen an den Wundwinkeln: ungeteilte Nachbarn, deren Kante einen (nicht verdoppelten) Schnittpunkt trägt, an ihm
+            // teilen — sonst bleibt ein Loch zwischen Nachbar und geteilten Dreiecken, sobald die Ränder klaffen
+            for (int s = 0; s < 2; s++)
+            {
+                var tris = outTris[s]; var sides = triSide[s];
+                int count = sides.Count;
+                for (int k = 0; k < count; k++)
+                {
+                    if (sides[k] != 0) continue;
+                    for (int j = 0; j < 3; j++)
+                    {
+                        int p0 = tris[3 * k + j], p1 = tris[3 * k + (j + 1) % 3], p2 = tris[3 * k + (j + 2) % 3];
+                        long key = p0 < p1 ? ((long)p0 << 32) | (uint)p1 : ((long)p1 << 32) | (uint)p0;
+                        if (!edgeVert.TryGetValue(key, out int mv)) continue;
+                        double tm = newT[mv - n0];
+                        if (tm > 0.02 && tm < 0.98) continue;   // nur Wundwinkel (dort wird nicht verdoppelt)
+                        tris[3 * k] = p0; tris[3 * k + 1] = mv; tris[3 * k + 2] = p2;
+                        tris.AddRange(new[] { mv, p1, p2 }); sides.Add(0);
+                        break;
+                    }
+                }
+            }
             var oldWallTris = new List<int>();
             if (sub.Length > 2) for (int k = sub[0] + sub[1]; k < sub[0] + sub[1] + sub[2]; k++) oldWallTris.Add(idx[k]);
 
@@ -222,6 +300,8 @@ namespace NotfallSIM.Anatomy
             {
                 bool zone = i < n0 ? inZone[i] : true;
                 if (!zone) continue;
+                // Wundwinkel (nicht verdoppelte Schnittpunkte) bleiben liegen: sonst klafft am Nachbardreieck ohne Teilung ein Spalt
+                if (i >= n0 && i < n0 + nCross && !copyOf.ContainsKey(i)) continue;
                 double pr = Profile(tAll[i]);
                 if (pr <= 0) continue;
                 double fall = 1 - Smooth(0, R, Math.Abs(fAll[i]));

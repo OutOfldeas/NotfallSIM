@@ -725,6 +725,7 @@ namespace NotfallSIM.Crash
                     sb.AppendLine($"{o.Organ.label}: Dehnung {o.Strain:P0} von {o.FailureStrain:P0} bis zum Riss → {o.Probability:P0}");
             }
             _crashMarks = GenerateMarks(BeltApplies && _p.Belted);
+            OpenTears(_crashMarks);
             if (_crashMarks.Count > 0)
             {
                 sb.AppendLine();
@@ -784,6 +785,15 @@ namespace NotfallSIM.Crash
                       string.Concat(_damage.Take(3).Select(d => $"\n  {d.Kind} {d.Segment} t {d.Time_s:0.000} s, P0 ({d.P0[0]:0.000}, {d.P0[1]:0.000}, {d.P0[2]:0.000}), n ({d.Normal[0]:0.0}, {d.Normal[1]:0.0}, {d.Normal[2]:0.0}), Breite {d.HalfWidth * 2 * scale * 100:0.0} cm, Fenster {d.Window * scale * 100:0.0} cm")));
         }
 
+        /// <summary>Platzwunden der Zeichen in der Haut der Ragdoll wirklich öffnen (Wundwände bis auf den Knochen).</summary>
+        public void OpenTears(IEnumerable<Anatomy.CrashMark> marks)
+        {
+            var state = rig.Ragdoll?.Skin != null ? rig.Ragdoll.Skin.GetComponent<Anatomy.SkinCutState>() : null;
+            if (state == null) return;
+            foreach (var m in marks)
+                if (m.Tear != null) state.Open(m.Tear);
+        }
+
         /// <summary>Zeichen aus den Kontakten der Messaufnehmer (crash_marks.json); leer ohne Daten oder ohne Anatomiemodell.</summary>
         List<Anatomy.CrashMark> GenerateMarks(bool belted)
         {
@@ -811,7 +821,8 @@ namespace NotfallSIM.Crash
                     {
                         Segment = seg, Region = region, Surface = kv.Key, Impulse_Ns = c.Impulse_Ns, PeakForce_N = c.PeakForce_N, MaxSlide_m_s = c.MaxSlide_m_s,
                         ModelPoint = new[] { pt.x, pt.y, pt.z }, ModelInside = new[] { inside.x, inside.y, inside.z },
-                        Time_s = (Gewalt ? 0 : rig.CrashStart) + c.BestTime_s,   // Gewalt misst ab t = 0, die übrigen ab dem Aufprall SlideDistance_m = c.SlideDistance_m, SlideDir = slideDir, PartnerAxis = partnerAxis
+                        Time_s = (Gewalt ? 0 : rig.CrashStart) + c.BestTime_s,   // Gewalt misst ab t = 0, die übrigen ab dem Aufprall
+                        SlideDistance_m = c.SlideDistance_m, SlideDir = slideDir, PartnerAxis = partnerAxis
                     });
                 }
             }
@@ -824,7 +835,25 @@ namespace NotfallSIM.Crash
                 return best;
             }).ToList();
             UpdateSkinDamage(rules, merged, belted);
-            var marks = Anatomy.CrashMarks.Generate(rules, merged, belted ? rig.ShoulderBeltImpulse_Ns : 0, belted ? rig.LapBeltImpulse_Ns : 0);
+            if (rules.gapeAlongLanger > 0) Anatomy.SkinCutState.GapeAlongLanger = rules.gapeAlongLanger;
+            // Platzwunden: Abstand zum Knochen aus dem Anatomiemodell, Kante aus der Kontaktfläche des Gegenstands (objects.json)
+            var anatomy = Anatomy.AnatomyBuilder.Available ? Anatomy.AnatomyBuilder.Load() : null;
+            System.Func<float[], float[], Anatomy.TissueColumn> tissue = null;
+            if (anatomy != null) tissue = (pt, dir) => Anatomy.TissueColumn.Sample(anatomy, Anatomy.StabChannel.SkinEntry(anatomy, pt, dir), dir, 0.12);
+            var objFile = Path.Combine(InjuryDatabase.Root, "objects.json");
+            var objs = File.Exists(objFile) ? JsonUtility.FromJson<SandboxObjectFile>(File.ReadAllText(objFile)) : null;
+            System.Func<string, double> area = surf =>
+            {
+                if (objs?.objects == null || surf == null || !surf.StartsWith("object:")) return 0;
+                var o = objs.objects.FirstOrDefault(x => "object:" + x.id == surf);
+                return o != null ? o.contactArea_cm2 : 0;
+            };
+            System.Func<string, float[]> axis = seg =>
+            {
+                var sg = header?.segments.FirstOrDefault(x => x.name == seg);
+                return sg?.joint != null && sg.end != null ? new[] { sg.end[0] - sg.joint[0], sg.end[1] - sg.joint[1], sg.end[2] - sg.joint[2] } : null;
+            };
+            var marks = Anatomy.CrashMarks.Generate(rules, merged, belted ? rig.ShoulderBeltImpulse_Ns : 0, belted ? rig.LapBeltImpulse_Ns : 0, tissue, area, axis);
             marks.AddRange(rig.GlassMarks(rig.Ragdoll));   // Glaswürfel einer zerfallenen Seitenscheibe
             return marks;
         }

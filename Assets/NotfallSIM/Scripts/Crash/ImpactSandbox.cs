@@ -466,6 +466,8 @@ namespace NotfallSIM.Crash
             // sichtbare Zeichen: Prellmarken/Platzwunden aus den Kontakten dieses Wurfs, Stichwunden aus neuen Stichkanälen
             var marks = _host.GenerateContactMarks();
             foreach (var m in marks) { m.Mark.id = $"g{_run}_{m.Mark.id}"; _marks.Add(m); }
+            _host.OpenTears(marks);   // Platzwunden über Knochen öffnen die Haut wirklich
+            var cutState = _rig.Ragdoll?.Skin != null ? _rig.Ragdoll.Skin.GetComponent<Anatomy.SkinCutState>() : null;
             var newPens = pens.Skip(_stabMarks).ToList();
             for (int i = _stabMarks; i < pens.Count; i++)
             {
@@ -474,6 +476,20 @@ namespace NotfallSIM.Crash
                 var label = _objects.objects.FirstOrDefault(x => x.id == pr.ObjectId)?.label ?? "Gegenstand";
                 var sm = Anatomy.CrashMarks.Stab(pr.Segment, pr.Region, pr.ModelPoint, pr.ModelInside, label, pr.Depth_m, pr.Embedded, _run * 100 + i);
                 if (sm != null) _marks.Add(sm);
+                // Einstich als Spalt in der Haut: Klingenbreite in der Tiefe (Spitzenwinkel) bzw. Durchmesser, entlang der Spaltlinie
+                var od = _objects.objects.FirstOrDefault(x => x.id == pr.ObjectId);
+                if (cutState != null && od != null && pr.ModelPoint != null && pr.ModelInside != null)
+                {
+                    double k = Math.Max(pr.ModelScale, 1e-4f);
+                    double width = od.HasEdge ? Anatomy.SkinTear.BladeWidth(pr.Depth_m, od.tipAngle_deg, 0.025)
+                                              : 2 * Math.Sqrt(od.contactArea_cm2 * 1e-4 / Math.PI);
+                    var entry = Anatomy.StabChannel.SkinEntry(cutState.Data, pr.ModelPoint,
+                        new[] { pr.ModelInside[0] - pr.ModelPoint[0], pr.ModelInside[1] - pr.ModelPoint[1], pr.ModelInside[2] - pr.ModelPoint[2] });
+                    var dirIn = new[] { pr.ModelInside[0] - entry[0], pr.ModelInside[1] - entry[1], pr.ModelInside[2] - entry[2] };
+                    var col = Anatomy.TissueColumn.Sample(cutState.Data, entry, dirIn, 0.12);
+                    var spec = Anatomy.SkinTear.Puncture(entry, pr.ModelInside, width / k, pr.Depth_m / k, col, Anatomy.SkinCutState.GapeAlongLanger);
+                    if (spec != null) cutState.Open(spec);
+                }
             }
             _stabMarks = pens.Count;
             int ci = 0;
@@ -483,7 +499,6 @@ namespace NotfallSIM.Crash
                 var cm = Anatomy.CrashMarks.Cut(c.Segment, c.Region, c.ModelStart, c.ModelEnd, c.ModelInside, label, c.Length_m, c.Depth_m, _run * 100 + ci++);
                 if (cm != null) _marks.Add(cm);
                 // Haut der Ragdoll wirklich öffnen (Wundränder klaffen, Wundwände mit Lederhaut, Fett, Faszie, Muskel)
-                var cutState = _rig.Ragdoll?.Skin != null ? _rig.Ragdoll.Skin.GetComponent<Anatomy.SkinCutState>() : null;
                 if (cutState != null && c.Depth_m >= 0.001) cutState.Cut(c.ModelStart, c.ModelEnd, c.ModelInside, c.Depth_m);
             }
 

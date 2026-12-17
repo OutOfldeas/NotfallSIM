@@ -28,7 +28,17 @@ namespace NotfallSIM.Anatomy
         public string version, note;
         public double bruiseImpulse_Ns; public string bruiseSourceId, bruiseNote;
         public double lacerationForce_N; public string lacerationSourceId, lacerationNote;
-        public string[] thinTissueSegments;      // Haut direkt über Knochen (Platzwunde möglich)
+        public string[] thinTissueSegments;      // Haut direkt über Knochen (Platzwunde möglich) — ohne Anatomiemodell
+        /// <summary>Kante: Kontaktfläche bis zu dieser Größe (cm²) gilt als Kante, dann reicht <see cref="edgeLacerationForce_N"/>.</summary>
+        [System.Runtime.Serialization.OptionalField] public double edgeLacerationForce_N, edgeArea_cm2;
+        [System.Runtime.Serialization.OptionalField] public string edgeLacerationSourceId, edgeLacerationNote;
+        /// <summary>Knochen höchstens so tief unter der Haut (Anatomiemodell): Platzwunde möglich.</summary>
+        [System.Runtime.Serialization.OptionalField] public double thinTissue_m;
+        /// <summary>Länge der Platzwunde an der Schwelle und höchstens (m); Klaffen entlang der Spaltlinie relativ zu quer.</summary>
+        [System.Runtime.Serialization.OptionalField] public double tearLength_m, tearMaxLength_m, gapeAlongLanger;
+        [System.Runtime.Serialization.OptionalField] public string tearNote;
+        /// <summary>Größte Klingenbreite für den Stichspalt (m).</summary>
+        [System.Runtime.Serialization.OptionalField] public double bladeMaxWidth_m;
         public double abrasionSlide_m_s; public string abrasionNote;
         public string[] abrasiveSurfaces;        // rauhe Flächen (Straße, Fahrzeugfront)
         public double bruiseRadius_m, lacerationRadius_m, abrasionRadius_m;
@@ -58,6 +68,8 @@ namespace NotfallSIM.Anatomy
     {
         public SkinMark Mark;
         public string Finding, Region;
+        /// <summary>Haut öffnet sich wirklich (Modelleinheiten, für <see cref="SkinCut"/>), sonst null.</summary>
+        public SkinCutSpec Tear;
     }
 
     /// <summary>
@@ -81,8 +93,14 @@ namespace NotfallSIM.Anatomy
             s == "ground" ? "Bodenkontakt" : s == "airbag" ? "Airbag" : s == "vehicle" ? "Fahrzeug" : s == "insasse" ? "andere Person" : s == "hindernis" ? "Hindernis"
             : s != null && s.StartsWith("object:") ? "Gegenstand" : "Aufprall";
 
+        /// <param name="tissue">Gewebesäule am Kontakt (Punkt, Richtung nach innen); mit ihr entscheidet der Abstand zum Knochen über die
+        /// Platzwunde statt der Segmentliste, und die Platzwunde bekommt eine Schnittvorgabe (<see cref="CrashMark.Tear"/>).</param>
+        /// <param name="area">Kontaktfläche einer Fläche (cm², 0 = unbekannt), für die Kantenschwelle.</param>
+        /// <param name="segmentAxis">Längsachse eines Segments (Modell), Richtung der Platzwunde ohne Kante und Spaltlinie.</param>
         public static List<CrashMark> Generate(CrashMarkRules r, IEnumerable<ContactSummary> contacts,
-                                               double shoulderBeltImpulse_Ns, double lapBeltImpulse_Ns)
+                                               double shoulderBeltImpulse_Ns, double lapBeltImpulse_Ns,
+                                               Func<float[], float[], TissueColumn> tissue = null, Func<string, double> area = null,
+                                               Func<string, float[]> segmentAxis = null)
         {
             var list = new List<CrashMark>();
             int k = 0;
@@ -104,11 +122,24 @@ namespace NotfallSIM.Anatomy
                     m.stretch = 1.6f;
                     list.Add(new CrashMark { Mark = m, Region = c.Region, Finding = "Schürfwunde " + where });
                 }
-                if (c.PeakForce_N >= r.lacerationForce_N && r.thinTissueSegments != null && r.thinTissueSegments.Contains(c.Segment))
+                double a = area != null ? area(c.Surface) : 0;
+                TissueColumn col = null;
+                if (tissue != null) col = tissue(c.ModelPoint, new[] { -outward[0], -outward[1], -outward[2] });
+                bool thin = col != null ? SkinTear.ThinOverBone(r, col)
+                                        : r.thinTissueSegments != null && r.thinTissueSegments.Contains(c.Segment);
+                if (thin && c.PeakForce_N >= SkinTear.LacerationThreshold(r, a))
                 {
                     var m = make("platzwunde", (float)r.lacerationRadius_m * 1.6f, "p");
                     m.stretch = 2.5f;   // Platzwunden über Knochen sind länglich-unregelmäßig, nicht rund
-                    list.Add(new CrashMark { Mark = m, Region = c.Region, Finding = "Platzwunde " + where });
+                    var tear = col != null ? SkinTear.Laceration(r, c, col, a, segmentAxis?.Invoke(c.Segment)) : null;
+                    if (tear != null)
+                    {
+                        var d = new[] { tear.End[0] - tear.Start[0], tear.End[1] - tear.Start[1], tear.End[2] - tear.Start[2] };
+                        m.stretchAxis = d; m.radius_m = (float)Math.Sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / 2 + 0.004f;
+                        m.stretch = Math.Max(2.5f, m.radius_m / 0.004f);
+                    }
+                    string len = tear != null ? $"{Math.Sqrt(Math.Pow(tear.End[0] - tear.Start[0], 2) + Math.Pow(tear.End[1] - tear.Start[1], 2) + Math.Pow(tear.End[2] - tear.Start[2], 2)) * 100:0} cm lange " : "";
+                    list.Add(new CrashMark { Mark = m, Region = c.Region, Finding = $"{len}Platzwunde{(tear != null ? " bis auf den Knochen" : "")} " + where, Tear = tear });
                 }
                 if (c.Impulse_Ns >= r.bruiseImpulse_Ns)
                 {

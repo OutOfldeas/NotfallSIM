@@ -7,6 +7,16 @@
   "lacerationForce_N": 4000,
   "lacerationSourceId": "sharkey2012",
   "lacerationNote": "Mindestkraft für eine Platzwunde der Kopfschwarte (Schwein, Fallturm). Für das Schienbein übernommen (Annahme: ebenfalls Haut direkt über Knochen).",
+  "edgeLacerationForce_N": 1800,
+  "edgeLacerationSourceId": "gadd1970",
+  "edgeLacerationNote": "Kanten aus Metall und Glas durchtrennten die Kopfschwarte bei 90–405 lbf (400–1800 N), Leichen. Obere Grenze für stumpfe Kanten (Ziegel, Hammer, Tischkante, Bordstein) übernommen (Annahme).",
+  "edgeArea_cm2": 15,
+  "thinTissue_m": 0.012,
+  "tearLength_m": 0.03,
+  "tearMaxLength_m": 0.08,
+  "gapeAlongLanger": 0.4,
+  "bladeMaxWidth_m": 0.025,
+  "tearNote": "Kontaktfläche bis 15 cm² gilt als Kante; Platzwunde nur, wo Knochen höchstens 12 mm unter der Haut liegt (Anatomiemodell: Kopfschwarte, Schienbeinkante, Jochbein …). Länge 3 cm an der Schwelle, wächst mit √(F/Schwelle), höchstens 8 cm; Riss bis auf den Knochen; klafft halb so weit wie ein Schnitt (Gewebebrücken). Entlang der Spaltlinie (Faserrichtung des Muskels darunter) klafft ein Spalt 40 % so weit wie quer dazu. Klingenbreite höchstens 2,5 cm. Alles Annahmen außer den Kraftschwellen.",
   "thinTissueSegments": [
     "Kopf",
     "Unterschenkel rechts",
@@ -134,6 +144,18 @@
       "citation": "Madea B (Hrsg.). Rechtsmedizin. Befunderhebung, Rekonstruktion, Begutachtung. 3. Aufl. Berlin: Springer; 2015. Kapitel stumpfe Gewalt (Doppelstriemen, Schürfung).",
       "url": "",
       "note": "Formen der Hautbefunde nach stumpfer Gewalt"
+    },
+    {
+      "id": "gadd1970",
+      "citation": "Gadd CW, Nahum AM, Schneider DC, Madeira RG. Tolerance and properties of superficial soft tissues in situ. SAE 700910, 14th Stapp Car Crash Conference, 1970.",
+      "url": "https://doi.org/10.4271/700910",
+      "note": "Unfixierte Leichen, Fallgerät mit Metall- und Glaskanten: vollständige Durchtrennung der Kopfschwarte bei 90–405 lbf (zitiert nach NBSIR 73-262)."
+    },
+    {
+      "id": "langer1861",
+      "citation": "Langer K. Zur Anatomie und Physiologie der Haut. I. Über die Spaltbarkeit der Cutis. Sitzungsber Akad Wiss Wien 1861;44:19-46 (engl. Br J Plast Surg 1978;31:3-8).",
+      "url": "",
+      "note": "Runde Stichlöcher in Leichenhaut werden zu Spalten entlang der Spaltlinien."
     }
   ]
 }

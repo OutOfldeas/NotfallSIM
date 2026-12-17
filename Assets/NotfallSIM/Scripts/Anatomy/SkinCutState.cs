@@ -50,6 +50,36 @@ namespace NotfallSIM.Anatomy
                 return StabChannel.SkinEntry(Data, p, dir);
             };
             var spec = new SkinCutSpec { Start = Onto(start), End = Onto(end), Inside = inside, Depth_m = depth_m / Mathf.Max(Scale, 1e-4f) };
+            // Klaffen nach der Spaltlinie: quer zu ihr weiter als entlang (crash_marks.json gapeAlongLanger)
+            if (inside != null)
+            {
+                var mid = new[] { (spec.Start[0] + spec.End[0]) / 2, (spec.Start[1] + spec.End[1]) / 2, (spec.Start[2] + spec.End[2]) / 2 };
+                var dir = new[] { inside[0] - mid[0], inside[1] - mid[1], inside[2] - mid[2] };
+                SkinTear.ApplyLanger(spec, TissueColumn.Sample(Data, mid, dir, 0.12), GapeAlongLanger);
+            }
+            return Apply(spec);
+        }
+
+        /// <summary>Klaffen entlang der Spaltlinie relativ zu quer (aus crash_marks.json, sonst 0,4).</summary>
+        public static double GapeAlongLanger = 0.4;
+
+        /// <summary>
+        /// Fertige Schnittvorgabe (Modelleinheiten, z. B. Platzwunde oder Stichspalt aus <see cref="SkinTear"/>) übernehmen; Anfang und
+        /// Ende werden auf die Haut gelegt.
+        /// </summary>
+        public bool Open(SkinCutSpec spec)
+        {
+            if (Mesh == null || spec?.Start == null || spec.End == null) return false;
+            if (spec.Inside != null)
+            {
+                System.Func<float[], float[]> Onto = p => StabChannel.SkinEntry(Data, p, new[] { spec.Inside[0] - p[0], spec.Inside[1] - p[1], spec.Inside[2] - p[2] });
+                spec = new SkinCutSpec { Start = Onto(spec.Start), End = Onto(spec.End), Inside = spec.Inside, Depth_m = spec.Depth_m, HalfGape_m = spec.HalfGape_m };
+            }
+            return Apply(spec);
+        }
+
+        bool Apply(SkinCutSpec spec)
+        {
             var r = SkinCut.Apply(Mesh, spec, null, _depth, _sub, SkinCut.TissueFromModel(Data), _kind, _color);
             if (r == null) return false;
             Mesh = r.Mesh; _depth = r.WallDepth; _sub = r.Subcutis; _kind = r.Tissue; _color = r.TissueColor;
