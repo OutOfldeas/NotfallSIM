@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 namespace NotfallSIM.Anatomy
@@ -78,10 +79,25 @@ namespace NotfallSIM.Anatomy
             return Apply(spec);
         }
 
+        /// <summary>Ergebnis des letzten Schnitts (Lage, durchtrennte Strukturen über <see cref="SkinCut.Severed"/>).</summary>
+        public SkinCutResult Last { get; private set; }
+
+        /// <summary>Befundzusatz zum letzten Schnitt: durchtrennte Gefäße und Nerven im Wundgrund (leer, wenn keine).</summary>
+        public string SeveredText()
+        {
+            if (Last == null) return "";
+            var sev = SkinCut.Severed(Data, Last.Geometry);
+            return sev.Count == 0 ? "" : "; in der Wunde durchtrennt: " + string.Join(", ", sev.Select(x => x.Label).Distinct());
+        }
+
+        /// <summary>Haut samt Werten je Ecke für den Schockraum (null ohne Schnitt).</summary>
+        public SkinCutSnapshot Snapshot() => Cuts > 0 ? new SkinCutSnapshot { Mesh = Mesh, Depth = _depth, Sub = _sub, Kind = _kind, Color = _color } : null;
+
         bool Apply(SkinCutSpec spec)
         {
             var r = SkinCut.Apply(Mesh, spec, null, _depth, _sub, SkinCut.TissueFromModel(Data), _kind, _color);
             if (r == null) return false;
+            Last = r;
             Mesh = r.Mesh; _depth = r.WallDepth; _sub = r.Subcutis; _kind = r.Tissue; _color = r.TissueColor;
             Cuts++;
             Rebuild();

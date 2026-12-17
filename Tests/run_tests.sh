@@ -36,6 +36,7 @@ mcs -nologo -warnaserror- \
     $SCRIPTS/Anatomy/SkinCut.cs \
     $SCRIPTS/Anatomy/TissueColumn.cs \
     $SCRIPTS/Anatomy/SkinTear.cs \
+    $SCRIPTS/Anatomy/Incisions.cs \
     $SCRIPTS/Crash/InjuryRisk.cs \
     $SCRIPTS/Crash/OrganMechanics.cs \
     $SCRIPTS/Crash/MuscleTone.cs \

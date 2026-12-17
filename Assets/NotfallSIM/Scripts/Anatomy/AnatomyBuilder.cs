@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -14,8 +15,17 @@ namespace NotfallSIM.Anatomy
         public SkinnedMeshRenderer Skin;
         public readonly List<AnatomyPart> Parts = new List<AnatomyPart>();
         public float Scale;
+        /// <summary>Werte je Ecke der Wundwände, wenn die Haut geschnitten ist (sonst null).</summary>
+        public SkinCutSnapshot Cut;
 
         public Transform Bone(string segment) => Bones[Data.SegmentIndex(segment)];
+    }
+
+    /// <summary>Geschnittene Haut (Modelleinheiten) mit Werten je Ecke für die Wundwände — vom Crash in den Schockraum.</summary>
+    public class SkinCutSnapshot
+    {
+        public AnatomyMeshData Mesh;
+        public float[] Depth, Sub, Kind, Color;
     }
 
     public class AnatomyPart
@@ -48,15 +58,23 @@ namespace NotfallSIM.Anatomy
 
         public static Vector3 V(float[] a) => new Vector3(a[0], a[1], a[2]);
 
+        /// <summary>Geschnittene Haut aus dem Crash bzw. der Gewalt-Sandbox für den nächsten Körper (danach geleert).</summary>
+        public static SkinCutSnapshot PendingSkin;
+
         /// <param name="height_m">Körpergröße; das Modell wird gleichmäßig skaliert.</param>
         /// <param name="withAnatomy">Innere Strukturen mit aufbauen (Röntgenblick).</param>
         /// <param name="bmi">Körperbau: &gt; 0 verschiebt die Haut um das Unterhautfett (<see cref="BodyFatShape"/>).</param>
         public static AnatomyRig Build(Transform parent, float height_m, bool withAnatomy, Material skin, Material shorts,
                                        System.Func<AnatomyMeshInfo, Material> anatomyMaterial = null, double bmi = 0, bool male = true)
         {
-            var data = Load();
+            // eigene Liste der Netze: die Haut dieses Körpers kann geschnitten werden, ohne die geteilten Daten zu ändern
+            var shared = Load();
+            var data = new AnatomyData { Header = shared.Header, Meshes = new List<AnatomyMeshData>(shared.Meshes) };
+            var snap = PendingSkin; PendingSkin = null;
+            int skinIndex = data.Meshes.FindIndex(m => m.Info.layer == "skin");
+            if (snap?.Mesh != null && skinIndex >= 0) data.Meshes[skinIndex] = snap.Mesh;
             var h = data.Header;
-            var rig = new AnatomyRig { Data = data, Scale = height_m / h.modelHeight, Root = new GameObject("Körper") };
+            var rig = new AnatomyRig { Data = data, Scale = height_m / h.modelHeight, Root = new GameObject("Körper"), Cut = snap?.Mesh != null ? snap : null };
             rig.Root.transform.SetParent(parent, false);
             rig.Root.transform.localScale = Vector3.one * rig.Scale;
 
@@ -78,6 +96,7 @@ namespace NotfallSIM.Anatomy
                 if (md.Info.layer == "skin")
                 {
                     rig.Skin = BuildSkin(rig, md, skin, shorts);
+                    if (rig.Cut != null) SetWoundAttributes(rig.Skin, rig.Cut.Depth, rig.Cut.Sub, rig.Cut.Kind, rig.Cut.Color);
                     BodyFatShape.Apply(rig.Skin, data, md, bmi, male, 1f / rig.Scale);   // Mesh in Modelleinheiten
                 }
                 else if (withAnatomy && md.Info.weights && md.Bones != null)
@@ -236,22 +255,40 @@ namespace NotfallSIM.Anatomy
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             mesh.SetUVs(2, new List<Vector3>(mesh.normals));  // Normale der Ruhelage (Hautschäden: nur zugewandte Haut)
-            if (wallDepth != null)
-            {
-                var uv1 = new List<Vector2>(n);
-                for (int i = 0; i < n; i++) uv1.Add(new Vector2(wallDepth[i], subcutis != null ? subcutis[i] : 0));
-                mesh.SetUVs(1, uv1);
-                // UV3: Gewebeart (TissueKind, −1 Haut) und Farbe der Struktur aus dem Modell (für Organe)
-                var uv3 = new List<Vector4>(n);
-                for (int i = 0; i < n; i++)
-                {
-                    float k = tissue != null && i < tissue.Length ? tissue[i] : (wallDepth[i] >= 0 ? 0 : -1);
-                    bool c = tissueColor != null && 4 * i + 2 < tissueColor.Length;
-                    uv3.Add(new Vector4(k, c ? tissueColor[4 * i] : 0, c ? tissueColor[4 * i + 1] : 0, c ? tissueColor[4 * i + 2] : 0));
-                }
-                mesh.SetUVs(3, uv3);
-            }
+            WoundUVs(mesh, n, wallDepth, subcutis, tissue, tissueColor);
             return mesh;
+        }
+
+        /// <summary>UV1 = (Tiefe unter der Haut, Dicke Haut+Fett), UV3 = (Gewebeart, Farbe der Struktur) für den Wundwand-Shader.</summary>
+        internal static void WoundUVs(Mesh mesh, int n, float[] wallDepth, float[] subcutis, float[] tissue, float[] tissueColor)
+        {
+            if (wallDepth == null) return;
+            var uv1 = new List<Vector2>(n);
+            for (int i = 0; i < n; i++) uv1.Add(new Vector2(i < wallDepth.Length ? wallDepth[i] : -1, subcutis != null && i < subcutis.Length ? subcutis[i] : 0));
+            mesh.SetUVs(1, uv1);
+            // UV3: Gewebeart (TissueKind, −1 Haut) und Farbe der Struktur aus dem Modell (für Organe)
+            var uv3 = new List<Vector4>(n);
+            for (int i = 0; i < n; i++)
+            {
+                float k = tissue != null && i < tissue.Length ? tissue[i] : (i < wallDepth.Length && wallDepth[i] >= 0 ? 0 : -1);
+                bool c = tissueColor != null && 4 * i + 2 < tissueColor.Length;
+                uv3.Add(new Vector4(k, c ? tissueColor[4 * i] : 0, c ? tissueColor[4 * i + 1] : 0, c ? tissueColor[4 * i + 2] : 0));
+            }
+            mesh.SetUVs(3, uv3);
+        }
+
+        /// <summary>Wundwerte und Material der Wundwände (Teilnetz 2) an eine Haut im Schockraum hängen.</summary>
+        internal static void SetWoundAttributes(SkinnedMeshRenderer smr, float[] depth, float[] sub, float[] kind, float[] color)
+        {
+            var mesh = smr.sharedMesh;
+            WoundUVs(mesh, mesh.vertexCount, depth, sub, kind, color);
+            if (mesh.subMeshCount > 2)
+            {
+                var mats = smr.sharedMaterials.ToList();
+                while (mats.Count < 2) mats.Add(mats[0]);
+                if (mats.Count < 3) mats.Add(WoundWallMaterial()); else mats[2] = WoundWallMaterial();
+                smr.sharedMaterials = mats.ToArray();
+            }
         }
 
         static Material _woundWall;

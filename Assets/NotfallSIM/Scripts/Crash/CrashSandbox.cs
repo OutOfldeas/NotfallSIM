@@ -579,6 +579,9 @@ namespace NotfallSIM.Crash
             CrashHandoff.Pending = _result.Scenario;
             Anatomy.InjuryVisuals.PendingCrashMarks = _crashMarks;   // sichtbare Zeichen gehen mit in den Schockraum
             Anatomy.InjuryVisuals.PendingDamage = _damage.Count > 0 ? new List<Anatomy.DamageStamp>(_damage) : null;
+            // geöffnete Haut (Schnitte, Platzwunden, Stichspalten) wie sie ist in den Schockraum
+            var cutState = rig.Ragdoll?.Skin != null ? rig.Ragdoll.Skin.GetComponent<Anatomy.SkinCutState>() : null;
+            Anatomy.AnatomyBuilder.PendingSkin = cutState != null ? cutState.Snapshot() : null;
             SceneManager.LoadScene(traumaRoomScene);
         }
 
@@ -791,7 +794,7 @@ namespace NotfallSIM.Crash
             var state = rig.Ragdoll?.Skin != null ? rig.Ragdoll.Skin.GetComponent<Anatomy.SkinCutState>() : null;
             if (state == null) return;
             foreach (var m in marks)
-                if (m.Tear != null) state.Open(m.Tear);
+                if (m.Tear != null && state.Open(m.Tear)) m.Finding += state.SeveredText();
         }
 
         /// <summary>Zeichen aus den Kontakten der Messaufnehmer (crash_marks.json); leer ohne Daten oder ohne Anatomiemodell.</summary>

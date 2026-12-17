@@ -104,6 +104,7 @@ static class Tests
         Run("Hautschnitt: Haut geöffnet, Ränder klaffen, Wundwände mit Schichten", SkinCutChecks);
         Run("Tiefer Schnitt: Muskeln aus dem Modell, Retraktion quer zur Faser, Grund am Knochen", MuscleCutChecks);
         Run("Haut reißt: Platzwunde über Knochen (stumpf/Kante), Stichspalt, Spaltlinien", SkinTearChecks);
+        Run("OP-Zugänge: Laparotomie und Clamshell-Thorakotomie, durchtrennte Gefäße", IncisionChecks);
         Run("Gelenkanschläge: Winkel aus der Drehung, Überschreitung, Überstreckung; Risiko Knie/Schulter", JointStopChecks);
         Run("Verformbares Fahrzeug in allen Modi: Dellen aus dem Knautschweg (Seite, Front, Haube), Seitenaufprall zweier Gerüste", SoftImpactChecks);
         Run("Motorrad: Gabel, Nicken über das Vorderrad, PKW-Delle in Reihe; ISO-13232-Konfigurationen", MotorcycleChecks);
@@ -1966,6 +1967,111 @@ static class Tests
         for (int i = 0; i < mesh.Count; i++) { frontMax = Math.Max(frontMax, mesh.V[3 * i + 2]); rearMin = Math.Min(rearMin, mesh.V[3 * i + 2]); }
         double len = frontMax - rearMin;
         Check(frontMax < c56.Body.WallZ + 0.05 && len < pkw.length_m - 0.35 && len > pkw.length_m - 0.9, $"Haut: Fahrzeug nach 56 km/h {len:0.00} m lang (vorher {pkw.length_m:0.00} m), nichts ragt durch die Wand");
+    }
+
+    static int SkinHoles(AnatomyMeshData md)
+    {
+        int nIdx = md.Info.submeshes[0] + md.Info.submeshes[1];
+        var e = new Dictionary<long, int>();
+        for (int q = 0; q < nIdx; q += 3)
+            for (int j = 0; j < 3; j++)
+            {
+                int p0 = md.Indices[q + j], p1 = md.Indices[q + (j + 1) % 3];
+                long key = p0 < p1 ? ((long)p0 << 32) | (uint)p1 : ((long)p1 << 32) | (uint)p0;
+                e[key] = e.TryGetValue(key, out int cc) ? cc + 1 : 1;
+            }
+        var adj = new Dictionary<int, List<int>>();
+        foreach (var kv in e.Where(x => x.Value == 1))
+        {
+            int p0 = (int)(kv.Key >> 32), p1 = (int)(kv.Key & 0xffffffff);
+            if (!adj.ContainsKey(p0)) adj[p0] = new List<int>(); if (!adj.ContainsKey(p1)) adj[p1] = new List<int>();
+            adj[p0].Add(p1); adj[p1].Add(p0);
+        }
+        int loops = 0; var seen = new HashSet<int>();
+        foreach (var v0 in adj.Keys)
+        {
+            if (!seen.Add(v0)) continue;
+            loops++; var st = new Stack<int>(); st.Push(v0);
+            while (st.Count > 0) foreach (var nb in adj[st.Pop()]) if (seen.Add(nb)) st.Push(nb);
+        }
+        return loops;
+    }
+
+    static void IncisionChecks()
+    {
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        var tissue = SkinCut.TissueFromModel(data);
+        var lap = Incisions.Laparotomy(data);
+        Check(lap.Count == 1, "Laparotomie: ein Schnitt");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var rl = SkinCut.Apply(data.Meshes[0], lap[0], null, null, null, tissue);
+        var sev = SkinCut.Severed(data, rl.Geometry);
+        Console.WriteLine($"        Laparotomie {rl.Length_m * 100:F0} cm, {rl.WallTriangles} Wanddreiecke, Bauchdecke bis {rl.Geometry.Depth * 1000:F0} mm, {sw.ElapsedMilliseconds} ms; durchtrennt: {string.Join(", ", sev.Select(x => x.Label))}");
+        Check(rl.Length_m > 0.25 && rl.Length_m < 0.42, "Laparotomie Xiphoid bis über die Symphyse (25–42 cm)");
+        Check(rl.Geometry.Depth > 0.008 && rl.Geometry.Depth < 0.07, "bis vor die Organe (Bauchdecke 0,8–7 cm)");
+        Check(SkinHoles(rl.Mesh) == 1, "Haut nur am Schnitt offen");
+        Check(rl.Source.Length == rl.Mesh.Positions.Length / 3 && rl.Source.All(i => i >= 0 && i < data.Meshes[0].Positions.Length / 3), "Herkunft je Ecke");
+
+        // Schnitt quer über die Beugeseite des rechten Unterarms, 2 cm tief: A. radialis durchtrennt
+        {
+            var ra = data.Meshes.First(m => m.Info.name == "A. radialis rechts" || m.Info.label == "A. radialis rechts").Positions;
+            int nr = ra.Length / 3;
+            var mid = Enumerable.Range(0, nr).OrderBy(i => ra[3 * i + 1]).Skip(nr / 2).First();
+            float ax = ra[3 * mid], ay = ra[3 * mid + 1], az = ra[3 * mid + 2];
+            var skin = data.Meshes[0];
+            // nächster Hautpunkt über der Arterie, Schnitt quer zum Unterarm
+            int best = 0; double bd = double.MaxValue;
+            for (int q = 0; q < skin.Positions.Length / 3; q++)
+            {
+                double dx = skin.Positions[3 * q] - ax, dy = skin.Positions[3 * q + 1] - ay, dz = skin.Positions[3 * q + 2] - az;
+                double dd = dx * dx + dy * dy + dz * dz;
+                if (dd < bd) { bd = dd; best = q; }
+            }
+            float px = skin.Positions[3 * best], py = skin.Positions[3 * best + 1], pz = skin.Positions[3 * best + 2];
+            double ox = px - ax, oz = pz - az, ol = Math.Sqrt(ox * ox + oz * oz);
+            float cx = (float)(-oz / ol), cz = (float)(ox / ol);   // quer zur Längsachse (y) und zur Richtung Arterie→Haut
+            Console.WriteLine($"        A. radialis {Math.Sqrt(bd) * 1000:F0} mm unter der Haut");
+            var rf = SkinCut.Apply(skin, new SkinCutSpec { Start = new[] { px - 0.02f * cx, py, pz - 0.02f * cz }, End = new[] { px + 0.02f * cx, py, pz + 0.02f * cz },
+                                                          Inside = new[] { ax, ay, az }, Depth_m = 0.02 }, null, null, null, tissue);
+            Check(rf != null, "Unterarm geschnitten");
+            var sevR = SkinCut.Severed(data, rf.Geometry);
+            Console.WriteLine($"        Unterarm beugeseitig 4 cm × 2 cm: durchtrennt {string.Join(", ", sevR.Select(x => x.Label))}");
+            Check(sevR.Any(x => x.Label.Contains("radialis rechts")), "tiefer Schnitt über der A. radialis durchtrennt sie");
+        }
+
+        var cs = Incisions.Clamshell(data);
+        Check(cs.Count == 2, "Clamshell: je Seite ein Schnitt");
+        var md = data.Meshes[0]; float[] dep = null, sub = null, kind = null, col = null;
+        var allSev = new List<string>();
+        foreach (var spec in cs)
+        {
+            var r = SkinCut.Apply(md, spec, null, dep, sub, tissue, kind, col);
+            Check(r != null, "Clamshell-Abschnitt geschnitten");
+            md = r.Mesh; dep = r.WallDepth; sub = r.Subcutis; kind = r.Tissue; col = r.TissueColor;
+            allSev.AddRange(SkinCut.Severed(data, r.Geometry).Select(x => x.Label));
+        }
+        var dump = Environment.GetEnvironmentVariable("NOTFALLSIM_DUMP4");
+        if (!string.IsNullOrEmpty(dump))
+            using (var w = new StreamWriter(dump))
+            {
+                var ci = System.Globalization.CultureInfo.InvariantCulture; int n = md.Positions.Length / 3;
+                for (int i = 0; i < n; i++) w.WriteLine(string.Format(ci, "v {0} {1} {2} {3} {4} {5}", md.Positions[3 * i], md.Positions[3 * i + 1], md.Positions[3 * i + 2], dep[i], kind[i], sub[i]));
+                int o = 0;
+                for (int sm = 0; sm < 3; sm++)
+                {
+                    w.WriteLine($"g sub{sm}");
+                    for (int q = o; q + 2 < o + md.Info.submeshes[sm]; q += 3) w.WriteLine($"f {md.Indices[q] + 1} {md.Indices[q + 1] + 1} {md.Indices[q + 2] + 1}");
+                    o += md.Info.submeshes[sm];
+                }
+            }
+        int holes = SkinHoles(md);
+        Console.WriteLine($"        Clamshell: {holes} Öffnung(en), durchtrennt: {string.Join(", ", allSev.Distinct())}");
+        Check(holes == 2, "Clamshell: links und rechts je eine Öffnung");
+        Check(!allSev.Any(x => x.Contains("axillaris") || x.Contains("Plexus") || x.Contains("Lungen") || x.Contains("aorta")), "Clamshell: keine Gefäße außerhalb der Thoraxwand durchtrennt");
     }
 
     static void SkinTearChecks()

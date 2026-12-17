@@ -150,8 +150,11 @@ namespace NotfallSIM.Anatomy
             if (ev == null || ev.Count == _eventsSeen) return;
             string latest = null;
             for (int i = _eventsSeen; i < ev.Count; i++)
+            {
                 if (ev[i].Tag != null && ev[i].Tag.StartsWith("intervention:Positioning:"))
                     latest = ev[i].Tag.Split(':')[2];
+                OperativeIncision(ev[i]);
+            }
             _eventsSeen = ev.Count;
             if (latest == null || latest == _positionId) return;
             ApplyPosition(latest);
@@ -164,6 +167,30 @@ namespace NotfallSIM.Anatomy
                     p.Collider.sharedMesh = baked;
                 }
             if (_visuals != null) _visuals.Repose();
+        }
+
+        bool _thoracotomyDone, _laparotomyDone;
+
+        /// <summary>
+        /// Operativer Zugang, sobald er ausgeführt ist: Reanimationsthorakotomie sofort, sonst bei „Wirksam: …“ nach der Vorlaufzeit.
+        /// Clamshell-Thorakotomie bzw. mediane Laparotomie (<see cref="Incisions"/>) öffnen die Haut des Patienten.
+        /// </summary>
+        void OperativeIncision(NotfallSIM.Core.LogEntry e)
+        {
+            string msg = e.Message ?? "";
+            bool done = msg.StartsWith("Wirksam:") || msg.StartsWith("Reanimationsthorakotomie");
+            if (!done) return;
+            List<SkinCutSpec> specs = null;
+            string what = null;
+            if (!_thoracotomyDone && msg.IndexOf("thorakotomie", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            { _thoracotomyDone = true; specs = Incisions.Clamshell(_rig.Data); what = "Clamshell-Thorakotomie"; }
+            else if (!_laparotomyDone && msg.IndexOf("Laparotomie", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            { _laparotomyDone = true; specs = Incisions.Laparotomy(_rig.Data); what = "Laparotomie"; }
+            if (specs == null) return;
+            int ok = 0;
+            foreach (var sp in specs) if (LiveSkinCut.Apply(_rig, sp) != null) ok++;
+            Debug.Log($"[Schnitt] {what}: {ok} von {specs.Count} Schnitten in die Haut übernommen");
+            if (ok > 0) { BuildRegions(); if (_visuals != null) _visuals.Repose(); }
         }
 
         /// <summary>

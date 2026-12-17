@@ -12,6 +12,34 @@ namespace NotfallSIM.Anatomy
         public double Depth_m;           // Schnitttiefe unter der Hautoberfläche (Mitte der Wunde)
         /// <summary>Halbe Öffnung der Wunde in der Mitte (m). Negativ = aus der Länge (<see cref="SkinCut.DefaultGape"/>).</summary>
         public double HalfGape_m = -1;
+        /// <summary>Knochen wird mit durchtrennt (z. B. Sternum bei der Clamshell-Thorakotomie); sonst hält die Klinge am Knochen.</summary>
+        public bool ThroughBone;
+        /// <summary>Schnitt endet an der ersten Organstruktur (Bauch-/Brusthöhle eröffnet, Organe nicht verletzt), z. B. OP-Zugang.</summary>
+        public bool StopAtOrgan;
+        /// <summary>Nur Haut dieser Segmente (Index wie Header.segments, nach dem stärkeren Gewicht) wird geschnitten; null = alle.</summary>
+        public int[] Segments;
+    }
+
+    /// <summary>Lage eines ausgeführten Schnitts (Modellkoordinaten): Linie A→B, Normale der Schnittebene M, Hautnormale N, Klingenrichtung.</summary>
+    public class CutGeometry
+    {
+        public double[] A, B, U, M, N, Blade;
+        public double Length, Depth;
+        /// <summary>Tiefe des Wundgrunds entlang der Linie: Stützstellen t (0..1) und Tiefe.</summary>
+        public double[] ProfileT, ProfileDepth;
+
+        public double DepthAt(double t)
+        {
+            if (ProfileT == null || ProfileT.Length == 0) return Depth * Math.Sqrt(Math.Max(0, 1 - (2 * t - 1) * (2 * t - 1)));
+            if (t <= ProfileT[0]) return ProfileDepth[0];
+            for (int i = 1; i < ProfileT.Length; i++)
+                if (t <= ProfileT[i])
+                {
+                    double w = (t - ProfileT[i - 1]) / Math.Max(1e-9, ProfileT[i] - ProfileT[i - 1]);
+                    return ProfileDepth[i - 1] * (1 - w) + ProfileDepth[i] * w;
+                }
+            return ProfileDepth[ProfileDepth.Length - 1];
+        }
     }
 
     /// <summary>Ergebnis: neues Hautnetz (Submesh 0 Haut, 1 Unterhose, 2 Wundwände) und Werte je Ecke für den Wundwand-Shader.</summary>
@@ -28,6 +56,9 @@ namespace NotfallSIM.Anatomy
         public float[] TissueColor;
         /// <summary>Größte Retraktion durchtrennter Muskulatur (m, je Seite).</summary>
         public double MaxRetraction_m;
+        /// <summary>Je Ecke: Ecke des Eingangsnetzes, von der sie stammt (für weitere Werte je Ecke, z. B. Blendshapes).</summary>
+        public int[] Source;
+        public CutGeometry Geometry;
         public int CutVertices, WallTriangles;
         public double Length_m;
     }
@@ -117,6 +148,8 @@ namespace NotfallSIM.Anatomy
             n = (n - u * n.Dot(u)).Norm;                       // senkrecht zur Schnittlinie
             V3 m = u.Cross(n).Norm;                             // Normale der Schnittebene
             double halfGape = spec.HalfGape_m >= 0 ? spec.HalfGape_m : DefaultGape(L);
+            // Lange Schnitte über gewölbte Haut (Thorax, Bauch): die Haut weicht weiter von der Geraden ab (Pfeilhöhe ≈ L²/8R)
+            double sag = Math.Max(0.025, 0.3 * L), reach = Math.Max(Reach_m, 3.5 * halfGape);
 
             // Ecken im Einflussbereich: nah an der Linie, auf derselben Hautseite (nicht der gegenüberliegende Arm/Rücken)
             var f = new double[n0]; var tt = new double[n0]; var inZone = new bool[n0];
@@ -127,13 +160,15 @@ namespace NotfallSIM.Anatomy
                 if (Math.Abs(f[i]) < 1e-7) f[i] = 1e-7;
                 double along = Math.Max(0, Math.Max(-tt[i] * L, (tt[i] - 1) * L));
                 bool oldWall = prevDepth != null && i < prevDepth.Length && prevDepth[i] >= 0;
-                inZone[i] = !oldWall && Math.Abs(p.Dot(n)) < 0.025 && Math.Abs(f[i]) < Reach_m && along < Reach_m && normals[i].Dot(n) > 0.2;
+                bool segOk = spec.Segments == null || Array.IndexOf(spec.Segments, (int)(md.Weight0[i] >= 128 ? md.Bones[2 * i] : md.Bones[2 * i + 1])) >= 0;
+                inZone[i] = !oldWall && segOk && Math.Abs(p.Dot(n)) < sag && Math.Abs(f[i]) < reach && along < reach && normals[i].Dot(n) > 0.2;
             }
 
             var newPos = new List<V3>(); var newB = new List<byte>(); var newW = new List<byte>();
             var shapes = md.BlendShapes.Select(s => new List<V3>()).ToList();
             var newT = new List<double>(); var newNorm = new List<V3>();
             var edgeVert = new Dictionary<long, int>();
+            var crossSrc = new List<int>();
             Func<int, int, int> Crossing = (a, b) =>
             {
                 long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
@@ -141,6 +176,7 @@ namespace NotfallSIM.Anatomy
                 double sf = f[a] / (f[a] - f[b]);
                 newPos.Add(P(pos, a) + (P(pos, b) - P(pos, a)) * sf);
                 int near = sf < 0.5 ? a : b;
+                crossSrc.Add(near);
                 newB.Add(md.Bones[2 * near]); newB.Add(md.Bones[2 * near + 1]); newW.Add(md.Weight0[near]);
                 for (int k = 0; k < shapes.Count; k++) shapes[k].Add(P(md.BlendShapes[k], a) + (P(md.BlendShapes[k], b) - P(md.BlendShapes[k], a)) * sf);
                 newT.Add(tt[a] + (tt[b] - tt[a]) * sf);
@@ -344,15 +380,21 @@ namespace NotfallSIM.Anatomy
                 {
                     cols[c] = tissue(ToF(rest[v]), ToF(blade));               // Klinge dringt in einer Richtung ein
                     subAt[c] = cols[c].Subcutis_m;
-                    depthAt[c] = Math.Min(depthAt[c], cols[c].BoneAt_m);     // Klinge hält am Knochen
+                    if (!spec.ThroughBone) depthAt[c] = Math.Min(depthAt[c], cols[c].BoneAt_m);     // Klinge hält am Knochen
+                    if (spec.StopAtOrgan)
+                    {
+                        var org = cols[c].Intervals.FirstOrDefault(iv => iv.Kind == TissueKind.Organ);
+                        if (org != null) depthAt[c] = Math.Min(depthAt[c], Math.Max(cols[c].Subcutis_m, org.From_m - 0.001));
+                    }
                 }
                 else subAt[c] = subcutis != null ? subcutis(ToF(rest[v]), ToF(nrm[v] * -1)) : 0.01;
                 floorRest[c] = tissue != null ? rest[v] + blade * depthAt[c] : rest[v] - nrm[v] * depthAt[c];
                 maxDepth = Math.Max(maxDepth, depthAt[c]);
             }
             int nRows = tissue != null ? Math.Max(WallRows, Math.Min(MaxWallRows, (int)Math.Ceiling(maxDepth / 0.003))) : WallRows;
-            var wallKind = new List<float>(); var wallCol = new List<float>();
+            var wallKind = new List<float>(); var wallCol = new List<float>(); var wallSrc = new List<int>();
             double maxRetract = 0;
+            V3 bladeG = blade;
             int baseIndex = nAll;
             foreach (var chain in new[] { chainPlus, chainMinus })
             {
@@ -372,7 +414,7 @@ namespace NotfallSIM.Anatomy
                         {
                             var iv = cols[c].At(dd);
                             kind = (float)cols[c].KindAt(dd);
-                            if (r == nRows && dd >= cols[c].BoneAt_m - 1e-4) kind = (float)TissueKind.Bone;
+                            if (r == nRows && dd >= cols[c].BoneAt_m - 1e-4 && !spec.ThroughBone) kind = (float)TissueKind.Bone;
                             if (iv != null) col = iv.Color;
                             if (iv != null && iv.Kind == TissueKind.Muscle && r < nRows)
                             {
@@ -385,6 +427,7 @@ namespace NotfallSIM.Anatomy
                                 p = p + m * (sideSign * ret);
                             }
                         }
+                        wallSrc.Add(v);
                         wallKind.Add(kind);
                         if (col != null && col.Length >= 3) { wallCol.Add(col[0]); wallCol.Add(col[1]); wallCol.Add(col[2]); wallCol.Add(col.Length > 3 ? col[3] : 1); }
                         else { wallCol.Add(0); wallCol.Add(0); wallCol.Add(0); wallCol.Add(0); }
@@ -459,8 +502,21 @@ namespace NotfallSIM.Anatomy
                 depthArr[j] = wallDepth[i]; subArr[j] = wallSub[i]; kindArr[j] = wallKind[i];
                 for (int k = 0; k < 4; k++) colArr[4 * j + k] = wallCol[4 * i + k];
             }
+            // Herkunft je Ecke: Schnittpunkte von der näheren Kantenecke, Kopien vom Original, Wand von ihrer Randecke
+            var src = new int[total];
+            for (int i = 0; i < n0; i++) src[i] = i;
+            for (int i = 0; i < nCross; i++) src[n0 + i] = crossSrc[i];
+            foreach (var kv in copyOf) src[kv.Value] = src[kv.Key];
+            for (int i = 0; i < wallSrc.Count; i++) src[nAll + i] = src[wallSrc[i]];
+            var geo = new CutGeometry
+            {
+                A = new[] { A.X, A.Y, A.Z }, B = new[] { B.X, B.Y, B.Z }, U = new[] { u.X, u.Y, u.Z }, M = new[] { m.X, m.Y, m.Z }, N = new[] { n.X, n.Y, n.Z },
+                Blade = tissue != null ? new[] { bladeG.X, bladeG.Y, bladeG.Z } : new[] { -n.X, -n.Y, -n.Z }, Length = L, Depth = maxDepth,
+                ProfileT = chainPlus.Select(v => tAll[v]).ToArray(), ProfileDepth = depthAt.ToArray(),
+            };
             return new SkinCutResult
             {
+                Source = src, Geometry = geo,
                 Mesh = new AnatomyMeshData { Info = info, Positions = outPos, Indices = outIdx, Bones = bones, Weight0 = w0, BlendShapes = outShapes },
                 WallDepth = depthArr, Subcutis = subArr, Tissue = kindArr, TissueColor = colArr, MaxRetraction_m = maxRetract, CutVertices = copyOf.Count, WallTriangles = wallTris.Count / 3, Length_m = L,
             };
@@ -471,7 +527,7 @@ namespace NotfallSIM.Anatomy
         static byte W1(AnatomyMeshData md, List<byte> newW, int n0, int v) => v < n0 ? md.Weight0[v] : newW[v - n0];
         static V3 ShapeAt(AnatomyMeshData md, List<List<V3>> shapes, int n0, int v, int k) => v < n0 ? P(md.BlendShapes[k], v) : shapes[k][v - n0];
 
-        static AnatomyMeshInfo Clone(AnatomyMeshInfo i)
+        internal static AnatomyMeshInfo Clone(AnatomyMeshInfo i)
         {
             var c = (AnatomyMeshInfo)Activator.CreateInstance(typeof(AnatomyMeshInfo));
             foreach (var fi in typeof(AnatomyMeshInfo).GetFields()) fi.SetValue(c, fi.GetValue(i));
@@ -479,6 +535,43 @@ namespace NotfallSIM.Anatomy
         }
 
         /// <summary>Dicke von Haut und Fett: Abstand bis zum ersten Muskel, Knochen oder Organ nach innen (Stichkanal-Strahl).</summary>
+        /// <summary>
+        /// Durchtrennte Gefäße und Nerven: Strukturen (Schichten artery, vein, nerve), deren Netz die Schnittfläche kreuzt — zwischen
+        /// den Wundwinkeln und von der Haut bis zum Wundgrund (Tiefe mit dem elliptischen Profil wie die Wundwand). Bezeichnung, Schicht.
+        /// </summary>
+        public static List<(string Label, string Layer)> Severed(AnatomyData data, CutGeometry g, IEnumerable<string> layers = null)
+        {
+            var res = new List<(string, string)>();
+            if (data == null || g == null) return res;
+            var lay = new HashSet<string>(layers ?? new[] { "artery", "vein", "nerve" });
+            var A = new V3(g.A[0], g.A[1], g.A[2]); var u = new V3(g.U[0], g.U[1], g.U[2]); var m = new V3(g.M[0], g.M[1], g.M[2]);
+            var bl = new V3(g.Blade[0], g.Blade[1], g.Blade[2]).Norm;
+            var lo = new[] { Math.Min(g.A[0], g.B[0]) - g.Depth - 0.01, Math.Min(g.A[1], g.B[1]) - g.Depth - 0.01, Math.Min(g.A[2], g.B[2]) - g.Depth - 0.01 };
+            var hi = new[] { Math.Max(g.A[0], g.B[0]) + g.Depth + 0.01, Math.Max(g.A[1], g.B[1]) + g.Depth + 0.01, Math.Max(g.A[2], g.B[2]) + g.Depth + 0.01 };
+            foreach (var md in data.Meshes)
+            {
+                if (md.Info == null || !lay.Contains(md.Info.layer) || md.Positions == null || md.Indices == null) continue;
+                var pos = md.Positions; bool hit = false;
+                Crash.MeshPick.Bounds(pos, out var mn, out var mx);
+                if (mx[0] < lo[0] || mn[0] > hi[0] || mx[1] < lo[1] || mn[1] > hi[1] || mx[2] < lo[2] || mn[2] > hi[2]) continue;
+                for (int k = 0; k + 2 < md.Indices.Length && !hit; k += 3)
+                    for (int j = 0; j < 3 && !hit; j++)
+                    {
+                        var p = P(pos, md.Indices[k + j]); var q = P(pos, md.Indices[k + (j + 1) % 3]);
+                        double fp = (p - A).Dot(m), fq = (q - A).Dot(m);
+                        if ((fp > 0) == (fq > 0)) continue;
+                        var x = p + (q - p) * (fp / (fp - fq));
+                        double t = (x - A).Dot(u) / g.Length;
+                        if (t <= 0 || t >= 1) continue;
+                        var onLine = A + u * (t * g.Length);
+                        double d = (x - onLine).Dot(bl);
+                        if (d >= 0 && d <= g.DepthAt(t) && ((x - onLine) - bl * d).Len < 0.004 + 0.3 * d) hit = true;
+                    }
+                if (hit) res.Add((string.IsNullOrEmpty(md.Info.label) ? md.Info.name : md.Info.label, md.Info.layer));
+            }
+            return res;
+        }
+
         /// <summary>Gewebesäule aus dem Anatomiemodell (Muskeln, Knochen, Organe bis 12 cm tief).</summary>
         public static Func<float[], float[], TissueColumn> TissueFromModel(AnatomyData data, double maxDepth = 0.12)
             => (p, dir) => TissueColumn.Sample(data, p, dir, maxDepth);

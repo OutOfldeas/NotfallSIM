@@ -488,7 +488,7 @@ namespace NotfallSIM.Crash
                     var dirIn = new[] { pr.ModelInside[0] - entry[0], pr.ModelInside[1] - entry[1], pr.ModelInside[2] - entry[2] };
                     var col = Anatomy.TissueColumn.Sample(cutState.Data, entry, dirIn, 0.12);
                     var spec = Anatomy.SkinTear.Puncture(entry, pr.ModelInside, width / k, pr.Depth_m / k, col, Anatomy.SkinCutState.GapeAlongLanger);
-                    if (spec != null) cutState.Open(spec);
+                    if (spec != null && cutState.Open(spec) && sm != null) sm.Finding += cutState.SeveredText();
                 }
             }
             _stabMarks = pens.Count;
@@ -499,7 +499,8 @@ namespace NotfallSIM.Crash
                 var cm = Anatomy.CrashMarks.Cut(c.Segment, c.Region, c.ModelStart, c.ModelEnd, c.ModelInside, label, c.Length_m, c.Depth_m, _run * 100 + ci++);
                 if (cm != null) _marks.Add(cm);
                 // Haut der Ragdoll wirklich öffnen (Wundränder klaffen, Wundwände mit Lederhaut, Fett, Faszie, Muskel)
-                if (cutState != null && c.Depth_m >= 0.001) cutState.Cut(c.ModelStart, c.ModelEnd, c.ModelInside, c.Depth_m);
+                if (cutState != null && c.Depth_m >= 0.001 && cutState.Cut(c.ModelStart, c.ModelEnd, c.ModelInside, c.Depth_m) && cm != null)
+                    cm.Finding += cutState.SeveredText();
             }
 
             var db = InjuryDatabase.Load();

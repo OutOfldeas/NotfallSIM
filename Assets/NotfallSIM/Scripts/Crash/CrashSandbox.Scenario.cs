@@ -364,6 +364,7 @@ namespace NotfallSIM.Crash
             var patient = rig.Humans[_p.Patient];
             Colorize();
             _crashMarks = GenerateMarks(patient.Belted);
+            OpenTears(_crashMarks);
 
             sb.AppendLine();
             sb.AppendLine($"<b>{patient.Label}</b>" + (calibrated ? $" <size=80%>(kalibriert {cal.calibratedAt})</size>" : " <size=80%>(unkalibriert)</size>"));
