@@ -51,6 +51,11 @@ namespace NotfallSIM.Engines
             { "Liver", "Liver" },
             { "Extremity", "RightLeg" }, // VERIFY: offene Unterschenkelfraktur bzw. Amputation rechts
             { "LeftArm", "LeftArm" },     // Schnittverletzung linker Unterarm
+            { "RightArm", "RightArm" },
+            { "RightUpperArmArtery", "RightArm" },   // VERIFY: A. brachialis rechts
+            { "LeftUpperArmArtery", "LeftArm" },
+            { "RightPoplitealArtery", "RightLeg" },  // VERIFY: A. poplitea rechts
+            { "LeftPoplitealArtery", "LeftLeg" },
             { "Abdomen", "SmallIntestine" }, // VERIFY: Stichverletzung, Mesenterialblutung
         };
 

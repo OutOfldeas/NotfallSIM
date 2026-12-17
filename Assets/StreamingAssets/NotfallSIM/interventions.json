@@ -150,7 +150,7 @@
       "label": "Tourniquet",
       "logLabel": "Tourniquet angelegt",
       "type": "HemorrhageControl",
-      "target": "Extremity,RightThighArtery,LeftThighArtery",
+      "target": "Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery",
       "compound": "",
       "volume_mL": 0,
       "rate_mL_min": 0,
@@ -169,7 +169,7 @@
         }
       ],
       "evidenceStatus": "draft",
-      "reviewNotes": "Stoppt eine arterielle Extremitätenblutung vollständig (Blutungsort Extremity, z. B. offene Unterschenkelfraktur). Gilt für arterielle Blutungen an Unterschenkel und Oberschenkel (Ziele Extremity, RightThighArtery, LeftThighArtery)."
+      "reviewNotes": "Stoppt eine arterielle Extremitätenblutung vollständig (Blutungsort Extremity, z. B. offene Unterschenkelfraktur). Gilt für arterielle Blutungen an Unterschenkel, Kniekehle, Oberschenkel und Oberarm (Ziele Extremity, Right/LeftThighArtery, Right/LeftPoplitealArtery, Right/LeftUpperArmArtery; am Oberarm proximal angelegt)."
     },
     {
       "id": "druckverband_arm_li",

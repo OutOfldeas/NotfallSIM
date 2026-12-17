@@ -1254,7 +1254,7 @@
           "description": "Tourniquet angelegt",
           "type": "deadline",
           "tags": [
-            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery:tourniquet"
+            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet"
           ],
           "limit": 120,
           "relativeTo": "",
@@ -1367,7 +1367,7 @@
           "description": "Tourniquet angelegt",
           "type": "deadline",
           "tags": [
-            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery:tourniquet"
+            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet"
           ],
           "limit": 120,
           "relativeTo": "",
@@ -2719,7 +2719,7 @@
           "description": "Tourniquet angelegt",
           "type": "deadline",
           "tags": [
-            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery:tourniquet"
+            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet"
           ],
           "limit": 120,
           "relativeTo": "",
@@ -2751,7 +2751,7 @@
           "maxBodyLoss": 1,
           "requiresTag": "",
           "requiresTagDelay_s": 0,
-          "untilTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery:tourniquet",
+          "untilTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
           "untilTagDelay_s": 0
         },
         {
@@ -2761,7 +2761,7 @@
           "minLost_mL": 0,
           "minBodyLoss": 0,
           "maxBodyLoss": 1,
-          "requiresTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery:tourniquet",
+          "requiresTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
           "requiresTagDelay_s": 0,
           "untilTag": "",
           "untilTagDelay_s": 0
@@ -2770,6 +2770,454 @@
       "siteTexts": [
         {
           "find": "an der Innenseite des rechten Oberschenkels",
+          "template": "{ort}"
+        }
+      ]
+    },
+    {
+      "id": "schnittverletzung_oberarm_rechts",
+      "name": "Schnitt-/Stichverletzung Oberarm rechts mit Verletzung der A. brachialis",
+      "region": "Arm rechts",
+      "icd10": "S45.1",
+      "aisSeverity": 3,
+      "effects": [
+        {
+          "effectType": "Hemorrhage",
+          "compartment": "RightUpperArmArtery",
+          "baseRate_mL_min": 75,
+          "maxTotalLoss_mL": 0,
+          "lesion": "partial",
+          "progressionRate_per_min": 0,
+          "initialLevel": 0
+        }
+      ],
+      "clinicalFindings": [
+        "Wunde an der Innenseite des rechten Oberarms",
+        "Spritzende, hellrote Blutung",
+        "Radialispuls rechts nicht tastbar"
+      ],
+      "sources": [
+        {
+          "citation": "Zhang R, Wang H, Shi J, Gao M, Li J, Zhang J. Clinical study on basal blood perfusion in the major arteries of the limbs. Front Med. 2025;12:1597404.",
+          "url": "https://doi.org/10.3389/fmed.2025.1597404",
+          "note": "Ruhedurchfluss A. brachialis 74,9 ± 22,5 mL/min, A. poplitea 114,1 ± 34,2, A. tibialis posterior 59,2 ± 21,0 (304 Gesunde, Doppler)"
+        },
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Externe lebensbedrohliche Blutung: direkter Druck, Tourniquet"
+        },
+        {
+          "citation": "Trentzsch H, Huber-Wagner S. S3-Leitlinie Polytrauma/Schwerverletzten-Behandlung: Neuerungen 2016. Bayerisches Ärzteblatt. 2017;(1-2):8-14.",
+          "url": "https://www.bayerisches-aerzteblatt.de/fileadmin/aerzteblatt/ausgaben/2017/01/einzelpdf/BAB_1-2_2017_8_14.pdf",
+          "note": "Lebensbedrohliche Extremitätenblutung: Tourniquet (x vor ABCDE)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Teildurchtrennung der A. brachialis; Grundrate 75 mL/min = Ruhedurchfluss der A. brachialis (Zhang 2025). Annahme: ein eröffnetes Gefäß blutet in der Größenordnung seines Ruhedurchflusses; Druck und Gerinnung rechnet die Physiologie. Druckverband wirkt hier nicht (nur Tourniquet). Entsteht in der Gewalt-Sandbox, wenn eine Wunde die A. axillaris/brachialis des Anatomiemodells durchtrennt (impact_model.json woundVessels). Nervenverletzung (N. medianus/ulnaris) nicht modelliert.",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Kontrastmittelaustritt aus der A. brachialis rechts mit Weichteilhämatom am Oberarm.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "tourniquet",
+          "description": "Tourniquet angelegt",
+          "type": "deadline",
+          "tags": [
+            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet"
+          ],
+          "limit": 120,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": true,
+          "rationale": "Lebensbedrohliche Extremitätenblutung zuerst stoppen (xABCDE; S3: Tourniquet sofort). 2 min didaktisch."
+        },
+        {
+          "id": "blut",
+          "description": "Blutprodukte begonnen",
+          "type": "deadline",
+          "tags": [
+            "intervention:FluidInfusion:Blood"
+          ],
+          "limit": 600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": true,
+          "rationale": "Frühe Blutprodukte bei relevanter Blutung; jede Minute Verzögerung ist mit höherer Letalität assoziiert (Duchesne 2024). 10 min didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Spritzende, hellrote Blutung aus der Wunde",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Tourniquet am rechten Oberarm (proximal), Blutung steht",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ],
+      "siteTexts": [
+        {
+          "find": "an der Innenseite des rechten Oberarms",
+          "template": "{ort}"
+        }
+      ]
+    },
+    {
+      "id": "gefaessverletzung_kniekehle_rechts",
+      "name": "Stich-/Schnittverletzung Kniekehle/Unterschenkel rechts mit Verletzung der A. poplitea",
+      "region": "Unterschenkel rechts",
+      "icd10": "S85.0",
+      "aisSeverity": 3,
+      "effects": [
+        {
+          "effectType": "Hemorrhage",
+          "compartment": "RightPoplitealArtery",
+          "baseRate_mL_min": 72,
+          "maxTotalLoss_mL": 0,
+          "lesion": "partial",
+          "progressionRate_per_min": 0,
+          "initialLevel": 0
+        }
+      ],
+      "clinicalFindings": [
+        "Wunde in der rechten Kniekehle",
+        "Spritzende, hellrote Blutung",
+        "Fußpulse rechts nicht tastbar"
+      ],
+      "sources": [
+        {
+          "citation": "Holland CK, Brown JM, Scoutt LM, Taylor KJ. Lower extremity volumetric arterial blood flow in normal subjects. Ultrasound Med Biol. 1998;24(8):1079-1086.",
+          "url": "https://doi.org/10.1016/S0301-5629(98)00103-3",
+          "note": "Ruhedurchfluss A. poplitea 72 ± 5 mL/min (40 Gesunde)"
+        },
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Externe lebensbedrohliche Blutung: direkter Druck, Tourniquet"
+        },
+        {
+          "citation": "Trentzsch H, Huber-Wagner S. S3-Leitlinie Polytrauma/Schwerverletzten-Behandlung: Neuerungen 2016. Bayerisches Ärzteblatt. 2017;(1-2):8-14.",
+          "url": "https://www.bayerisches-aerzteblatt.de/fileadmin/aerzteblatt/ausgaben/2017/01/einzelpdf/BAB_1-2_2017_8_14.pdf",
+          "note": "Lebensbedrohliche Extremitätenblutung: Tourniquet (x vor ABCDE)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Teildurchtrennung der A. poplitea; Grundrate 72 mL/min = Ruhedurchfluss der A. poplitea (Holland 1998, gleiche Quelle wie A. femoralis; Zhang 2025 misst 114 mL/min, A. tibialis posterior 59). Annahme: ein eröffnetes Gefäß blutet in der Größenordnung seines Ruhedurchflusses. Tourniquet am Oberschenkel stoppt die Blutung. Entsteht in der Gewalt-Sandbox, wenn eine Wunde die A. poplitea/tibialis posterior des Anatomiemodells durchtrennt. AIS-Grad vorläufig.",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Kontrastmittelaustritt aus der A. poplitea rechts mit Hämatom in der Kniekehle.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "tourniquet",
+          "description": "Tourniquet angelegt",
+          "type": "deadline",
+          "tags": [
+            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet"
+          ],
+          "limit": 120,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": true,
+          "rationale": "Lebensbedrohliche Extremitätenblutung zuerst stoppen (xABCDE; S3: Tourniquet sofort). 2 min didaktisch."
+        },
+        {
+          "id": "blut",
+          "description": "Blutprodukte begonnen",
+          "type": "deadline",
+          "tags": [
+            "intervention:FluidInfusion:Blood"
+          ],
+          "limit": 600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": true,
+          "rationale": "Frühe Blutprodukte bei relevanter Blutung; jede Minute Verzögerung ist mit höherer Letalität assoziiert (Duchesne 2024). 10 min didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Spritzende, hellrote Blutung aus der Wunde",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Tourniquet am rechten Oberschenkel, Blutung steht",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ],
+      "siteTexts": [
+        {
+          "find": "in der rechten Kniekehle",
+          "template": "{ort}"
+        }
+      ]
+    },
+    {
+      "id": "schnittverletzung_oberarm_links",
+      "name": "Schnitt-/Stichverletzung Oberarm links mit Verletzung der A. brachialis",
+      "region": "Arm links",
+      "icd10": "S45.1",
+      "aisSeverity": 3,
+      "effects": [
+        {
+          "effectType": "Hemorrhage",
+          "compartment": "LeftUpperArmArtery",
+          "baseRate_mL_min": 75,
+          "maxTotalLoss_mL": 0,
+          "lesion": "partial",
+          "progressionRate_per_min": 0,
+          "initialLevel": 0
+        }
+      ],
+      "clinicalFindings": [
+        "Wunde an der Innenseite des linken Oberarms",
+        "Spritzende, hellrote Blutung",
+        "Radialispuls links nicht tastbar"
+      ],
+      "sources": [
+        {
+          "citation": "Zhang R, Wang H, Shi J, Gao M, Li J, Zhang J. Clinical study on basal blood perfusion in the major arteries of the limbs. Front Med. 2025;12:1597404.",
+          "url": "https://doi.org/10.3389/fmed.2025.1597404",
+          "note": "Ruhedurchfluss A. brachialis 74,9 ± 22,5 mL/min, A. poplitea 114,1 ± 34,2, A. tibialis posterior 59,2 ± 21,0 (304 Gesunde, Doppler)"
+        },
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Externe lebensbedrohliche Blutung: direkter Druck, Tourniquet"
+        },
+        {
+          "citation": "Trentzsch H, Huber-Wagner S. S3-Leitlinie Polytrauma/Schwerverletzten-Behandlung: Neuerungen 2016. Bayerisches Ärzteblatt. 2017;(1-2):8-14.",
+          "url": "https://www.bayerisches-aerzteblatt.de/fileadmin/aerzteblatt/ausgaben/2017/01/einzelpdf/BAB_1-2_2017_8_14.pdf",
+          "note": "Lebensbedrohliche Extremitätenblutung: Tourniquet (x vor ABCDE)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Teildurchtrennung der A. brachialis; Grundrate 75 mL/min = Ruhedurchfluss der A. brachialis (Zhang 2025). Annahme: ein eröffnetes Gefäß blutet in der Größenordnung seines Ruhedurchflusses; Druck und Gerinnung rechnet die Physiologie. Druckverband wirkt hier nicht (nur Tourniquet). Entsteht in der Gewalt-Sandbox, wenn eine Wunde die A. axillaris/brachialis des Anatomiemodells durchtrennt (impact_model.json woundVessels). Nervenverletzung (N. medianus/ulnaris) nicht modelliert.",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Kontrastmittelaustritt aus der A. brachialis links mit Weichteilhämatom am Oberarm.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "tourniquet",
+          "description": "Tourniquet angelegt",
+          "type": "deadline",
+          "tags": [
+            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet"
+          ],
+          "limit": 120,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": true,
+          "rationale": "Lebensbedrohliche Extremitätenblutung zuerst stoppen (xABCDE; S3: Tourniquet sofort). 2 min didaktisch."
+        },
+        {
+          "id": "blut",
+          "description": "Blutprodukte begonnen",
+          "type": "deadline",
+          "tags": [
+            "intervention:FluidInfusion:Blood"
+          ],
+          "limit": 600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": true,
+          "rationale": "Frühe Blutprodukte bei relevanter Blutung; jede Minute Verzögerung ist mit höherer Letalität assoziiert (Duchesne 2024). 10 min didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Spritzende, hellrote Blutung aus der Wunde",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Tourniquet am linken Oberarm (proximal), Blutung steht",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ],
+      "siteTexts": [
+        {
+          "find": "an der Innenseite des linken Oberarms",
+          "template": "{ort}"
+        }
+      ]
+    },
+    {
+      "id": "gefaessverletzung_kniekehle_links",
+      "name": "Stich-/Schnittverletzung Kniekehle/Unterschenkel links mit Verletzung der A. poplitea",
+      "region": "Unterschenkel links",
+      "icd10": "S85.0",
+      "aisSeverity": 3,
+      "effects": [
+        {
+          "effectType": "Hemorrhage",
+          "compartment": "LeftPoplitealArtery",
+          "baseRate_mL_min": 72,
+          "maxTotalLoss_mL": 0,
+          "lesion": "partial",
+          "progressionRate_per_min": 0,
+          "initialLevel": 0
+        }
+      ],
+      "clinicalFindings": [
+        "Wunde in der linken Kniekehle",
+        "Spritzende, hellrote Blutung",
+        "Fußpulse links nicht tastbar"
+      ],
+      "sources": [
+        {
+          "citation": "Holland CK, Brown JM, Scoutt LM, Taylor KJ. Lower extremity volumetric arterial blood flow in normal subjects. Ultrasound Med Biol. 1998;24(8):1079-1086.",
+          "url": "https://doi.org/10.1016/S0301-5629(98)00103-3",
+          "note": "Ruhedurchfluss A. poplitea 72 ± 5 mL/min (40 Gesunde)"
+        },
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Externe lebensbedrohliche Blutung: direkter Druck, Tourniquet"
+        },
+        {
+          "citation": "Trentzsch H, Huber-Wagner S. S3-Leitlinie Polytrauma/Schwerverletzten-Behandlung: Neuerungen 2016. Bayerisches Ärzteblatt. 2017;(1-2):8-14.",
+          "url": "https://www.bayerisches-aerzteblatt.de/fileadmin/aerzteblatt/ausgaben/2017/01/einzelpdf/BAB_1-2_2017_8_14.pdf",
+          "note": "Lebensbedrohliche Extremitätenblutung: Tourniquet (x vor ABCDE)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Teildurchtrennung der A. poplitea; Grundrate 72 mL/min = Ruhedurchfluss der A. poplitea (Holland 1998, gleiche Quelle wie A. femoralis; Zhang 2025 misst 114 mL/min, A. tibialis posterior 59). Annahme: ein eröffnetes Gefäß blutet in der Größenordnung seines Ruhedurchflusses. Tourniquet am Oberschenkel stoppt die Blutung. Entsteht in der Gewalt-Sandbox, wenn eine Wunde die A. poplitea/tibialis posterior des Anatomiemodells durchtrennt. AIS-Grad vorläufig.",
+      "imaging": [
+        {
+          "modality": "CTBody",
+          "finding": "Kontrastmittelaustritt aus der A. poplitea links mit Hämatom in der Kniekehle.",
+          "resolvedByTag": "",
+          "resolvedFinding": "",
+          "image": "",
+          "imageCredit": ""
+        }
+      ],
+      "criteria": [
+        {
+          "id": "tourniquet",
+          "description": "Tourniquet angelegt",
+          "type": "deadline",
+          "tags": [
+            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet"
+          ],
+          "limit": 120,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": true,
+          "rationale": "Lebensbedrohliche Extremitätenblutung zuerst stoppen (xABCDE; S3: Tourniquet sofort). 2 min didaktisch."
+        },
+        {
+          "id": "blut",
+          "description": "Blutprodukte begonnen",
+          "type": "deadline",
+          "tags": [
+            "intervention:FluidInfusion:Blood"
+          ],
+          "limit": 600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": true,
+          "rationale": "Frühe Blutprodukte bei relevanter Blutung; jede Minute Verzögerung ist mit höherer Letalität assoziiert (Duchesne 2024). 10 min didaktisch."
+        }
+      ],
+      "dynamicFindings": [
+        {
+          "text": "Spritzende, hellrote Blutung aus der Wunde",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Tourniquet am linken Oberschenkel, Blutung steht",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        }
+      ],
+      "siteTexts": [
+        {
+          "find": "in der linken Kniekehle",
           "template": "{ort}"
         }
       ]
@@ -2825,7 +3273,7 @@
           "description": "Tourniquet angelegt",
           "type": "deadline",
           "tags": [
-            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery:tourniquet"
+            "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet"
           ],
           "limit": 120,
           "relativeTo": "",
@@ -2857,7 +3305,7 @@
           "maxBodyLoss": 1,
           "requiresTag": "",
           "requiresTagDelay_s": 0,
-          "untilTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery:tourniquet",
+          "untilTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
           "untilTagDelay_s": 0
         },
         {
@@ -2867,7 +3315,7 @@
           "minLost_mL": 0,
           "minBodyLoss": 0,
           "maxBodyLoss": 1,
-          "requiresTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery:tourniquet",
+          "requiresTag": "intervention:HemorrhageControl:Extremity,RightThighArtery,LeftThighArtery,RightUpperArmArtery,LeftUpperArmArtery,RightPoplitealArtery,LeftPoplitealArtery:tourniquet",
           "requiresTagDelay_s": 0,
           "untilTag": "",
           "untilTagDelay_s": 0

@@ -200,6 +200,8 @@
     Pelvis: [0.53, "trunk"], Abdomen: [0.62, "trunk"], Liver: [0.66, "trunk"], Spleen: [0.66, "trunk"],
     RightLeg: [(0.285 + 0.039) / 2, "legR"], LeftLeg: [(0.285 + 0.039) / 2, "legL"],
     RightThighArtery: [(0.530 + 0.285) / 2, "legR"], LeftThighArtery: [(0.530 + 0.285) / 2, "legL"],
+    RightUpperArmArtery: [(0.818 + 0.630) / 2, "armR"], LeftUpperArmArtery: [(0.818 + 0.630) / 2, "armL"],
+    RightPoplitealArtery: [0.285, "legR"], LeftPoplitealArtery: [0.285, "legL"],
     RightChest: [0.72, "trunk"], LeftChest: [0.72, "trunk"],
     Pericardium: [0.72, "trunk"], RightKidney: [0.62, "trunk"], LeftKidney: [0.62, "trunk"],
     LeftChestVessel: [0.75, "trunk"], RightChestVessel: [0.75, "trunk"], AbdominalVessels: [0.58, "trunk"],
@@ -226,6 +228,7 @@
     if (c === "LeftChestVessel") return "LeftChest";
     if (c === "RightChestVessel") return "RightChest";
     if (c === "Extremity" || c === "LeftArm" || c === "RightArm" || c === "RightThighArtery" || c === "LeftThighArtery"
+        || c === "RightUpperArmArtery" || c === "LeftUpperArmArtery" || c === "RightPoplitealArtery" || c === "LeftPoplitealArtery"
         || c === "RightNeck" || c === "LeftNeck") return "";
     return c;
   }
@@ -650,7 +653,7 @@
     "intervention:NeurosurgicalDecompression", "intervention:Osmotherapy", "intervention:Medication:Antibiotic", "imaging:cct"].some((p) => tag.startsWith(p));
   function coachKnown(c, si, d) {
     if ((d.effects || []).some((e) => e.effectType === "Hemorrhage" && (e.lesion === "partial" || e.lesion === "transection")
-      && ["Extremity", "LeftArm", "RightArm"].includes(e.compartment))) return true;
+      && ["Extremity", "LeftArm", "RightArm", "RightUpperArmArtery", "LeftUpperArmArtery", "RightPoplitealArtery", "LeftPoplitealArtery"].includes(e.compartment))) return true;
     for (const e of c.events) {
       if (e.tag == null || e.time < si.onsetTime_s) continue;
       if (e.tag === "exam:" + d.region || e.tag === "diagnosis:" + d.id) return true;

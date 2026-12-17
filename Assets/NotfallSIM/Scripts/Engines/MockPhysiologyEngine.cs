@@ -120,6 +120,10 @@ namespace NotfallSIM.Engines
             { "LeftLeg", new KeyValuePair<double, string>((0.285 + 0.039) / 2, "legL") },
             { "RightThighArtery", new KeyValuePair<double, string>((0.530 + 0.285) / 2, "legR") },
             { "LeftThighArtery", new KeyValuePair<double, string>((0.530 + 0.285) / 2, "legL") },
+            { "RightUpperArmArtery", new KeyValuePair<double, string>((0.818 + 0.630) / 2, "armR") },   // Oberarm (A. brachialis)
+            { "LeftUpperArmArtery", new KeyValuePair<double, string>((0.818 + 0.630) / 2, "armL") },
+            { "RightPoplitealArtery", new KeyValuePair<double, string>(0.285, "legR") },                // Kniekehle (A. poplitea)
+            { "LeftPoplitealArtery", new KeyValuePair<double, string>(0.285, "legL") },
             { "RightChest", new KeyValuePair<double, string>(0.72, "trunk") },           // Pleurahöhle (Hämatothorax)
             { "LeftChest", new KeyValuePair<double, string>(0.72, "trunk") },
             { "Pericardium", new KeyValuePair<double, string>(HeartLevel, "trunk") },
@@ -183,6 +187,7 @@ namespace NotfallSIM.Engines
                 case "LeftChestVessel": return "LeftChest";     // große Gefäße bluten in dieselbe Pleurahöhle wie die Lunge
                 case "RightChestVessel": return "RightChest";
                 case "Extremity": case "LeftArm": case "RightArm": case "RightThighArtery": case "LeftThighArtery":
+                case "RightUpperArmArtery": case "LeftUpperArmArtery": case "RightPoplitealArtery": case "LeftPoplitealArtery":
                 case "RightNeck": case "LeftNeck": return "";
                 default: return compartment;
             }

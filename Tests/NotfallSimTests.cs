@@ -38,6 +38,7 @@ static class Tests
         Run("Mock: Beatmung verschärft unentlasteten Spannungspneu", VentilationWorsensTension);
         Run("Mock große Gefäße: massiver Hämatothorax, Thorakotomie stillt; Halsblutung und Lagerung", GreatVesselBleeding);
         Run("Mock Perikardtamponade: Druckkurve, Schock ohne Hb-Abfall, Punktion überbrückt, Thorakotomie entlastet", TamponadeCourse);
+        Run("Gefäßverletzungen Oberarm und Kniekehle: Rate = Ruhedurchfluss, Tourniquet stoppt, Hochlagern senkt", LimbArteryCourse);
         Run("Zustandsereignisse: Episoden mit Hysterese, Schwellen einmalig", StateWatcherLogic);
         Run("Maßnahmen: Verzögerung nur bei Kraniotomie, nicht negativ", InterventionDelays);
         Run("Realitätsmodus: deutlich weniger Tachykardie als Lehrbuch", RegistryLessTachycardia);
@@ -260,6 +261,42 @@ static class Tests
         }
         Check(hypoxia != null && hypotension != null && hypoxia < hypotension, $"Hypoxie {hypoxia}s, Hypotonie {hypotension}s");
         Check(arrest != null && arrest > 15 * 60 && arrest < 30 * 60, $"Stillstand bei {arrest}s");
+    }
+
+    static void LimbArteryCourse()
+    {
+        var defs = Injuries.injuries.ToDictionary(d => d.id);
+        var tq = Interventions.interventions.First(i => i.id == "tourniquet");
+        foreach (var id in new[] { "schnittverletzung_oberarm_rechts", "schnittverletzung_oberarm_links", "gefaessverletzung_kniekehle_rechts", "gefaessverletzung_kniekehle_links" })
+        {
+            Check(defs.ContainsKey(id), id + " in der Datenbank");
+            var eff = defs[id].effects.First(x => x.effectType == "Hemorrhage");
+            Check(tq.target.Split(',').Contains(eff.compartment), id + ": Tourniquet wirkt auf " + eff.compartment);
+            Func<MockPhysiologyEngine> make = () =>
+            {
+                var e = new MockPhysiologyEngine(1);
+                e.Initialize(new PatientProfile { weight_kg = 80 });
+                e.ApplyInjury(new InjuryEvent { InjuryId = id, Effect = InjuryEffectType.Hemorrhage, Compartment = eff.compartment, Severity = 1, BaseRate_mL_min = eff.baseRate_mL_min, Lesion = eff.lesion });
+                return e;
+            };
+            var a = make();
+            Advance(a, 120);
+            double first = a.InjuryBloodLoss_mL(id);
+            a.ApplyIntervention(tq.ToEvent());
+            Advance(a, 300);
+            double after = a.InjuryBloodLoss_mL(id) - first;
+            Console.WriteLine($"        {id}: {first:0} mL in 2 min (Grundrate {eff.baseRate_mL_min:0} mL/min), nach Tourniquet +{after:0.0} mL in 5 min");
+            Check(first > 1.6 * eff.baseRate_mL_min && first < 2.4 * eff.baseRate_mL_min, id + ": Blutung in der Größenordnung des Ruhedurchflusses");
+            Check(after < 1, id + ": Tourniquet stoppt die Blutung");
+        }
+        // Lagerung: Arm hoch senkt die Blutung am linken Oberarm (hydrostatisch)
+        var flat = new MockPhysiologyEngine(1); flat.Initialize(new PatientProfile { weight_kg = 80 });
+        var up = new MockPhysiologyEngine(1); up.Initialize(new PatientProfile { weight_kg = 80 });
+        foreach (var e in new[] { flat, up })
+            e.ApplyInjury(new InjuryEvent { InjuryId = "x", Effect = InjuryEffectType.Hemorrhage, Compartment = "LeftUpperArmArtery", Severity = 1, BaseRate_mL_min = 75, Lesion = "partial" });
+        up.ApplyIntervention(Interventions.interventions.First(i => i.id == "lagerung_arm_li_hoch").ToEvent());
+        Advance(flat, 120); Advance(up, 120);
+        Check(up.InjuryBloodLoss_mL("x") < flat.InjuryBloodLoss_mL("x"), $"Arm hoch: {up.InjuryBloodLoss_mL("x"):0} statt {flat.InjuryBloodLoss_mL("x"):0} mL");
     }
 
     static void TamponadeCourse()
@@ -2049,6 +2086,9 @@ static class Tests
             var both = NotfallSIM.Crash.ImpactModel.FromSeveredVessels(im, new[] { "A. radialis links", "A. ulnaris links", "A. femoralis rechts", "N. radialis links" }, id => id.StartsWith("schnittverletzung_unterarm") ? 40 : 150);
             Check(both.Count == 2 && both.First(x => x.InjuryId == "schnittverletzung_unterarm_links").Severity == 1 && both.Any(x => x.InjuryId == "stichverletzung_oberschenkel_rechts"),
                   "zwei Unterarmarterien addieren sich (höchstens 1), A. femoralis → Oberschenkel, Nerv ohne Blutung");
+            var prox = NotfallSIM.Crash.ImpactModel.FromSeveredVessels(im, new[] { "A. axillaris / brachialis rechts", "A. poplitea / tibialis posterior links" }, id => id.StartsWith("schnittverletzung_oberarm") ? 75 : 72);
+            Check(prox.Count == 2 && prox.Any(x => x.InjuryId == "schnittverletzung_oberarm_rechts" && x.Severity > 0.99) && prox.Any(x => x.InjuryId == "gefaessverletzung_kniekehle_links" && x.Severity == 1),
+                  "A. brachialis → Oberarm-Gefäßverletzung, A. poplitea → Kniekehle");
         }
 
         var cs = Incisions.Clamshell(data);

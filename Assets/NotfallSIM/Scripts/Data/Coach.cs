@@ -183,7 +183,9 @@ namespace NotfallSIM.Data
         {
             var ev = c.Events ?? new List<LogEntry>();
             if (d.effects != null && d.effects.Any(e => e.effectType == "Hemorrhage" && (e.lesion == "partial" || e.lesion == "transection")
-                                                     && (e.compartment == "Extremity" || e.compartment == "LeftArm" || e.compartment == "RightArm")))
+                                                     && (e.compartment == "Extremity" || e.compartment == "LeftArm" || e.compartment == "RightArm"
+                                                         || e.compartment == "RightUpperArmArtery" || e.compartment == "LeftUpperArmArtery"
+                                                         || e.compartment == "RightPoplitealArtery" || e.compartment == "LeftPoplitealArtery")))
                 return true;
             foreach (var e in ev)
             {
