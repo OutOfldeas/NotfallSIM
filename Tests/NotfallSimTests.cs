@@ -2089,6 +2089,9 @@ static class Tests
             var prox = NotfallSIM.Crash.ImpactModel.FromSeveredVessels(im, new[] { "A. axillaris / brachialis rechts", "A. poplitea / tibialis posterior links" }, id => id.StartsWith("schnittverletzung_oberarm") ? 75 : 72);
             Check(prox.Count == 2 && prox.Any(x => x.InjuryId == "schnittverletzung_oberarm_rechts" && x.Severity > 0.99) && prox.Any(x => x.InjuryId == "gefaessverletzung_kniekehle_links" && x.Severity == 1),
                   "A. brachialis → Oberarm-Gefäßverletzung, A. poplitea → Kniekehle");
+            var neck = NotfallSIM.Crash.ImpactModel.FromSeveredVessels(im, new[] { "A. carotis communis rechts", "V. jugularis interna links" }, _ => 150);
+            Check(neck.Count == 2 && neck.All(x => x.Severity == 1) && neck.Any(x => x.InjuryId == "stichverletzung_hals_rechts") && neck.Any(x => x.InjuryId == "stichverletzung_hals_links"),
+                  "A. carotis (415 mL/min) und V. jugularis (317 mL/min) → Halsverletzung mit voller Rate");
         }
 
         var cs = Incisions.Clamshell(data);

@@ -111,17 +111,23 @@ namespace NotfallSIM.Anatomy
         /// </summary>
         public static bool AddClosure(AnatomyRig rig, string name, ICollection<string> segments)
         {
+            var h = rig?.Data?.Header; var md = rig?.Cut?.Mesh;
+            if (h == null || md == null) return false;
+            return AddClosure(rig, name, i => segments.Contains(h.segments[md.Weight0[i] >= 128 ? md.Bones[2 * i] : md.Bones[2 * i + 1]].name));
+        }
+
+        /// <summary>Wunden an den Ecken, für die <paramref name="include"/> gilt, schließen (z. B. Halsbereich bei Kompression).</summary>
+        public static bool AddClosure(AnatomyRig rig, string name, System.Func<int, bool> include)
+        {
             var c = rig?.Cut;
             if (c?.Closed == null || rig.Skin == null) return false;
             var mesh = rig.Skin.sharedMesh;
             int n = mesh.vertexCount;
             if (c.Closed.Length != 3 * n || mesh.GetBlendShapeIndex(name) >= 0) return false;
-            var md = c.Mesh; var h = rig.Data.Header;
             var dv = new Vector3[n]; bool any = false;
             for (int i = 0; i < n; i++)
             {
-                int seg = md.Weight0[i] >= 128 ? md.Bones[2 * i] : md.Bones[2 * i + 1];
-                if (!segments.Contains(h.segments[seg].name)) continue;
+                if (!include(i)) continue;
                 var d = new Vector3(c.Closed[3 * i], c.Closed[3 * i + 1], c.Closed[3 * i + 2]);
                 if (d.sqrMagnitude < 1e-12f) continue;
                 dv[i] = d; any = true;

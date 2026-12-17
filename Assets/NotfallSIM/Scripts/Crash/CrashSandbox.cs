@@ -793,8 +793,48 @@ namespace NotfallSIM.Crash
         {
             var state = rig.Ragdoll?.Skin != null ? rig.Ragdoll.Skin.GetComponent<Anatomy.SkinCutState>() : null;
             if (state == null) return;
+            var model = VesselModel();
+            var severed = new List<string>();
             foreach (var m in marks)
-                if (m.Tear != null && state.Open(m.Tear)) m.Finding += state.SeveredText();
+                if (m.Tear != null && state.Open(m.Tear))
+                {
+                    m.Finding += state.SeveredText();
+                    var labels = state.SeveredLabels();
+                    severed.AddRange(labels);
+                    var mapped = ImpactModel.FromSeveredVessels(model, labels, _ => 1);
+                    if (mapped.Count > 0 && m.Mark != null) { m.Mark.injuryId = mapped[0].InjuryId; m.Mark.bleeding = true; }
+                }
+            AddVesselInjuries(model, severed);
+        }
+
+        ImpactModelFile _vesselModel;
+        ImpactModelFile VesselModel()
+        {
+            if (_vesselModel != null) return _vesselModel;
+            var f = Path.Combine(InjuryDatabase.Root, "impact_model.json");
+            return _vesselModel = File.Exists(f) ? JsonUtility.FromJson<ImpactModelFile>(File.ReadAllText(f)) : null;
+        }
+
+        /// <summary>
+        /// Gefäße, die eine aufgeplatzte Wunde durchtrennt, bluten auch nach einem Unfall: die passende Verletzung kommt mit
+        /// Schweregrad = Ruhedurchfluss / Grundrate ins Szenario (wenn sie nicht schon darin ist).
+        /// </summary>
+        void AddVesselInjuries(ImpactModelFile model, List<string> severed)
+        {
+            if (_result?.Scenario?.injuries == null || severed.Count == 0) return;
+            var db = InjuryDatabase.Load();
+            System.Func<string, double> baseRate = id =>
+            {
+                try { return db.Get(id).effects.Where(e => e.effectType == "Hemorrhage").Select(e => e.baseRate_mL_min).DefaultIfEmpty(0).Max(); }
+                catch (KeyNotFoundException) { return 0; }
+            };
+            foreach (var d in ImpactModel.FromSeveredVessels(model, severed, baseRate))
+            {
+                if (_result.Scenario.injuries.Any(x => x.injuryId == d.InjuryId)) continue;
+                _result.Scenario.injuries.Add(new ScenarioInjury { injuryId = d.InjuryId, severity = ScenarioGenerator.Round2(Math.Max(0.1, Math.Min(1, d.Severity))), onsetTime_s = 0 });
+                _result.InjuryProbability[d.InjuryId] = 1;
+                Debug.Log($"[Wunde] {d.InjuryId} ({d.Reason})");
+            }
         }
 
         /// <summary>Zeichen aus den Kontakten der Messaufnehmer (crash_marks.json); leer ohne Daten oder ohne Anatomiemodell.</summary>

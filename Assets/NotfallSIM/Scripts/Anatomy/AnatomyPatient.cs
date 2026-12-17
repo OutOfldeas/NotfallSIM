@@ -179,10 +179,74 @@ namespace NotfallSIM.Anatomy
         {
             if (e.Tag == null || !e.Tag.StartsWith("intervention:")) return;
             string id = e.Tag.Substring(e.Tag.LastIndexOf(':') + 1);
+            if (id == "kompression_hals")
+            {
+                // Hals: zwischen C7/T1 und Kinn (kein eigenes Segment im Modell) — Band über der Halswirbelsäule, ≤ 8 cm seitlich
+                var c7 = _rig.Data.Header.joints.FirstOrDefault(j => j.name == "C7/T1");
+                var md = _rig.Cut?.Mesh;
+                if (c7 == null || md == null) return;
+                float y0 = c7.pos[1] - 0.02f, y1 = c7.pos[1] + 0.11f;
+                if (LiveSkinCut.AddClosure(_rig, "Wundverschluss Hals", i => md.Positions[3 * i + 1] > y0 && md.Positions[3 * i + 1] < y1 && Mathf.Abs(md.Positions[3 * i]) < 0.08f))
+                    Debug.Log("[Schnitt] Kompression: Halswunde zusammengedrückt");
+                return;
+            }
+            if (id == "tourniquet") { TourniquetBands(); return; }
             string side = id == "druckverband_arm_li" ? "links" : id == "druckverband_arm_re" ? "rechts" : null;
             if (side == null) return;
             if (LiveSkinCut.AddClosure(_rig, "Wundverschluss Arm " + side, new[] { "Oberarm " + side, "Unterarm " + side }))
                 Debug.Log($"[Schnitt] Druckverband: Wunde am Arm {side} komprimiert");
+            // Binde über der Wunde (ohne offene Wunde: Mitte des Unterarms), 8 cm breit
+            string seg = "Unterarm " + side; float at = 0.5f;
+            var cut = _rig.Cut;
+            if (cut?.Closed != null && cut.Mesh == _rig.Data.Meshes.First(m => m.Info.layer == "skin"))
+            {
+                var md = cut.Mesh; var h = _rig.Data.Header;
+                System.Func<int, string> segOf = i => h.segments[md.Weight0[i] >= 128 ? md.Bones[2 * i] : md.Bones[2 * i + 1]].name;
+                System.Func<int, bool> wound = i => cut.Closed[3 * i] * cut.Closed[3 * i] + cut.Closed[3 * i + 1] * cut.Closed[3 * i + 1] + cut.Closed[3 * i + 2] * cut.Closed[3 * i + 2] > 1e-6f;
+                int nU = 0, nO = 0;
+                for (int i = 0; i < md.Positions.Length / 3; i++)
+                    if (wound(i)) { string sn = segOf(i); if (sn == "Unterarm " + side) nU++; else if (sn == "Oberarm " + side) nO++; }
+                if (nU + nO > 0)
+                {
+                    seg = nO > nU ? "Oberarm " + side : "Unterarm " + side;
+                    at = Bandage.AxisPosition(_rig, seg, i => wound(i) && segOf(i) == seg);
+                }
+            }
+            Bandage.Add(_rig, seg, Mathf.Clamp(at, 0.15f, 0.85f), 0.08f, 0.006f, Bandage.Gauze, "Druckverband " + seg);
+        }
+
+        /// <summary>
+        /// Tourniquet sichtbar: schmaler Gurt proximal an jeder Extremität, deren arterielle Blutung es stoppt (Oberschenkel bei
+        /// Unterschenkel, Kniekehle, Oberschenkel; Oberarm bei der A. brachialis).
+        /// </summary>
+        void TourniquetBands()
+        {
+            var tq = Interventions().FirstOrDefault(i => i.id == "tourniquet");
+            if (tq == null || sim?.Scenario?.injuries == null) return;
+            var targets = new HashSet<string>(tq.target.Split(','));
+            var db = NotfallSIM.Data.InjuryDatabase.Load();
+            var segs = new HashSet<string>();
+            foreach (var si in sim.Scenario.injuries)
+            {
+                NotfallSIM.Data.InjuryDefinition def;
+                try { def = db.Get(si.injuryId); } catch (KeyNotFoundException) { continue; }
+                foreach (var e in def.effects.Where(x => x.effectType == "Hemorrhage" && targets.Contains(x.compartment)))
+                {
+                    string c = e.compartment;
+                    bool left = c.StartsWith("Left");
+                    segs.Add(c.Contains("UpperArm") ? (left ? "Oberarm links" : "Oberarm rechts") : (left ? "Oberschenkel links" : "Oberschenkel rechts"));
+                }
+            }
+            foreach (var sg in segs) Bandage.Add(_rig, sg, 0.18f, 0.04f, 0.008f, Bandage.Strap, "Tourniquet " + sg);
+        }
+
+        static List<NotfallSIM.Data.InterventionDefinition> _interventions;
+        static List<NotfallSIM.Data.InterventionDefinition> Interventions()
+        {
+            if (_interventions != null) return _interventions;
+            var f = Path.Combine(NotfallSIM.Data.InjuryDatabase.Root, "interventions.json");
+            _interventions = File.Exists(f) ? JsonUtility.FromJson<NotfallSIM.Data.InterventionDatabaseFile>(File.ReadAllText(f)).interventions.ToList() : new List<NotfallSIM.Data.InterventionDefinition>();
+            return _interventions;
         }
 
         /// <summary>
