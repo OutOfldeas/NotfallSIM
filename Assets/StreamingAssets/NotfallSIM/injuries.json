@@ -5122,10 +5122,7 @@
       "icd10": "S43.0",
       "aisSeverity": 2,
       "effects": [],
-      "clinicalFindings": [
-        "Schulterkontur rechts eckig (Epaulettenzeichen), Humeruskopf vor der Pfanne tastbar",
-        "Arm rechts federnd fixiert, aktive Bewegung schmerzbedingt aufgehoben"
-      ],
+      "clinicalFindings": [],
       "sources": [
         {
           "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
@@ -5134,13 +5131,13 @@
         }
       ],
       "evidenceStatus": "draft",
-      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn der Oberarm des Ragdolls deutlich über den Bewegungsumfang hinaus gedrückt wird (injury_risk.json › Schulter.Überdehnung). Ohne physiologischen Effekt; Reposition als Maßnahme fehlt noch.",
+      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn der Oberarm des Ragdolls deutlich über den Bewegungsumfang hinaus gedrückt wird (injury_risk.json › Schulter.Überdehnung). Ohne physiologischen Effekt; Reposition: Maßnahme „Schulter reponieren“.",
       "imaging": [
         {
           "modality": "CTBody",
           "finding": "Vordere Luxation des Humeruskopfes rechts aus dem Glenoid, Impression am dorsolateralen Humeruskopf (Hill-Sachs-Delle).",
-          "resolvedByTag": "",
-          "resolvedFinding": "",
+          "resolvedByTag": "intervention:Supportive:Reduction:reposition_schulter",
+          "resolvedFinding": "Nach Reposition Humeruskopf rechts zentriert im Glenoid, Hill-Sachs-Delle.",
           "image": "",
           "imageCredit": ""
         }
@@ -5158,9 +5155,58 @@
           "onlyAfterReference": false,
           "critical": false,
           "rationale": "N. axillaris und Durchblutung vor einer Reposition dokumentieren (ATLS). Zeitziel didaktisch."
+        },
+        {
+          "id": "reposition",
+          "description": "Schulter rechts reponiert",
+          "type": "deadline",
+          "tags": [
+            "intervention:Supportive:Reduction:reposition_schulter"
+          ],
+          "limit": 3600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Luxation nach Dokumentation von N. axillaris und Durchblutung reponieren (ATLS). 60 min didaktisch."
         }
       ],
       "dynamicFindings": [
+        {
+          "text": "Schulterkontur rechts eckig (Epaulettenzeichen), Humeruskopf vor der Pfanne tastbar",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:Supportive:Reduction:reposition_schulter",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Arm rechts federnd fixiert, aktive Bewegung schmerzbedingt aufgehoben",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:Supportive:Reduction:reposition_schulter",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Nach Reposition: Schulterkontur rechts wieder rund, Arm im Gilchrist-Verband",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:Supportive:Reduction:reposition_schulter",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        },
         {
           "text": "Sensibilität über dem M. deltoideus rechts erhalten (N. axillaris), Radialispuls tastbar",
           "minLevel": 0,
@@ -5247,10 +5293,7 @@
       "icd10": "S43.0",
       "aisSeverity": 2,
       "effects": [],
-      "clinicalFindings": [
-        "Schulterkontur links eckig (Epaulettenzeichen), Humeruskopf vor der Pfanne tastbar",
-        "Arm links federnd fixiert, aktive Bewegung schmerzbedingt aufgehoben"
-      ],
+      "clinicalFindings": [],
       "sources": [
         {
           "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
@@ -5259,13 +5302,13 @@
         }
       ],
       "evidenceStatus": "draft",
-      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn der Oberarm des Ragdolls deutlich über den Bewegungsumfang hinaus gedrückt wird (injury_risk.json › Schulter.Überdehnung). Ohne physiologischen Effekt; Reposition als Maßnahme fehlt noch.",
+      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn der Oberarm des Ragdolls deutlich über den Bewegungsumfang hinaus gedrückt wird (injury_risk.json › Schulter.Überdehnung). Ohne physiologischen Effekt; Reposition: Maßnahme „Schulter reponieren“.",
       "imaging": [
         {
           "modality": "CTBody",
           "finding": "Vordere Luxation des Humeruskopfes links aus dem Glenoid, Impression am dorsolateralen Humeruskopf (Hill-Sachs-Delle).",
-          "resolvedByTag": "",
-          "resolvedFinding": "",
+          "resolvedByTag": "intervention:Supportive:Reduction:reposition_schulter",
+          "resolvedFinding": "Nach Reposition Humeruskopf links zentriert im Glenoid, Hill-Sachs-Delle.",
           "image": "",
           "imageCredit": ""
         }
@@ -5283,9 +5326,58 @@
           "onlyAfterReference": false,
           "critical": false,
           "rationale": "N. axillaris und Durchblutung vor einer Reposition dokumentieren (ATLS). Zeitziel didaktisch."
+        },
+        {
+          "id": "reposition",
+          "description": "Schulter links reponiert",
+          "type": "deadline",
+          "tags": [
+            "intervention:Supportive:Reduction:reposition_schulter"
+          ],
+          "limit": 3600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Luxation nach Dokumentation von N. axillaris und Durchblutung reponieren (ATLS). 60 min didaktisch."
         }
       ],
       "dynamicFindings": [
+        {
+          "text": "Schulterkontur links eckig (Epaulettenzeichen), Humeruskopf vor der Pfanne tastbar",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:Supportive:Reduction:reposition_schulter",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Arm links federnd fixiert, aktive Bewegung schmerzbedingt aufgehoben",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:Supportive:Reduction:reposition_schulter",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Nach Reposition: Schulterkontur links wieder rund, Arm im Gilchrist-Verband",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:Supportive:Reduction:reposition_schulter",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        },
         {
           "text": "Sensibilität über dem M. deltoideus links erhalten (N. axillaris), Radialispuls tastbar",
           "minLevel": 0,
@@ -5308,7 +5400,6 @@
       "aisSeverity": 2,
       "effects": [],
       "clinicalFindings": [
-        "Bein rechts verkürzt, in der Hüfte gebeugt, adduziert und innenrotiert, federnd fixiert",
         "Stärkste Schmerzen in der Hüfte rechts, Trochanter tastbar nach hinten oben verlagert",
         "Knieanprall (Armaturenbrett): Knie und Patella mituntersuchen"
       ],
@@ -5335,13 +5426,13 @@
         }
       ],
       "evidenceStatus": "draft",
-      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn die Kraft längs des Femurs die Toleranz der Hüfte in ihrer Haltung übersteigt und die Hüfte dabei adduziert ist (injury_risk.json › Hüfte.Belastung/Adduktion). Ohne physiologischen Effekt. Reposition als Maßnahme fehlt noch; dringlich (Femurkopfnekrose, Reposition innerhalb von 6 h).",
+      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn die Kraft längs des Femurs die Toleranz der Hüfte in ihrer Haltung übersteigt und die Hüfte dabei adduziert ist (injury_risk.json › Hüfte.Belastung/Adduktion). Ohne physiologischen Effekt. Reposition: Maßnahme „Hüfte reponieren“ (dringlich, innerhalb von 6 h).",
       "imaging": [
         {
           "modality": "CTBody",
           "finding": "Hintere Luxation des Femurkopfes rechts aus dem Acetabulum, kein Frakturnachweis am Pfannenrand. Kongruenz nach Reposition prüfen.",
-          "resolvedByTag": "",
-          "resolvedFinding": "",
+          "resolvedByTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "resolvedFinding": "Nach Reposition Femurkopf rechts zentriert im Acetabulum, Gelenkspalt symmetrisch, kein intraartikuläres Fragment.",
           "image": "",
           "imageCredit": ""
         }
@@ -5359,9 +5450,46 @@
           "onlyAfterReference": false,
           "critical": false,
           "rationale": "Vor der Reposition N. ischiadicus (Fußheber) und Durchblutung dokumentieren (ATLS); Reposition dringlich, möglichst innerhalb von 6 h. Zeitziel didaktisch."
+        },
+        {
+          "id": "reposition",
+          "description": "Hüfte rechts reponiert",
+          "type": "deadline",
+          "tags": [
+            "intervention:Supportive:Reduction:reposition_huefte"
+          ],
+          "limit": 3600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Luxierte Hüfte so früh wie möglich reponieren, spätestens innerhalb von 6 h (Femurkopfnekrose). 60 min didaktisch."
         }
       ],
       "dynamicFindings": [
+        {
+          "text": "Bein rechts verkürzt, in der Hüfte gebeugt, adduziert und innenrotiert, federnd fixiert",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Nach Reposition: Bein rechts in normaler Stellung, Hüfte bei vorsichtiger Bewegung stabil",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        },
         {
           "text": "Fußpulse rechts tastbar; Fußhebung und Sensibilität am Fußrücken erhalten (N. ischiadicus)",
           "minLevel": 0,
@@ -5394,7 +5522,6 @@
         }
       ],
       "clinicalFindings": [
-        "Bein rechts verkürzt und innenrotiert, Hüfte rechts federnd fixiert oder instabil",
         "Hämatom und Druckschmerz über Gesäß und Trochanter",
         "Knieanprall (Armaturenbrett): Knie und Patella mituntersuchen"
       ],
@@ -5426,8 +5553,8 @@
         {
           "modality": "CTBody",
           "finding": "Fraktur des hinteren Pfannenrands rechts mit dorsaler Subluxation des Femurkopfes, intraartikuläres Fragment; Hämatom periacetabulär.",
-          "resolvedByTag": "",
-          "resolvedFinding": "",
+          "resolvedByTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "resolvedFinding": "Nach Reposition Femurkopf rechts zentriert im Acetabulum, hinteres Pfannenrandfragment disloziert, Gelenkspalt mit kleinem intraartikulärem Fragment.",
           "image": "",
           "imageCredit": ""
         }
@@ -5458,9 +5585,46 @@
           "onlyAfterReference": false,
           "critical": false,
           "rationale": "Pfannenrandfraktur im CT beurteilen (Fragmentgröße, Stabilität). 30 min didaktisch."
+        },
+        {
+          "id": "reposition",
+          "description": "Hüfte rechts reponiert",
+          "type": "deadline",
+          "tags": [
+            "intervention:Supportive:Reduction:reposition_huefte"
+          ],
+          "limit": 3600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Luxierte Hüfte so früh wie möglich reponieren, spätestens innerhalb von 6 h (Femurkopfnekrose). 60 min didaktisch."
         }
       ],
       "dynamicFindings": [
+        {
+          "text": "Bein rechts verkürzt und innenrotiert, Hüfte rechts federnd fixiert oder instabil",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Nach Reposition: Bein rechts in normaler Stellung, Hüfte bei vorsichtiger Bewegung stabil (Pfannenrandfragment: Stabilität im CT prüfen)",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        },
         {
           "text": "Fußpulse rechts tastbar; Fußhebung und Sensibilität am Fußrücken erhalten (N. ischiadicus)",
           "minLevel": 0,
@@ -5553,7 +5717,6 @@
       "aisSeverity": 2,
       "effects": [],
       "clinicalFindings": [
-        "Bein links verkürzt, in der Hüfte gebeugt, adduziert und innenrotiert, federnd fixiert",
         "Stärkste Schmerzen in der Hüfte links, Trochanter tastbar nach hinten oben verlagert",
         "Knieanprall (Armaturenbrett): Knie und Patella mituntersuchen"
       ],
@@ -5580,13 +5743,13 @@
         }
       ],
       "evidenceStatus": "draft",
-      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn die Kraft längs des Femurs die Toleranz der Hüfte in ihrer Haltung übersteigt und die Hüfte dabei adduziert ist (injury_risk.json › Hüfte.Belastung/Adduktion). Ohne physiologischen Effekt. Reposition als Maßnahme fehlt noch; dringlich (Femurkopfnekrose, Reposition innerhalb von 6 h).",
+      "reviewNotes": "Entsteht in der Unfall-Sandbox, wenn die Kraft längs des Femurs die Toleranz der Hüfte in ihrer Haltung übersteigt und die Hüfte dabei adduziert ist (injury_risk.json › Hüfte.Belastung/Adduktion). Ohne physiologischen Effekt. Reposition: Maßnahme „Hüfte reponieren“ (dringlich, innerhalb von 6 h).",
       "imaging": [
         {
           "modality": "CTBody",
           "finding": "Hintere Luxation des Femurkopfes links aus dem Acetabulum, kein Frakturnachweis am Pfannenrand. Kongruenz nach Reposition prüfen.",
-          "resolvedByTag": "",
-          "resolvedFinding": "",
+          "resolvedByTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "resolvedFinding": "Nach Reposition Femurkopf links zentriert im Acetabulum, Gelenkspalt symmetrisch, kein intraartikuläres Fragment.",
           "image": "",
           "imageCredit": ""
         }
@@ -5604,9 +5767,46 @@
           "onlyAfterReference": false,
           "critical": false,
           "rationale": "Vor der Reposition N. ischiadicus (Fußheber) und Durchblutung dokumentieren (ATLS); Reposition dringlich, möglichst innerhalb von 6 h. Zeitziel didaktisch."
+        },
+        {
+          "id": "reposition",
+          "description": "Hüfte links reponiert",
+          "type": "deadline",
+          "tags": [
+            "intervention:Supportive:Reduction:reposition_huefte"
+          ],
+          "limit": 3600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Luxierte Hüfte so früh wie möglich reponieren, spätestens innerhalb von 6 h (Femurkopfnekrose). 60 min didaktisch."
         }
       ],
       "dynamicFindings": [
+        {
+          "text": "Bein links verkürzt, in der Hüfte gebeugt, adduziert und innenrotiert, federnd fixiert",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Nach Reposition: Bein links in normaler Stellung, Hüfte bei vorsichtiger Bewegung stabil",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        },
         {
           "text": "Fußpulse links tastbar; Fußhebung und Sensibilität am Fußrücken erhalten (N. ischiadicus)",
           "minLevel": 0,
@@ -5639,7 +5839,6 @@
         }
       ],
       "clinicalFindings": [
-        "Bein links verkürzt und innenrotiert, Hüfte links federnd fixiert oder instabil",
         "Hämatom und Druckschmerz über Gesäß und Trochanter",
         "Knieanprall (Armaturenbrett): Knie und Patella mituntersuchen"
       ],
@@ -5671,8 +5870,8 @@
         {
           "modality": "CTBody",
           "finding": "Fraktur des hinteren Pfannenrands links mit dorsaler Subluxation des Femurkopfes, intraartikuläres Fragment; Hämatom periacetabulär.",
-          "resolvedByTag": "",
-          "resolvedFinding": "",
+          "resolvedByTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "resolvedFinding": "Nach Reposition Femurkopf links zentriert im Acetabulum, hinteres Pfannenrandfragment disloziert, Gelenkspalt mit kleinem intraartikulärem Fragment.",
           "image": "",
           "imageCredit": ""
         }
@@ -5703,9 +5902,46 @@
           "onlyAfterReference": false,
           "critical": false,
           "rationale": "Pfannenrandfraktur im CT beurteilen (Fragmentgröße, Stabilität). 30 min didaktisch."
+        },
+        {
+          "id": "reposition",
+          "description": "Hüfte links reponiert",
+          "type": "deadline",
+          "tags": [
+            "intervention:Supportive:Reduction:reposition_huefte"
+          ],
+          "limit": 3600,
+          "relativeTo": "",
+          "onlyAfterReference": false,
+          "critical": false,
+          "rationale": "Luxierte Hüfte so früh wie möglich reponieren, spätestens innerhalb von 6 h (Femurkopfnekrose). 60 min didaktisch."
         }
       ],
       "dynamicFindings": [
+        {
+          "text": "Bein links verkürzt und innenrotiert, Hüfte links federnd fixiert oder instabil",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "",
+          "requiresTagDelay_s": 0,
+          "untilTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "untilTagDelay_s": 0
+        },
+        {
+          "text": "Nach Reposition: Bein links in normaler Stellung, Hüfte bei vorsichtiger Bewegung stabil (Pfannenrandfragment: Stabilität im CT prüfen)",
+          "minLevel": 0,
+          "maxLevel": 1,
+          "minLost_mL": 0,
+          "minBodyLoss": 0,
+          "maxBodyLoss": 1,
+          "requiresTag": "intervention:Supportive:Reduction:reposition_huefte",
+          "requiresTagDelay_s": 0,
+          "untilTag": "",
+          "untilTagDelay_s": 0
+        },
         {
           "text": "Fußpulse links tastbar; Fußhebung und Sensibilität am Fußrücken erhalten (N. ischiadicus)",
           "minLevel": 0,

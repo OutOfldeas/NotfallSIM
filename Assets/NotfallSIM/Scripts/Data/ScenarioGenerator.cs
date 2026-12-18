@@ -113,6 +113,54 @@ namespace NotfallSIM.Data
             };
         }
 
+        /// <summary>
+        /// Verletzungen nachträglich in ein fertiges Szenario aufnehmen (z. B. Gefäße, die eine aufgeplatzte Wunde im Unfall
+        /// durchtrennt): Bewertungskriterien ergänzen und den präklinischen Blutverlust für die Rettungszeit neu rechnen — der
+        /// Ankunftszustand soll zur Rettungszeit passen. Der Zuwachs wird im Verhältnis des bisherigen Verlusts zu seiner
+        /// Rohrechnung übernommen (so bleibt eine Anpassung an Kinder/Ältere erhalten). Gibt die Zahl neuer Verletzungen zurück.
+        /// </summary>
+        public static int AddInjuries(ScenarioDefinition sc, IEnumerable<ScenarioInjury> add, IDictionary<string, InjuryDefinition> defs,
+                                      MechanismDatabaseFile db, double rescue_min)
+        {
+            var list = (sc.injuries ?? new ScenarioInjury[0]).ToList();
+            var before = list.ToList();
+            int n = 0;
+            foreach (var si in add)
+                if (defs.ContainsKey(si.injuryId) && list.All(x => x.injuryId != si.injuryId)) { list.Add(si); n++; }
+            if (n == 0) return 0;
+            sc.injuries = list.ToArray();
+            // Kriterien der neuen Verletzungen
+            var crit = (sc.assessment ?? new AssessmentCriterion[0]).ToList();
+            var ids = new HashSet<string>(crit.Select(c => c.id));
+            foreach (var si in list.Skip(before.Count))
+                foreach (var cr in defs[si.injuryId].criteria ?? new AssessmentCriterion[0])
+                    if (ids.Add(cr.id)) crit.Add(cr);
+            sc.assessment = crit.ToArray();
+            sc.expectedCourse = "Verletzungen: " + string.Join(", ", list.Select(si => defs[si.injuryId].name)) + ".";
+            // Präklinischer Verlust: Zuwachs durch die neuen Verletzungen
+            var ph = db.prehospital;
+            double oldRaw = PrehospitalLoss(before, defs, rescue_min, ph), newRaw = PrehospitalLoss(list, defs, rescue_min, ph);
+            double old = sc.patient?.initialBloodLoss_mL ?? 0;
+            double scale = oldRaw > 0 ? old / oldRaw : 1;
+            double loss = R(Math.Min(ph.maxLoss_mL, old + (newRaw - oldRaw) * scale) / ph.roundTo_mL) * ph.roundTo_mL;
+            if (sc.patient != null) sc.patient.initialBloodLoss_mL = loss;
+            // Übergabe: Satz zum Blutverlust ersetzen bzw. ergänzen
+            string d = sc.description ?? "";
+            int i = d.IndexOf(" Präklinisch geschätzter Blutverlust", StringComparison.Ordinal);
+            if (i >= 0)
+            {
+                int end = d.IndexOf("mL.", i, StringComparison.Ordinal);
+                d = d.Remove(i, (end >= 0 ? end + 3 : d.Length) - i);
+            }
+            if (loss >= ph.reportThreshold_mL)
+            {
+                string sentence = $" Präklinisch geschätzter Blutverlust ca. {loss.ToString(CultureInfo.InvariantCulture)} mL.";
+                d = i >= 0 ? d.Insert(i, sentence) : d + sentence;
+            }
+            sc.description = d.Replace(" Kaum Beschwerden.", "");
+            return n;
+        }
+
         /// <summary>Präklinischer Blutverlust aus den Blutungsraten und der Rettungszeit.</summary>
         public static double PrehospitalLoss(IEnumerable<ScenarioInjury> chosen, IDictionary<string, InjuryDefinition> defs, double rescue_min, PrehospitalSettings ph)
         {

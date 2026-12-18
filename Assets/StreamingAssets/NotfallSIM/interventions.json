@@ -296,6 +296,63 @@
       "reviewNotes": "Reposition und Schienung reduzieren den Blutverlust in den Oberschenkel; Faktor 0,7 didaktisch, Evidenz noch zu prüfen. Wirkt auf Femur- und Unterschenkelfrakturen beider Seiten."
     },
     {
+      "id": "reposition_huefte",
+      "label": "Hüfte reponieren",
+      "logLabel": "Geschlossene Reposition der Hüfte in Analgosedierung",
+      "type": "Supportive",
+      "target": "",
+      "compound": "Reduction",
+      "volume_mL": 0,
+      "rate_mL_min": 0,
+      "rateMultiplier": 1,
+      "successProbability": 1,
+      "once": true,
+      "effectDelay_s": 0,
+      "contraindicatedBy": [],
+      "contraindicationNote": "",
+      "dose": null,
+      "sources": [
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Musculoskeletal Trauma: Luxationen so früh wie möglich reponieren; DMS vor und nach der Reposition"
+        },
+        {
+          "citation": "Medscape: Hip Dislocation in Emergency Medicine.",
+          "url": "https://img.medscape.com/pi/iphone/medscapeapp/html/A823471-business.html",
+          "note": "Geschlossene Reposition vorderer und hinterer Hüftluxationen dringlich, innerhalb von 6 Stunden"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Ohne physiologischen Effekt. Wirkt auf eine Hüftluxation beider Seiten (Befunde, CT nach Reposition). Gelingt immer (Annahme); Analgosedierung wird nicht geprüft. Bei Luxationsfraktur danach CT (Kongruenz, Fragment)."
+    },
+    {
+      "id": "reposition_schulter",
+      "label": "Schulter reponieren",
+      "logLabel": "Geschlossene Reposition der Schulter",
+      "type": "Supportive",
+      "target": "",
+      "compound": "Reduction",
+      "volume_mL": 0,
+      "rate_mL_min": 0,
+      "rateMultiplier": 1,
+      "successProbability": 1,
+      "once": true,
+      "effectDelay_s": 0,
+      "contraindicatedBy": [],
+      "contraindicationNote": "",
+      "dose": null,
+      "sources": [
+        {
+          "citation": "American College of Surgeons. Advanced Trauma Life Support (ATLS) Student Course Manual, 10th ed. Chicago: ACS; 2018.",
+          "url": "",
+          "note": "Musculoskeletal Trauma: Luxationen so früh wie möglich reponieren; DMS vor und nach der Reposition"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Ohne physiologischen Effekt. Wirkt auf eine Schulterluxation beider Seiten. Gelingt immer (Annahme)."
+    },
+    {
       "id": "vel_500",
       "label": "500 mL VEL",
       "logLabel": "500 mL Vollelektrolytlösung",

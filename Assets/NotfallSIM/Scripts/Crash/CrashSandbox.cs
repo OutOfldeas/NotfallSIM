@@ -50,6 +50,7 @@ namespace NotfallSIM.Crash
             {
                 { "pkw_frontal", ("PKW frontal", 50, 10, 120, 10, "km/h") },
                 { "pkw_seite",   ("PKW seitlich (Fahrerseite)", 50, 10, 100, 10, "km/h") },
+                { "pkw_heck",    ("PKW Heckanprall (Δv des eigenen Fahrzeugs)", 16, 4, 40, 2, "km/h") },
                 { "motorrad",    ("Motorrad gegen PKW", 50, 10, 120, 10, "km/h") },
                 { "fussgaenger", ("Fußgänger", 40, 10, 90, 10, "km/h") },
                 { "sturz_hoehe", ("Sturz aus der Höhe", 6, 1, 30, 1, "m") },
@@ -683,7 +684,17 @@ namespace NotfallSIM.Crash
                 Unrestrained = BeltApplies && !_p.Belted, Speed_kmh = (int)_p.Speed_kmh, FallHeight_m = (int)_p.Speed_kmh,
                 Rescue_min = mechDef != null ? (int)(Mathf.Round((float)(mechDef.rescueMin + mechDef.rescueMax) / 10f) * 5) : 30
             };
-            _result = InjuryRisk.BuildScenario(risk, mech, db.All, measurements, setup, (uint)_p.Seed);
+            _lastRescue_min = setup.Rescue_min;
+            if (mechDef == null && _p.MechanismId == "pkw_heck")
+            {
+                // Heckanprall steht nicht in mechanisms.json (kein Zufallsszenario): Text hier, Fahrzeug frei zugänglich (Rettung 10 min, Annahme)
+                setup.Rescue_min = 10;
+                string desc = Data.ScenarioGenerator.FillTemplate("{age}-jährige{r} PKW-{driver}, Heckanprall (Auffahrunfall) im stehenden Fahrzeug, Δv ca. {speed} km/h, {belt}. Rettungszeit ca. {rescue} min.",
+                                                                  setup.Age, setup.Male, setup.Unrestrained, setup.Speed_kmh, setup.FallHeight_m, setup.Rescue_min);
+                _lastRescue_min = setup.Rescue_min;
+                _result = InjuryRisk.BuildScenario(risk, mech, db.All, measurements, setup, (uint)_p.Seed, null, "Crash: PKW-Heckanprall", desc);
+            }
+            else _result = InjuryRisk.BuildScenario(risk, mech, db.All, measurements, setup, (uint)_p.Seed);
             Colorize();
 
             var sb = new StringBuilder();
@@ -808,6 +819,8 @@ namespace NotfallSIM.Crash
         }
 
         ImpactModelFile _vesselModel;
+        /// <summary>Rettungszeit des zuletzt aufgebauten Szenarios (min) — für nachträglich ergänzte Verletzungen.</summary>
+        int _lastRescue_min = 30;
         ImpactModelFile VesselModel()
         {
             if (_vesselModel != null) return _vesselModel;
@@ -828,13 +841,17 @@ namespace NotfallSIM.Crash
                 try { return db.Get(id).effects.Where(e => e.effectType == "Hemorrhage").Select(e => e.baseRate_mL_min).DefaultIfEmpty(0).Max(); }
                 catch (KeyNotFoundException) { return 0; }
             };
+            var add = new List<ScenarioInjury>();
             foreach (var d in ImpactModel.FromSeveredVessels(model, severed, baseRate))
             {
-                if (_result.Scenario.injuries.Any(x => x.injuryId == d.InjuryId)) continue;
-                _result.Scenario.injuries.Add(new ScenarioInjury { injuryId = d.InjuryId, severity = ScenarioGenerator.Round2(Math.Max(0.1, Math.Min(1, d.Severity))), onsetTime_s = 0 });
+                if (_result.Scenario.injuries.Any(x => x.injuryId == d.InjuryId) || add.Any(x => x.injuryId == d.InjuryId)) continue;
+                add.Add(new ScenarioInjury { injuryId = d.InjuryId, severity = ScenarioGenerator.Round2(Math.Max(0.1, Math.Min(1, d.Severity))), onsetTime_s = 0 });
                 _result.InjuryProbability[d.InjuryId] = 1;
                 Debug.Log($"[Wunde] {d.InjuryId} ({d.Reason})");
             }
+            // Mit Kriterien und präklinischem Blutverlust für dieselbe Rettungszeit wie beim Aufbau des Szenarios
+            var defs = db.All.ToDictionary(x => x.id);
+            ScenarioGenerator.AddInjuries(_result.Scenario, add, defs, InjuryDatabase.LoadMechanisms(), _lastRescue_min);
         }
 
         /// <summary>Zeichen aus den Kontakten der Messaufnehmer (crash_marks.json); leer ohne Daten oder ohne Anatomiemodell.</summary>

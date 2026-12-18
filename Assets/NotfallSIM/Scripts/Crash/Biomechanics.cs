@@ -165,6 +165,20 @@ namespace NotfallSIM.Crash
             return best;
         }
 
+        // ---------- Heckanprall: Schlittenpuls (Euro NCAP Whiplash, Protokoll 4.2, Anhang III) ----------
+
+        /// <summary>
+        /// Puls des getroffenen Fahrzeugs beim Heckanprall: mittlere Beschleunigung linear zwischen den Euro-NCAP-Pulsen „mittel“
+        /// (Δv 15,65 km/h, 47,85 m/s²) und „hoch“ (24,45 km/h, 63,15 m/s²), darüber und darunter weitergeführt (5–120 m/s²);
+        /// Dauer = Δv / mittlere Beschleunigung. Form im Modell: Halbsinus (Spitze = π/2 · Mittel) — die Normpulse sind eher
+        /// trapezförmig (Annahme).
+        /// </summary>
+        public static void RearPulse(double dv_kmh, out double duration_s, out double meanAccel_m_s2)
+        {
+            meanAccel_m_s2 = Math.Max(5, Math.Min(120, 47.85 + (dv_kmh - 15.65) * (63.15 - 47.85) / (24.45 - 15.65)));
+            duration_s = dv_kmh / 3.6 / meanAccel_m_s2;
+        }
+
         // ---------- HWS-Distorsion: Neck Injury Criterion (Boström et al. 1996) ----------
 
         /// <summary>

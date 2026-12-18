@@ -31,6 +31,7 @@
     { "part": "Mittelkonsole", "stiffness_N_m": 150000, "clearance_m": 0.03, "evidence": "annahme", "sourceId": "fmvss201", "note": "wie Tür" },
     { "part": "Lenkrad", "stiffness_N_m": 100000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "Lenkradkranz und energieaufnehmende Lenksäule (Annahme)." },
     { "part": "Lehne", "stiffness_N_m": 60000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "Sitzschaum (Annahme); gilt auch für Sitzpolster, Rückbank, Lehne Rückseite." },
+    { "part": "Kopfstütze", "stiffness_N_m": 60000, "clearance_m": 0.05, "evidence": "annahme", "sourceId": "", "note": "Schaum der Kopfstütze wie die Lehne, kürzerer Weg bis zum Gestell (Annahme). Abstand zum Hinterkopf 6 cm (CrashRig.HeadRestBackset_m, Annahme)." },
     { "part": "Sitzpolster", "stiffness_N_m": 60000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "wie Lehne" },
     { "part": "Rückbank", "stiffness_N_m": 60000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "wie Lehne" },
     { "part": "PKW Karosserie", "stiffness_N_m": 120000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "Außenblech der Tür/Seitenwand des Unfallgegners: beult ein (Annahme)." },

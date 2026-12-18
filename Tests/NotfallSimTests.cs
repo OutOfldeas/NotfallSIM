@@ -69,6 +69,7 @@ static class Tests
         Run("Anatomie: body.bin vollständig lesbar, Skelett plausibel", AnatomyFileReads);
         Run("Hals: eigenes Segment zwischen Thorax und Kopf, Gelenke C7/T1 und C0/C1, Halshaut am Hals", NeckSegmentChecks);
         Run("Hand und Fuß: eigene Segmente am Hand- und Sprunggelenk, Massen nach de Leva, Haut und Knochen zugeordnet", HandFootSegmentChecks);
+        Run("Nachträgliche Verletzungen: Kriterien und präklinischer Blutverlust für die Rettungszeit", LateInjuryChecks);
         Run("Bänder und Gelenke: Hüftluxation (Rupp), Supinationstrauma, HWS-Distorsion (NIC)", LigamentInjuryChecks);
         Run("Gelenke: Bewegungsumfang mit Quellen, Grenzen ab Neutral-0, passive Momente (Silder 2007, McGill 1994)", JointRangeChecks);
         Run("Gewebe: jedes Anatomieteil zugeordnet, jede Zahl mit Quelle, Werte plausibel", TissueData);
@@ -1276,6 +1277,33 @@ static class Tests
         Check(Math.Abs(mom[2].Flex - m16) < 1e-9, "Modell rechnet LWS-Kurve");
     }
 
+    static void LateInjuryChecks()
+    {
+        var defs = Injuries.injuries.ToDictionary(d => d.id);
+        var mech = Load<MechanismDatabaseFile>("mechanisms.json");
+        var ph = mech.prehospital;
+        var sc = new ScenarioDefinition
+        {
+            description = "Testfall. Kaum Beschwerden.", patient = new PatientProfile { initialBloodLoss_mL = 0 },
+            injuries = new[] { new ScenarioInjury { injuryId = "kniebandverletzung_rechts", severity = 0.5 } },
+            assessment = new AssessmentCriterion[0]
+        };
+        // Oberschenkelarterie im Unfall durchtrennt, 30 min Rettungszeit: Verlust wie bei einer von Anfang an gewählten Verletzung
+        var add = new[] { new ScenarioInjury { injuryId = "schnittverletzung_oberarm_rechts", severity = 1 } };
+        int n = ScenarioGenerator.AddInjuries(sc, add, defs, mech, 30);
+        double expected = ScenarioGenerator.PrehospitalLoss(sc.injuries, defs, 30, ph);
+        Check(n == 1 && sc.injuries.Length == 2, "aufgenommen");
+        Check(Math.Abs(sc.patient.initialBloodLoss_mL - expected) < 1e-9 && expected > 0, $"Blutverlust {sc.patient.initialBloodLoss_mL} statt {expected}");
+        Check(sc.assessment.Any(c => c.tags.Any(t => t.Contains("tourniquet"))), "Kriterium Tourniquet übernommen");
+        Check(!sc.description.Contains("Kaum Beschwerden") && (expected < ph.reportThreshold_mL || sc.description.Contains($"ca. {expected} mL")), "Übergabetext: " + sc.description);
+        // Zweimal dieselbe Verletzung: nichts doppelt; vorhandener Satz wird ersetzt, nicht wiederholt
+        Check(ScenarioGenerator.AddInjuries(sc, add, defs, mech, 30) == 0, "keine Dopplung");
+        sc.patient.initialBloodLoss_mL = 400; sc.description = "Fall. Präklinisch geschätzter Blutverlust ca. 400 mL. Weiter.";
+        sc.injuries = new[] { new ScenarioInjury { injuryId = "schnittverletzung_unterarm_links", severity = 1 } };
+        ScenarioGenerator.AddInjuries(sc, new[] { new ScenarioInjury { injuryId = "schnittverletzung_unterarm_rechts", severity = 1 } }, defs, mech, 30);
+        Check(sc.description.Split(new[] { "Präklinisch" }, StringSplitOptions.None).Length == 2 && sc.description.EndsWith("Weiter."), "Satz ersetzt: " + sc.description);
+    }
+
     static void LigamentInjuryChecks()
     {
         // Hüfte: 5,70 kN neutral, −34 % bei +30° Beugung, −18 % bei 10° Adduktion, keine Erhöhung bei Abduktion
@@ -1297,6 +1325,17 @@ static class Tests
         for (int i = 0; i <= 1500; i++) rear.Add(vT1(i * dt) - vT1(i * dt - 0.04));
         double nicRear = Biomechanics.Nic(rear, dt);
         Check(nicRear > 5 && nicRear < 25, $"NIC Heckanprall {nicRear:F1}");
+        // Heckanprall-Puls: Euro-NCAP-Pulse „mittel“ und „hoch“ getroffen (Δv / mittlere Beschleunigung = 91 bzw. 108 ms)
+        double T1p, a1p, T2p, a2p;
+        Biomechanics.RearPulse(15.65, out T1p, out a1p); Biomechanics.RearPulse(24.45, out T2p, out a2p);
+        Check(Math.Abs(a1p - 47.85) < 1e-9 && Math.Abs(a2p - 63.15) < 1e-9 && Math.Abs(T1p - 0.0909) < 0.001 && Math.Abs(T2p - 0.1075) < 0.001, $"Heckpuls {T1p * 1000:F0}/{T2p * 1000:F0} ms");
+        // NIC für den Halbsinus des mittleren Pulses, Kopf 40 ms verzögert: im Bereich der Schlittenversuche
+        double Tm = T1p, dvm = 15.65 / 3.6;
+        Func<double, double> vSled = t => t <= 0 ? 0 : t >= Tm ? dvm : dvm * (1 - Math.Cos(Math.PI * t / Tm)) / 2;
+        var rearM = new List<double>();
+        for (int i = 0; i <= 1500; i++) rearM.Add(vSled(i * dt) - vSled(i * dt - 0.04));
+        double nicM2 = Biomechanics.Nic(rearM, dt);
+        Check(nicM2 > 5 && nicM2 < 40, $"NIC mittlerer Heckpuls {nicM2:F1}");
         // Daten: Messgrößen mit Kurve und Quellen, Verletzungen in der Datenbank
         var risk = Risk;
         var db = Injuries;
@@ -1319,6 +1358,22 @@ static class Tests
         // Adduktion trennt reine Luxation (adduziert) und Luxationsfraktur (neutral/abduziert)
         var lux = risk.injuries.First(x => x.injuryId == "hueftluxation_hinten_rechts"); var frac = risk.injuries.First(x => x.injuryId == "hueftluxationsfraktur_rechts");
         Check(lux.conditionMin >= 0 && frac.conditionMax < 0, "Adduktion trennt Luxation und Luxationsfraktur");
+        // Reposition: Fehlstellung verschwindet aus dem Befund, Kriterium erreichbar
+        var defs = db.injuries.ToDictionary(d => d.id);
+        var sc = new ScenarioDefinition { injuries = new[] { new ScenarioInjury { injuryId = "hueftluxation_hinten_rechts", severity = 0.6 },
+                                                               new ScenarioInjury { injuryId = "schulterluxation_links", severity = 0.6 } } };
+        var log = new List<LogEntry>();
+        Func<string, List<string>> ex = region => Examination.Findings(region, sc, id => defs[id], Findings, new ExamContext { Time_s = 600, Events = log });
+        Check(ex("Oberschenkel rechts").Any(x => x.Contains("verkürzt")) && ex("Arm links").Any(x => x.Contains("Epaulette")), "vor der Reposition: Fehlstellung");
+        foreach (var id in new[] { "reposition_huefte", "reposition_schulter" })
+        {
+            var iv = Interventions.interventions.First(i => i.id == id).ToEvent();
+            log.Add(new LogEntry { Time_s = 300, Tag = $"intervention:{iv.Type}:{iv.TargetCompartment ?? iv.Compound ?? ""}:{iv.Id}" });
+        }
+        var hipAfter = ex("Oberschenkel rechts"); var shAfter = ex("Arm links");
+        Check(!hipAfter.Any(x => x.Contains("verkürzt")) && hipAfter.Any(x => x.StartsWith("Nach Reposition")), "Hüfte nach Reposition: " + string.Join(" | ", hipAfter));
+        Check(!shAfter.Any(x => x.Contains("Epaulette")) && shAfter.Any(x => x.StartsWith("Nach Reposition")), "Schulter nach Reposition: " + string.Join(" | ", shAfter));
+        Check(defs["hueftluxation_hinten_rechts"].criteria.Any(c => c.tags.Contains(log[0].Tag)), "Kriterium Reposition Hüfte passt zum Tag der Maßnahme");
     }
 
     static void HandFootSegmentChecks()

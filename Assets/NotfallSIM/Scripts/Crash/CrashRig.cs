@@ -71,6 +71,8 @@ namespace NotfallSIM.Crash
         [SerializeField] bool invertKneeFlexion = false;
         [Tooltip("Pauschale Dämpfung der Kopfbeschleunigung durch den Helm (didaktische Setzung).")]
         [SerializeField] float helmetHeadFactor = 0.6f;
+        /// <summary>Abstand Hinterkopf–Kopfstütze (m), Annahme.</summary>
+        public const float HeadRestBackset_m = 0.06f;
 
         public Ragdoll Ragdoll { get; private set; }
         public bool Running { get; private set; }
@@ -342,11 +344,12 @@ namespace NotfallSIM.Crash
             {
                 case "pkw_frontal":
                 case "pkw_seite":
+                case "pkw_heck":
                 {
                     var d = RagdollBuilder.Dims(H);
                     float hipY = d.KneeToSole + 0.05f;       // Füße (Haut inkl. Ferse) knapp über dem Fahrzeugboden
                     float seatTop = hipY - d.ThighRadius;    // Oberschenkel liegen auf der Sitzfläche
-                    bool frontal = p.MechanismId == "pkw_frontal";
+                    bool frontal = p.MechanismId == "pkw_frontal", rear = p.MechanismId == "pkw_heck";
                     var car = Vehicle("Fahrzeug", Vector3.zero);
                     var t = car.transform;
                     Part(t, "Boden", new Vector3(0, -0.025f, 0.2f), new Vector3(1.5f, 0.05f, 2f), new Color(0.2f, 0.2f, 0.22f));
@@ -374,6 +377,13 @@ namespace NotfallSIM.Crash
                     var wheelBody = Vehicle("Lenkrad", Vector3.zero);
                     Part(wheelBody.transform, "Lenkrad", wheel, new Vector3(wheelD, wheelD, 0.05f), new Color(0.1f, 0.1f, 0.1f), tiltX: -20);
                     var rbDash = dash.GetComponent<Rigidbody>(); var rbWheel = wheelBody.GetComponent<Rigidbody>(); var rbDoor = door.GetComponent<Rigidbody>();
+                    // Kopfstütze hinter dem Kopf, Abstand zum Hinterkopf (Backset) 6 cm — Annahme (übliche Spanne gut eingestellter
+                    // Kopfstützen); nachgiebig wie Sitzschaum (vehicle_model.json › interior)
+                    var headCol = Ragdoll.Head.GetComponent<SphereCollider>();
+                    Vector3 headC = headCol ? headCol.transform.TransformPoint(headCol.center) : Ragdoll.Head.worldCenterOfMass;
+                    float headR = headCol ? headCol.radius * headCol.transform.lossyScale.x : 0.09f;
+                    Part(t, "Kopfstütze", new Vector3(0, headC.y, headC.z - headR - HeadRestBackset_m - 0.05f), new Vector3(0.26f, 0.2f, 0.1f),
+                         new Color(0.15f, 0.15f, 0.17f), counts: false);
                     var vm = LoadVehicleModel();
                     if (p.Belted) Belt(car.GetComponent<Rigidbody>(), H);
 
@@ -436,6 +446,35 @@ namespace NotfallSIM.Crash
                             airbag?.Invoke(time);
                         };
                         return 0.6f;
+                    }
+                    else if (rear)
+                    {
+                        // Heckanprall (Auffahrunfall): Das stehende Fahrzeug wird nach vorn (+z) beschleunigt, eingestellt ist sein Δv.
+                        // Puls wie die Euro-NCAP-Schlittenpulse (Biomechanics.RearPulse), Form Halbsinus. Der Unfallgegner (nur
+                        // sichtbar) fährt mit 2·Δv auf (gleiche Masse, plastischer Stoß — Annahme) und fährt danach mit.
+                        float dvR = v;
+                        Biomechanics.RearPulse(dvR * 3.6, out double TR_d, out double aMean);
+                        float TR = (float)TR_d, vB = 2 * dvR;
+                        const float bulletLen = 4.4f;
+                        float rearZ = sledCenterZ - sledL / 2;
+                        var bullet = Vehicle("Unfallgegner", new Vector3(sledCenterX, 0, rearZ - bulletLen / 2 - vB * t0));
+                        CarModel(bullet.transform, SedanProfile(bulletLen), new Color(0.25f, 0.45f, 0.3f), Vector3.zero, 0);
+                        var rbBullet = bullet.GetComponent<Rigidbody>();
+                        approach.Carry.Add((rbBullet, new Vector3(0, 0, vB)));
+                        approach.RagdollVelocity = Vector3.zero;   // Fahrzeug steht (Ampel, Stau)
+                        Shift(new[] { rbBullet }, new Vector3(0, 0, -vB * approachTime_s));
+                        VehicleReport = () => $"Heckanprall: Δv {dvR * 3.6f:0} km/h in {TR * 1000:0} ms (Mittel {aMean / 9.81:0.0} g, Spitze {aMean * Mathf.PI / 2 / 9.81:0.0} g, Halbsinus)";
+                        drive = (time, dt) =>
+                        {
+                            float u = Mathf.Clamp01((time - t0) / TR);
+                            float vel = dvR * (1 - Mathf.Cos(Mathf.PI * u)) / 2;
+                            var carPos = rbCar.position + new Vector3(0, 0, vel * dt);
+                            rbCar.MovePosition(carPos);
+                            rbDash.MovePosition(carPos); rbWheel.MovePosition(carPos); rbDoor.MovePosition(carPos);
+                            float vb = time < t0 ? vB : vB - (vB - dvR) * (1 - Mathf.Cos(Mathf.PI * u)) / 2;
+                            rbBullet.MovePosition(rbBullet.position + new Vector3(0, 0, vb * dt));
+                        };
+                        return 0.5f;
                     }
                     else
                     {
