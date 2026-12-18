@@ -319,6 +319,7 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 
 - [ ] `.meta`-Dateien der neuen Skripte liegen nicht im Repository (Unity erzeugt sie lokal): vom PC aus einchecken
 - [ ] CI prüft nur die reinen Rechenteile; der Unity-Code wird nur lokal gegen Platzhalter kompiliert — Unity-Kompilierung in die CI aufnehmen (Lizenz nötig) oder Platzhalter ins Repository
+- [x] Platzhalterprüfung ohne Unity (18.12.): `python3 Tests/unity_stub_check.py` kompiliert alle Skripte gegen automatisch erzeugte, leere Unity-Typen und meldet Fehler, die keinen Unity-Typ betreffen (hätte den `injuries.Add`-Fehler vom 17.12. gefunden). Falsch benutzte Unity-API findet sie nicht
 - [x] Offene Punkte in eigene Datei ausgelagert (diese Datei) — 17.11.
 
 **Erledigt seit dem 8.11.2026**
