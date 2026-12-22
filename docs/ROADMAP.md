@@ -1,6 +1,6 @@
 # Roadmap und offene Punkte
 
-Arbeitsliste von NotfallSIM. Die Modellbeschreibungen und Quellen stehen in [`LITERATUR.md`](LITERATUR.md).
+Arbeitsliste von NotfallSIM. Die Modellbeschreibungen und Quellen stehen in [`LITERATUR.md`](LITERATUR.md). Was noch auf Annahmen beruht, listet [`ANNAHMEN.md`](ANNAHMEN.md).
 Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ heißt: im Editor auf dem PC durchgespielt.
 
 ## Durchlauf in Unity am 17.11.2026 (22–23 Uhr, Stand 87ee34a)
