@@ -11,6 +11,18 @@ namespace NotfallSIM.Crash
     public enum RagdollPose { Standing, Seated, Straddling, Landing, FallSitting }
 
     /// <summary>Ein fertiges Ragdoll: Segmente nach Namen, jedes mit Rigidbody und CrashSensor.</summary>
+    /// <summary>Ein Band im Ragdoll: Ansatzpunkte im Rahmen der beiden Segmente, Bezugslänge in Metern (Körpergröße).</summary>
+    public class RagdollLigament
+    {
+        public LigamentSpec Spec;
+        public Rigidbody Parent, Child;
+        public Vector3 ParentLocal, ChildLocal;
+        public float ReferenceLength_m;
+        /// <summary>Gelenk des Kindsegments (für die Scherkraft der Kreuzbänder).</summary>
+        public ConfigurableJoint Joint;
+        public float Length => Vector3.Distance(Parent.transform.TransformPoint(ParentLocal), Child.transform.TransformPoint(ChildLocal));
+    }
+
     public class Ragdoll
     {
         public GameObject Root;
@@ -36,6 +48,8 @@ namespace NotfallSIM.Crash
         /// <summary>Für die Risiko-Heatmap: je Segment ein einfärbbarer Körper (beim anatomischen Ragdoll anfangs unsichtbar).</summary>
         public readonly Dictionary<string, Renderer> Heat = new Dictionary<string, Renderer>();
         public SkinnedMeshRenderer Skin;
+        /// <summary>Schematische Bänder mit Kraftkriterium (nur anatomisches Ragdoll mit ligaments.json und tissues.json).</summary>
+        public readonly List<RagdollLigament> Ligaments = new List<RagdollLigament>();
         /// <summary>Fingerspitzen in der Ausgangshaltung (Welt) — daran werden Lenkrad und Lenker ausgerichtet.</summary>
         public Vector3 HandTipRight, HandTipLeft;
 
@@ -162,6 +176,7 @@ namespace NotfallSIM.Crash
             int n = h.segments.Length;
             var rbs = new Rigidbody[n];
             var worldRot = new Quaternion[n];
+            var anchorW = new Vector3[n];   // Gelenkanker (Welt): Drehpunkt des Gelenks zum Elternsegment
             var bones = new Transform[n];
             for (int i = 0; i < n; i++)
             {
@@ -170,14 +185,17 @@ namespace NotfallSIM.Crash
                 Vector3 joint = AnatomyBuilder.V(s.joint) * k, end = AnatomyBuilder.V(s.end) * k;
                 Vector3 pos; Quaternion rot;
                 Vector3 upAxis = (joint - end).normalized;
+                // Drehpunkt des Gelenks: Knie auf der Epikondylenachse (body.bin „pivot“), sonst das Gelenk selbst
+                Vector3 piv = s.pivot != null && s.pivot.Length == 3 ? AnatomyBuilder.V(s.pivot) * k : joint;
                 if (p < 0) { pos = hipCenter; rot = facing * PoseRotation(pose, s.name, upAxis); }
                 else
                 {
                     Vector3 parentJoint = AnatomyBuilder.V(h.segments[p].joint) * k;
-                    pos = rbs[p].position + worldRot[p] * (joint - parentJoint);
                     rot = worldRot[p] * PoseRotation(pose, s.name, upAxis);
+                    pos = rbs[p].position + worldRot[p] * (piv - parentJoint) + rot * (joint - piv);   // Haltung um den Drehpunkt
                 }
                 worldRot[i] = rot;
+                anchorW[i] = pos + rot * (piv - joint);
                 var go = new GameObject(s.name);
                 go.transform.SetParent(T, true);
                 go.transform.SetPositionAndRotation(pos, rot);
@@ -263,13 +281,13 @@ namespace NotfallSIM.Crash
                 // (Bewegungsumfang in joint_ranges.json, die Zahlen hier gelten nur ohne Datei). Kräfte am oberen Gelenk =
                 // Hinterhauptskondylen wie die obere Halsmessdose des Hybrid III (Nij).
                 if (s.name == "Kopf" && h.segments[data.SegmentIndex(s.parent)].name == "Hals")
-                    j = rd.NeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 10f, 10f, 4.75f, 38.3f, 60, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
-                else if (s.name == "Hals") j = rd.LowerNeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 38.65f, 38.65f, 29.55f, 11.6f, 60, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
-                else if (s.name == "Kopf") j = rd.NeckJoint = Joint(rbs[i], parent, rbs[i].position, T, 45, 45, 40, 30, 60, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
-                else if (s.name == "Abdomen" || s.name == "Thorax") j = Joint(rbs[i], parent, rbs[i].position, T, 25, 25, 20, 20, 300, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
-                else if (s.name.StartsWith("Oberarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 100, 100, 80, 80, 20, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
-                else if (s.name.StartsWith("Unterarm")) j = Joint(rbs[i], parent, rbs[i].position, T, 130, 130, 10, 10, 10, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
-                else if (s.name.StartsWith("Oberschenkel")) j = Joint(rbs[i], parent, rbs[i].position, T, 100, 100, 30, 40, 40, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                    j = rd.NeckJoint = Joint(rbs[i], parent, anchorW[i], T, 10f, 10f, 4.75f, 38.3f, 60, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name == "Hals") j = rd.LowerNeckJoint = Joint(rbs[i], parent, anchorW[i], T, 38.65f, 38.65f, 29.55f, 11.6f, 60, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name == "Kopf") j = rd.NeckJoint = Joint(rbs[i], parent, anchorW[i], T, 45, 45, 40, 30, 60, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name == "Abdomen" || s.name == "Thorax") j = Joint(rbs[i], parent, anchorW[i], T, 25, 25, 20, 20, 300, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name.StartsWith("Oberarm")) j = Joint(rbs[i], parent, anchorW[i], T, 100, 100, 80, 80, 20, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name.StartsWith("Unterarm")) j = Joint(rbs[i], parent, anchorW[i], T, 130, 130, 10, 10, 10, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name.StartsWith("Oberschenkel")) j = Joint(rbs[i], parent, anchorW[i], T, 100, 100, 30, 40, 40, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
                 else if (s.name.StartsWith("Hand"))
                 {
                     // Handgelenk mit eigenen Achsen (Beugung zur Handfläche, Seitwärts = Radial-/Ulnarabduktion), aus body.bin
@@ -284,11 +302,11 @@ namespace NotfallSIM.Crash
                             abd = Vector3.Dot(Vector3.Cross(AnatomyBuilder.V(s.secondAxis), d), AnatomyBuilder.V(s.radialAxis)) >= 0 ? 1 : -1;
                         }
                     }
-                    j = Joint(rbs[i], parent, rbs[i].position, T, 70, 70, 30, 5, 5, range: JointRange.Entry(ranges, s.name), male: male, segment: s.name,
+                    j = Joint(rbs[i], parent, anchorW[i], T, 70, 70, 30, 5, 5, range: JointRange.Entry(ranges, s.name), male: male, segment: s.name,
                               flexAxis: fa, sideAxis: sa, abdSign: abd);
                 }
-                else if (s.name.StartsWith("Fuß")) j = Joint(rbs[i], parent, rbs[i].position, T, 50, 15, 20, 10, 30, range: JointRange.Entry(ranges, s.name), male: male, segment: s.name);
-                else j = Joint(rbs[i], parent, rbs[i].position, T, invertKneeFlexion ? 140 : 5, invertKneeFlexion ? 5 : 140, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
+                else if (s.name.StartsWith("Fuß")) j = Joint(rbs[i], parent, anchorW[i], T, 50, 15, 20, 10, 30, range: JointRange.Entry(ranges, s.name), male: male, segment: s.name);
+                else j = Joint(rbs[i], parent, anchorW[i], T, invertKneeFlexion ? 140 : 5, invertKneeFlexion ? 5 : 140, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, s.name), male: male, invert: invertKneeFlexion, segment: s.name);
                 if (s.name == "Oberschenkel rechts") rd.HipJointRight = j;
                 if (s.name == "Oberschenkel links") rd.HipJointLeft = j;
                 if (s.name == "Fuß rechts") rd.AnkleJointRight = j;
@@ -336,7 +354,41 @@ namespace NotfallSIM.Crash
             rd.Skin = AnatomyBuilder.BuildSkinForBones(T, bones, k, AnatomyBuilder.SkinMaterial(new Color(0.86f, 0.67f, 0.55f)), CrashPhysics.Mat(new Color(0.12f, 0.15f, 0.22f)),
                                                        Core.BodyComposition.Bmi(mass_kg, H * 100), male);
             rd.Passive = PassiveJointDriver.Create(rd, ranges);
+            AddLigaments(rd, data, rbs, k);
             return rd;
+        }
+
+        static LigamentGeometryFile _ligGeo; static bool _ligTried;
+
+        /// <summary>Bänder mit Kraftkriterium anlegen (ligaments.json + tissues.json); fehlt eine Datei, bleibt die Liste leer und
+        /// die Kniewinkel bzw. die Inversion sind das Kriterium (unlessMetric in injury_risk.json).</summary>
+        static void AddLigaments(Ragdoll rd, AnatomyData data, Rigidbody[] rbs, float k)
+        {
+            if (!_ligTried)
+            {
+                _ligTried = true;
+                string path = System.IO.Path.Combine(Data.InjuryDatabase.Root, "ligaments.json");
+                try { if (System.IO.File.Exists(path)) _ligGeo = JsonUtility.FromJson<LigamentGeometryFile>(System.IO.File.ReadAllText(path)); }
+                catch (System.Exception e) { Debug.LogWarning("[Ragdoll] ligaments.json nicht lesbar: " + e.Message); }
+            }
+            var specs = LigamentMechanics.Specs(_ligGeo, Anatomy.AnatomyPatient.Tissues);
+            var h = data.Header;
+            foreach (var sp in specs)
+            {
+                int pi = data.SegmentIndex(sp.Geometry.parentSegment), ci = data.SegmentIndex(sp.Geometry.childSegment);
+                if (pi < 0 || ci < 0) continue;
+                Vector3 pj = AnatomyBuilder.V(h.segments[pi].joint), cj = AnatomyBuilder.V(h.segments[ci].joint);
+                rd.Ligaments.Add(new RagdollLigament
+                {
+                    Spec = sp, Parent = rbs[pi], Child = rbs[ci],
+                    // Segmentrahmen = Modellachsen in Ruhelage, Ursprung am Gelenk (wie die Fingerspitzen oben)
+                    ParentLocal = (AnatomyBuilder.V(sp.Geometry.parentPoint) - pj) * k,
+                    ChildLocal = (AnatomyBuilder.V(sp.Geometry.childPoint) - cj) * k,
+                    ReferenceLength_m = sp.Geometry.referenceLength * k,
+                    Joint = rbs[ci].GetComponent<ConfigurableJoint>()
+                });
+            }
+            if (specs.Count == 0) Debug.Log("[Ragdoll] keine Bänder mit Kraftkriterium (ligaments.json oder tissues.json fehlt)");
         }
 
         /// <summary>Ragdoll aus Grundkörpern (ohne anatomy/body.bin).</summary>

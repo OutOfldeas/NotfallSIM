@@ -1039,6 +1039,28 @@ namespace NotfallSIM.Crash
             if (rd.AnkleJointRight) add("Sprunggelenk rechts.Inversion", g.AnkleInvR_deg);
             if (rd.AnkleJointLeft) add("Sprunggelenk links.Inversion", g.AnkleInvL_deg);
             if (g.NeckVRel_m_s.Count > 10) add("HWS.NIC", Biomechanics.Nic(g.NeckVRel_m_s, dt));
+            // Bänder: größte Bandkraft / Bruchlast (Dehnung; Kreuzbänder auch Scherkraft im Knie). Scherkraft nicht bei Stürzen in
+            // Seiten-/Rückenlage — dort sind die Gelenkkräfte vom Bodenkontakt quer verfälscht (siehe oben)
+            bool kneeShear = p.MechanismId != "sturz_hoehe" || feetFirst;
+            var ligLog = new System.Text.StringBuilder();
+            for (int i = 0; i < rd.Ligaments.Count && i < g.LigamentForce_N.Count; i++)
+            {
+                var lg = rd.Ligaments[i];
+                var fe = g.LigamentForce_N[i];
+                if (fe.Count < 10 || string.IsNullOrEmpty(lg.Spec.Metric)) continue;
+                var sh = kneeShear && lg.Spec.ShearSign != 0 ? Biomechanics.Cfc(g.LigamentShear_N[i], dt, 600) : null;
+                double best = 0, bestEl = 0, bestSh = 0;
+                for (int t = 0; t < fe.Count; t++)
+                {
+                    double fs = sh != null && t < sh.Count ? LigamentMechanics.ShearForce(lg.Spec, sh[t]) : 0;
+                    best = System.Math.Max(best, System.Math.Max(fe[t], fs));
+                    bestEl = System.Math.Max(bestEl, fe[t]); bestSh = System.Math.Max(bestSh, fs);
+                }
+                add(lg.Spec.Metric, best / lg.Spec.FailureLoad_N);
+                ligLog.Append($"{lg.Spec.Metric}: Dehnung max {g.LigamentMaxStrain[i] * 100:0.#} %, Kraft {bestEl:0} N" +
+                              (lg.Spec.ShearSign != 0 ? $", aus Scherkraft {bestSh:0} N" : "") + $" / {lg.Spec.FailureLoad_N:0} N; ");
+            }
+            if (ligLog.Length > 0) Debug.Log("[Crash] Bänder — " + ligLog);
             if (p.MechanismId == "sturz_hoehe")
                 Debug.Log($"[Crash] Sturz: {(FallOrientation >= 0 && FallOrientation < FallLandingLabels.Length ? FallLandingLabels[FallOrientation] : "?")}; Gelenkkraft längs Unterschenkel " +
                           $"{Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialR_N, dt, 600)) / 1000:0.0}/{Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialL_N, dt, 600)) / 1000:0.0} kN, " +

@@ -901,6 +901,396 @@
       ],
       "evidenceStatus": "draft",
       "reviewNotes": "T1 = unteres Halsgelenk, Kopf = Hinterhauptskondylen; Relativgeschwindigkeit nach vorn im Thoraxrahmen, Beschleunigung CFC 60, gewertet in den ersten 150 ms und nur in der Retraktion. Kurve log-logistisch durch Linders Punkte (10 % bei 16,7, 30 % bei 23,3 → 50 % bei 28,7, Form 4,05; 9,9 → 1 %). Gilt für Heckanpralle (Beschwerden > 1 Monat, Dummy BioRID); im Ragdoll ohne Kopfstütze und ohne einzelne Halswirbel nur grob."
+    },
+    {
+      "id": "Knie rechts.Innenband",
+      "label": "Innenband rechts: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel rechts",
+      "ais": "AIS2",
+      "limit": 1.0,
+      "limitSource": "Wijdicks 2010",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.286,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Wijdicks CA et al. Structural properties of the primary medial knee ligaments. Am J Sports Med. 2010;38(8):1638–1646.",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/20675650/",
+          "note": "Streuung im Abstract nicht angegeben"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Ohne Verschiebung im Gelenk nur aus Drehung; die Dehnung jenseits des weichen Anschlags hängt von dessen Steifigkeit ab (Annahme 100 rad/s). Normalverteilung um 1 mit Streuung der Reißspannung (20.7/72.4 MPa, smeets2017). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Knie rechts.Außenband",
+      "label": "Außenband rechts: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel rechts",
+      "ais": "AIS2",
+      "limit": 1.0,
+      "limitSource": "LaPrade 2005",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.456,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "LaPrade RF, Bollom TS, Wentorf FA, Wills NJ, Meister K. Mechanical properties of the posterolateral structures of the knee. Am J Sports Med. 2005;33(9):1386–1391.",
+          "url": "https://doi.org/10.1177/0363546504274143",
+          "note": "Streuung im Abstract nicht angegeben"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Ohne Verschiebung im Gelenk nur aus Drehung; die Dehnung jenseits des weichen Anschlags hängt von dessen Steifigkeit ab (Annahme 100 rad/s). Normalverteilung um 1 mit Streuung der Reißspannung (38.1/83.6 MPa, smeets2017). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Knie rechts.VKB",
+      "label": "Vorderes Kreuzband rechts: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel rechts",
+      "ais": "AIS2",
+      "limit": 1.0,
+      "limitSource": "Chandrashekar 2006",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.161,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Chandrashekar N et al. Sex-based differences in the tensile properties of the human anterior cruciate ligament. J Biomech. 2006;39(16):2943-2950 (Werte nach dem Kongressbeitrag ISB 2005, Tab. 1).",
+          "url": "https://media.isbweb.org/images/conf/2005/abstracts/0428.pdf",
+          "note": "Frauen 1272 ± 234 N; Woo 1991 (22–35 J.): 2160 ± 157 N"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        },
+        {
+          "citation": "Butler DL, Noyes FR, Grood ES. Ligamentous restraints to anterior-posterior drawer in the human knee. A biomechanical study. J Bone Joint Surg Am. 1980;62(2):259–270.",
+          "url": "https://wbldb.lievers.net/10204414.html",
+          "note": "Vorderes Kreuzband trägt im Mittel 86 % der Rückhaltekraft gegen vorderen Schub, hinteres 95 % gegen hinteren (30° und 90° Beugung)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Dazu die Scherkraft im Knie (CFC 600): 86 % der Kraft gegen Schub der Tibia nach vorn (Butler 1980) — das Ragdoll-Knie kann nicht verschieben, die Schublade (Armaturenbrett) zeigt sich nur als Gelenkkraft; gewertet wird das Größere. Normalverteilung um 1 mit Streuung der Bruchlast (292/1810 N). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Knie rechts.HKB",
+      "label": "Hinteres Kreuzband rechts: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel rechts",
+      "ais": "AIS2",
+      "limit": 1.0,
+      "limitSource": "Race & Amis 1994",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.25,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Race A, Amis AA. The mechanical properties of the two bundles of the human posterior cruciate ligament. J Biomech. 1994;27(1):13–24.",
+          "url": "https://doi.org/10.1016/0021-9290(94)90028-0",
+          "note": "anterolateral 1620 N (43 mm², 35,9 MPa), posteromedial 258 N (10 mm², 24,4 MPa); Streuung nicht übernommen (Zahlen aus der Übersicht Amis et al.)"
+        },
+        {
+          "citation": "Levy BA, Piepenbrink M, Stuart MJ, Wijdicks CA. Posterior cruciate ligament reconstruction with independent suture tape reinforcement: an in vitro biomechanical full construct study. Orthop J Sports Med. 2021;9(2):2325967120981875.",
+          "url": "https://doi.org/10.1177/2325967120981875",
+          "note": "Vorversuch an 10 Leichenknien"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        },
+        {
+          "citation": "Butler DL, Noyes FR, Grood ES. Ligamentous restraints to anterior-posterior drawer in the human knee. A biomechanical study. J Bone Joint Surg Am. 1980;62(2):259–270.",
+          "url": "https://wbldb.lievers.net/10204414.html",
+          "note": "Vorderes Kreuzband trägt im Mittel 86 % der Rückhaltekraft gegen vorderen Schub, hinteres 95 % gegen hinteren (30° und 90° Beugung)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Dazu die Scherkraft im Knie (CFC 600): 95 % der Kraft gegen Schub der Tibia nach hinten (Butler 1980) — das Ragdoll-Knie kann nicht verschieben, die Schublade (Armaturenbrett) zeigt sich nur als Gelenkkraft; gewertet wird das Größere. Normalverteilung um 1 mit Streuung nicht berichtet — 0,25 angenommen. Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Sprunggelenk rechts.ATFL",
+      "label": "Lig. talofibulare anterius OSG rechts: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel rechts",
+      "ais": "AIS1",
+      "limit": 1.0,
+      "limitSource": "Viens 2014",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.414,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Viens NA et al. Anterior talofibular ligament ruptures, part 1: biomechanical comparison of augmented Broström repair techniques with the intact anterior talofibular ligament. Am J Sports Med. 2014;42(2):405–411.",
+          "url": "https://doi.org/10.1177/0363546513510141",
+          "note": "Attarian 1985: niedrigste Bruchlast der Sprunggelenkbänder (139 N, Sekundärangabe); Chapman 2019: 263,6 N (95-%-KI ±164,3)"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Ohne Verschiebung im Gelenk nur aus Drehung; die Dehnung jenseits des weichen Anschlags hängt von dessen Steifigkeit ab (Annahme 100 rad/s). Normalverteilung um 1 mit Streuung der Bruchlast (63.7/154 N). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Sprunggelenk rechts.CFL",
+      "label": "Lig. calcaneofibulare OSG rechts: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel rechts",
+      "ais": "AIS1",
+      "limit": 1.0,
+      "limitSource": "Michels 2022",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.381,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Michels F, Taylan O, Stockmans F, Vereecke E, Scheys L, Matricali G. The different subtalar ligaments show significant differences in their mechanical properties. Foot Ankle Surg. 2022;28(7):1014–1020.",
+          "url": "https://lirias.kuleuven.be/3688798",
+          "note": "Chapman 2019: 367,8 N (95-%-KI ±79,8), 100 %/s"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Ohne Verschiebung im Gelenk nur aus Drehung; die Dehnung jenseits des weichen Anschlags hängt von dessen Steifigkeit ab (Annahme 100 rad/s). Normalverteilung um 1 mit Streuung der Bruchlast (122/320.4 N). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Knie links.Innenband",
+      "label": "Innenband links: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel links",
+      "ais": "AIS2",
+      "limit": 1.0,
+      "limitSource": "Wijdicks 2010",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.286,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Wijdicks CA et al. Structural properties of the primary medial knee ligaments. Am J Sports Med. 2010;38(8):1638–1646.",
+          "url": "https://pubmed.ncbi.nlm.nih.gov/20675650/",
+          "note": "Streuung im Abstract nicht angegeben"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Ohne Verschiebung im Gelenk nur aus Drehung; die Dehnung jenseits des weichen Anschlags hängt von dessen Steifigkeit ab (Annahme 100 rad/s). Normalverteilung um 1 mit Streuung der Reißspannung (20.7/72.4 MPa, smeets2017). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Knie links.Außenband",
+      "label": "Außenband links: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel links",
+      "ais": "AIS2",
+      "limit": 1.0,
+      "limitSource": "LaPrade 2005",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.456,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "LaPrade RF, Bollom TS, Wentorf FA, Wills NJ, Meister K. Mechanical properties of the posterolateral structures of the knee. Am J Sports Med. 2005;33(9):1386–1391.",
+          "url": "https://doi.org/10.1177/0363546504274143",
+          "note": "Streuung im Abstract nicht angegeben"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Ohne Verschiebung im Gelenk nur aus Drehung; die Dehnung jenseits des weichen Anschlags hängt von dessen Steifigkeit ab (Annahme 100 rad/s). Normalverteilung um 1 mit Streuung der Reißspannung (38.1/83.6 MPa, smeets2017). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Knie links.VKB",
+      "label": "Vorderes Kreuzband links: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel links",
+      "ais": "AIS2",
+      "limit": 1.0,
+      "limitSource": "Chandrashekar 2006",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.161,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Chandrashekar N et al. Sex-based differences in the tensile properties of the human anterior cruciate ligament. J Biomech. 2006;39(16):2943-2950 (Werte nach dem Kongressbeitrag ISB 2005, Tab. 1).",
+          "url": "https://media.isbweb.org/images/conf/2005/abstracts/0428.pdf",
+          "note": "Frauen 1272 ± 234 N; Woo 1991 (22–35 J.): 2160 ± 157 N"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        },
+        {
+          "citation": "Butler DL, Noyes FR, Grood ES. Ligamentous restraints to anterior-posterior drawer in the human knee. A biomechanical study. J Bone Joint Surg Am. 1980;62(2):259–270.",
+          "url": "https://wbldb.lievers.net/10204414.html",
+          "note": "Vorderes Kreuzband trägt im Mittel 86 % der Rückhaltekraft gegen vorderen Schub, hinteres 95 % gegen hinteren (30° und 90° Beugung)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Dazu die Scherkraft im Knie (CFC 600): 86 % der Kraft gegen Schub der Tibia nach vorn (Butler 1980) — das Ragdoll-Knie kann nicht verschieben, die Schublade (Armaturenbrett) zeigt sich nur als Gelenkkraft; gewertet wird das Größere. Normalverteilung um 1 mit Streuung der Bruchlast (292/1810 N). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Knie links.HKB",
+      "label": "Hinteres Kreuzband links: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel links",
+      "ais": "AIS2",
+      "limit": 1.0,
+      "limitSource": "Race & Amis 1994",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.25,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Race A, Amis AA. The mechanical properties of the two bundles of the human posterior cruciate ligament. J Biomech. 1994;27(1):13–24.",
+          "url": "https://doi.org/10.1016/0021-9290(94)90028-0",
+          "note": "anterolateral 1620 N (43 mm², 35,9 MPa), posteromedial 258 N (10 mm², 24,4 MPa); Streuung nicht übernommen (Zahlen aus der Übersicht Amis et al.)"
+        },
+        {
+          "citation": "Levy BA, Piepenbrink M, Stuart MJ, Wijdicks CA. Posterior cruciate ligament reconstruction with independent suture tape reinforcement: an in vitro biomechanical full construct study. Orthop J Sports Med. 2021;9(2):2325967120981875.",
+          "url": "https://doi.org/10.1177/2325967120981875",
+          "note": "Vorversuch an 10 Leichenknien"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        },
+        {
+          "citation": "Butler DL, Noyes FR, Grood ES. Ligamentous restraints to anterior-posterior drawer in the human knee. A biomechanical study. J Bone Joint Surg Am. 1980;62(2):259–270.",
+          "url": "https://wbldb.lievers.net/10204414.html",
+          "note": "Vorderes Kreuzband trägt im Mittel 86 % der Rückhaltekraft gegen vorderen Schub, hinteres 95 % gegen hinteren (30° und 90° Beugung)"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Dazu die Scherkraft im Knie (CFC 600): 95 % der Kraft gegen Schub der Tibia nach hinten (Butler 1980) — das Ragdoll-Knie kann nicht verschieben, die Schublade (Armaturenbrett) zeigt sich nur als Gelenkkraft; gewertet wird das Größere. Normalverteilung um 1 mit Streuung nicht berichtet — 0,25 angenommen. Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Sprunggelenk links.ATFL",
+      "label": "Lig. talofibulare anterius OSG links: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel links",
+      "ais": "AIS1",
+      "limit": 1.0,
+      "limitSource": "Viens 2014",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.414,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Viens NA et al. Anterior talofibular ligament ruptures, part 1: biomechanical comparison of augmented Broström repair techniques with the intact anterior talofibular ligament. Am J Sports Med. 2014;42(2):405–411.",
+          "url": "https://doi.org/10.1177/0363546513510141",
+          "note": "Attarian 1985: niedrigste Bruchlast der Sprunggelenkbänder (139 N, Sekundärangabe); Chapman 2019: 263,6 N (95-%-KI ±164,3)"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Ohne Verschiebung im Gelenk nur aus Drehung; die Dehnung jenseits des weichen Anschlags hängt von dessen Steifigkeit ab (Annahme 100 rad/s). Normalverteilung um 1 mit Streuung der Bruchlast (63.7/154 N). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
+    },
+    {
+      "id": "Sprunggelenk links.CFL",
+      "label": "Lig. calcaneofibulare OSG links: Bandkraft / Bruchlast",
+      "unit": "×",
+      "region": "Unterschenkel links",
+      "ais": "AIS1",
+      "limit": 1.0,
+      "limitSource": "Michels 2022",
+      "curve": {
+        "type": "normal",
+        "mu": 1.0,
+        "sigma": 0.381,
+        "x50": 0,
+        "shape": 0
+      },
+      "sources": [
+        {
+          "citation": "Michels F, Taylan O, Stockmans F, Vereecke E, Scheys L, Matricali G. The different subtalar ligaments show significant differences in their mechanical properties. Foot Ankle Surg. 2022;28(7):1014–1020.",
+          "url": "https://lirias.kuleuven.be/3688798",
+          "note": "Chapman 2019: 367,8 N (95-%-KI ±79,8), 100 %/s"
+        },
+        {
+          "citation": "Blankevoort L, Huiskes R. Ligament-bone interaction in a three-dimensional model of the knee. J Biomech Eng. 1991;113(3):263–269.",
+          "url": "https://doi.org/10.1115/1.2894883",
+          "note": "Kennlinie des Bandes: quadratischer Fußbereich bis 2·ε_l (ε_l = 0,03), danach linear"
+        }
+      ],
+      "evidenceStatus": "draft",
+      "reviewNotes": "Größte Bandkraft / Bruchlast. Bandkraft aus der Verlängerung des schematischen Bandes zwischen seinen Ansatzpunkten (ligaments.json), Kennlinie Blankevoort 1991 mit der Steifigkeit des ganzen Bandes; Bezugslänge = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). Ohne Verschiebung im Gelenk nur aus Drehung; die Dehnung jenseits des weichen Anschlags hängt von dessen Steifigkeit ab (Annahme 100 rad/s). Normalverteilung um 1 mit Streuung der Bruchlast (122/320.4 N). Prüfversuche bei ≤ 100 %/s; bei Crash-Dehnraten sind Bänder eher etwas fester (konservativ)."
     }
   ],
   "injuries": [
@@ -914,7 +1304,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "epiduralhaematom_rechts",
@@ -926,7 +1317,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "rippenserienfraktur_links",
@@ -938,7 +1330,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "rippenserienfraktur_links",
@@ -950,7 +1343,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "spannungspneu_links",
@@ -962,7 +1356,8 @@
       "onsetMax_s": 300,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "spannungspneu_links",
@@ -974,7 +1369,8 @@
       "onsetMax_s": 300,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "spannungspneu_links",
@@ -986,7 +1382,8 @@
       "onsetMax_s": 300,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "milzruptur",
@@ -998,7 +1395,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "leberlazeration",
@@ -1010,7 +1408,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "becken_instabil",
@@ -1022,7 +1421,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "femur_schaft_rechts",
@@ -1034,7 +1434,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "femur_schaft_rechts",
@@ -1046,7 +1447,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "unterschenkel_offen_rechts",
@@ -1058,7 +1460,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "kalkaneusfraktur_rechts",
@@ -1070,7 +1473,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "kalkaneusfraktur_links",
@@ -1082,7 +1486,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "lwk1_berstungsfraktur",
@@ -1094,7 +1499,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "hws_fraktur",
@@ -1106,7 +1512,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "kniebandverletzung_rechts",
@@ -1118,7 +1525,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": "Knie rechts.VKB"
     },
     {
       "injuryId": "kniebandverletzung_rechts",
@@ -1130,7 +1538,60 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": "Knie rechts.VKB"
+    },
+    {
+      "injuryId": "kniebandverletzung_rechts",
+      "metric": "Knie rechts.Innenband",
+      "share": 1.0,
+      "severityMin": 0.3,
+      "severityMax": 0.6,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
+    },
+    {
+      "injuryId": "kniebandverletzung_rechts",
+      "metric": "Knie rechts.Außenband",
+      "share": 1.0,
+      "severityMin": 0.3,
+      "severityMax": 0.6,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
+    },
+    {
+      "injuryId": "kniebandverletzung_rechts",
+      "metric": "Knie rechts.VKB",
+      "share": 1.0,
+      "severityMin": 0.4,
+      "severityMax": 0.8,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
+    },
+    {
+      "injuryId": "kniebandverletzung_rechts",
+      "metric": "Knie rechts.HKB",
+      "share": 1.0,
+      "severityMin": 0.4,
+      "severityMax": 0.8,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "schulterluxation_rechts",
@@ -1142,7 +1603,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "kniebandverletzung_links",
@@ -1154,7 +1616,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": "Knie links.VKB"
     },
     {
       "injuryId": "kniebandverletzung_links",
@@ -1166,7 +1629,60 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": "Knie links.VKB"
+    },
+    {
+      "injuryId": "kniebandverletzung_links",
+      "metric": "Knie links.Innenband",
+      "share": 1.0,
+      "severityMin": 0.3,
+      "severityMax": 0.6,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
+    },
+    {
+      "injuryId": "kniebandverletzung_links",
+      "metric": "Knie links.Außenband",
+      "share": 1.0,
+      "severityMin": 0.3,
+      "severityMax": 0.6,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
+    },
+    {
+      "injuryId": "kniebandverletzung_links",
+      "metric": "Knie links.VKB",
+      "share": 1.0,
+      "severityMin": 0.4,
+      "severityMax": 0.8,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
+    },
+    {
+      "injuryId": "kniebandverletzung_links",
+      "metric": "Knie links.HKB",
+      "share": 1.0,
+      "severityMin": 0.4,
+      "severityMax": 0.8,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "schulterluxation_links",
@@ -1178,7 +1694,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "hueftluxation_hinten_rechts",
@@ -1190,7 +1707,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "Hüfte rechts.Adduktion",
       "conditionMin": 0,
-      "conditionMax": 90
+      "conditionMax": 90,
+      "unlessMetric": ""
     },
     {
       "injuryId": "hueftluxationsfraktur_rechts",
@@ -1202,7 +1720,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "Hüfte rechts.Adduktion",
       "conditionMin": -90,
-      "conditionMax": -1e-09
+      "conditionMax": -1e-09,
+      "unlessMetric": ""
     },
     {
       "injuryId": "aussenbandruptur_osg_rechts",
@@ -1214,7 +1733,34 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": "Sprunggelenk rechts.ATFL"
+    },
+    {
+      "injuryId": "aussenbandruptur_osg_rechts",
+      "metric": "Sprunggelenk rechts.ATFL",
+      "share": 1.0,
+      "severityMin": 0.3,
+      "severityMax": 0.6,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
+    },
+    {
+      "injuryId": "aussenbandruptur_osg_rechts",
+      "metric": "Sprunggelenk rechts.CFL",
+      "share": 1.0,
+      "severityMin": 0.4,
+      "severityMax": 0.7,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "hueftluxation_hinten_links",
@@ -1226,7 +1772,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "Hüfte links.Adduktion",
       "conditionMin": 0,
-      "conditionMax": 90
+      "conditionMax": 90,
+      "unlessMetric": ""
     },
     {
       "injuryId": "hueftluxationsfraktur_links",
@@ -1238,7 +1785,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "Hüfte links.Adduktion",
       "conditionMin": -90,
-      "conditionMax": -1e-09
+      "conditionMax": -1e-09,
+      "unlessMetric": ""
     },
     {
       "injuryId": "aussenbandruptur_osg_links",
@@ -1250,7 +1798,34 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": "Sprunggelenk links.ATFL"
+    },
+    {
+      "injuryId": "aussenbandruptur_osg_links",
+      "metric": "Sprunggelenk links.ATFL",
+      "share": 1.0,
+      "severityMin": 0.3,
+      "severityMax": 0.6,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
+    },
+    {
+      "injuryId": "aussenbandruptur_osg_links",
+      "metric": "Sprunggelenk links.CFL",
+      "share": 1.0,
+      "severityMin": 0.4,
+      "severityMax": 0.7,
+      "onsetMin_s": 0,
+      "onsetMax_s": 0,
+      "conditionMetric": "",
+      "conditionMin": 0,
+      "conditionMax": 0,
+      "unlessMetric": ""
     },
     {
       "injuryId": "hws_distorsion",
@@ -1262,7 +1837,8 @@
       "onsetMax_s": 0,
       "conditionMetric": "",
       "conditionMin": 0,
-      "conditionMax": 0
+      "conditionMax": 0,
+      "unlessMetric": ""
     }
   ]
 }

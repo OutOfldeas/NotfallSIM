@@ -1,0 +1,486 @@
+{
+ "version": "1",
+ "note": "Erzeugt von tools/anatomy/ligament_geometry.py aus anatomy/body.bin und joint_ranges.json — nicht von Hand ändern. Punkte in Modellkoordinaten (Meter, x rechts, y oben, z vorn) in der aufrechten Ruhelage; Länge im Ragdoll = Modelllänge × Körpergröße/Modellhöhe. referenceLength = größte Länge im normalen Bewegungsumfang (Annahme: dort gerade gespannt). referencePose = Beugung, Seitwärtsbewegung, Drehung (Grad) dieser Länge.",
+ "ligaments": [
+  {
+   "mesh": "right tibial collateral ligament",
+   "label": "Lig. collaterale tibiale (Innenband) rechts",
+   "tissueId": "band_innenband_knie",
+   "metric": "Knie rechts.Innenband",
+   "parentSegment": "Oberschenkel rechts",
+   "childSegment": "Unterschenkel rechts",
+   "parentPoint": [
+    0.03272,
+    -0.3814,
+    -0.02855
+   ],
+   "childPoint": [
+    0.05856,
+    -0.47176,
+    -0.02282
+   ],
+   "pivot": [
+    0.07413,
+    -0.38527,
+    -0.02771
+   ],
+   "restLength": 0.09416,
+   "referenceLength": 0.09748,
+   "referencePose": [
+    0.0,
+    5.0,
+    0.0
+   ]
+  },
+  {
+   "mesh": "right fibular collateral ligament",
+   "label": "Lig. collaterale fibulare (Außenband) rechts",
+   "tissueId": "band_aussenband_knie",
+   "metric": "Knie rechts.Außenband",
+   "parentSegment": "Oberschenkel rechts",
+   "childSegment": "Unterschenkel rechts",
+   "parentPoint": [
+    0.11444,
+    -0.38915,
+    -0.02687
+   ],
+   "childPoint": [
+    0.12581,
+    -0.44817,
+    -0.03443
+   ],
+   "pivot": [
+    0.07413,
+    -0.38527,
+    -0.02771
+   ],
+   "restLength": 0.06058,
+   "referenceLength": 0.06843,
+   "referencePose": [
+    126.2,
+    1.7,
+    0.8
+   ]
+  },
+  {
+   "mesh": "right anterior cruciate ligament",
+   "label": "Lig. cruciatum anterius (vorderes Kreuzband) rechts",
+   "tissueId": "band_vkb",
+   "metric": "Knie rechts.VKB",
+   "parentSegment": "Oberschenkel rechts",
+   "childSegment": "Unterschenkel rechts",
+   "parentPoint": [
+    0.08527,
+    -0.39733,
+    -0.03757
+   ],
+   "childPoint": [
+    0.07808,
+    -0.4179,
+    -0.01368
+   ],
+   "pivot": [
+    0.07413,
+    -0.38527,
+    -0.02771
+   ],
+   "restLength": 0.03233,
+   "referenceLength": 0.03567,
+   "referencePose": [
+    137.7,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "mesh": "right posterior cruciate ligament",
+   "label": "Lig. cruciatum posterius (hinteres Kreuzband) rechts",
+   "tissueId": "band_hkb",
+   "metric": "Knie rechts.HKB",
+   "parentSegment": "Oberschenkel rechts",
+   "childSegment": "Unterschenkel rechts",
+   "parentPoint": [
+    0.06127,
+    -0.39533,
+    -0.01406
+   ],
+   "childPoint": [
+    0.07808,
+    -0.4259,
+    -0.05011
+   ],
+   "pivot": [
+    0.07413,
+    -0.38527,
+    -0.02771
+   ],
+   "restLength": 0.05016,
+   "referenceLength": 0.06585,
+   "referencePose": [
+    103.3,
+    -2.5,
+    -2.1
+   ]
+  },
+  {
+   "mesh": "right anterior talofibular ligament",
+   "label": "Lig. talofibulare anterius rechts",
+   "tissueId": "band_atfl",
+   "metric": "Sprunggelenk rechts.ATFL",
+   "parentSegment": "Unterschenkel rechts",
+   "childSegment": "Fuß rechts",
+   "parentPoint": [
+    0.1013,
+    -0.762,
+    -0.02728
+   ],
+   "childPoint": [
+    0.08752,
+    -0.76399,
+    -0.00863
+   ],
+   "pivot": [
+    0.07306,
+    -0.76875,
+    -0.02597
+   ],
+   "restLength": 0.02328,
+   "referenceLength": 0.03031,
+   "referencePose": [
+    -41.0,
+    10.2,
+    -4.2
+   ]
+  },
+  {
+   "mesh": "right calcaneofibular ligament",
+   "label": "Lig. calcaneofibulare rechts",
+   "tissueId": "band_cfl",
+   "metric": "Sprunggelenk rechts.CFL",
+   "parentSegment": "Unterschenkel rechts",
+   "childSegment": "Fuß rechts",
+   "parentPoint": [
+    0.10454,
+    -0.77968,
+    -0.04537
+   ],
+   "childPoint": [
+    0.0967,
+    -0.79481,
+    -0.04596
+   ],
+   "pivot": [
+    0.07306,
+    -0.76875,
+    -0.02597
+   ],
+   "restLength": 0.01705,
+   "referenceLength": 0.02918,
+   "referencePose": [
+    4.2,
+    18.8,
+    1.7
+   ]
+  },
+  {
+   "mesh": "right deltoid ligament",
+   "label": "Lig. deltoideum (Innenband OSG) rechts",
+   "tissueId": "band_deltoid",
+   "metric": "",
+   "parentSegment": "Unterschenkel rechts",
+   "childSegment": "Fuß rechts",
+   "parentPoint": [
+    0.05682,
+    -0.76054,
+    -0.02465
+   ],
+   "childPoint": [
+    0.05579,
+    -0.77427,
+    -0.04191
+   ],
+   "pivot": [
+    0.07306,
+    -0.76875,
+    -0.02597
+   ],
+   "restLength": 0.02208,
+   "referenceLength": 0.02561,
+   "referencePose": [
+    5.3,
+    -10.2,
+    -5.0
+   ]
+  },
+  {
+   "mesh": "right iliofemoral ligament",
+   "label": "Lig. iliofemorale rechts",
+   "tissueId": "band_iliofemoral",
+   "metric": "",
+   "parentSegment": "Becken",
+   "childSegment": "Oberschenkel rechts",
+   "parentPoint": [
+    0.09348,
+    0.0408,
+    0.03427
+   ],
+   "childPoint": [
+    0.1017,
+    -0.0728,
+    0.00644
+   ],
+   "pivot": [
+    0.08063,
+    4e-05,
+    -0.0
+   ],
+   "restLength": 0.11725,
+   "referenceLength": 0.12596,
+   "referencePose": [
+    -11.6,
+    -20.3,
+    11.0
+   ]
+  },
+  {
+   "mesh": "left tibial collateral ligament",
+   "label": "Lig. collaterale tibiale (Innenband) links",
+   "tissueId": "band_innenband_knie",
+   "metric": "Knie links.Innenband",
+   "parentSegment": "Oberschenkel links",
+   "childSegment": "Unterschenkel links",
+   "parentPoint": [
+    -0.03269,
+    -0.38133,
+    -0.03
+   ],
+   "childPoint": [
+    -0.06109,
+    -0.47337,
+    -0.02848
+   ],
+   "pivot": [
+    -0.07483,
+    -0.38515,
+    -0.02853
+   ],
+   "restLength": 0.09634,
+   "referenceLength": 0.0997,
+   "referencePose": [
+    0.0,
+    5.0,
+    0.0
+   ]
+  },
+  {
+   "mesh": "left fibular collateral ligament",
+   "label": "Lig. collaterale fibulare (Außenband) links",
+   "tissueId": "band_aussenband_knie",
+   "metric": "Knie links.Außenband",
+   "parentSegment": "Oberschenkel links",
+   "childSegment": "Unterschenkel links",
+   "parentPoint": [
+    -0.11448,
+    -0.38898,
+    -0.02705
+   ],
+   "childPoint": [
+    -0.12588,
+    -0.4451,
+    -0.03214
+   ],
+   "pivot": [
+    -0.07483,
+    -0.38515,
+    -0.02853
+   ],
+   "restLength": 0.05749,
+   "referenceLength": 0.06554,
+   "referencePose": [
+    126.2,
+    1.7,
+    -0.8
+   ]
+  },
+  {
+   "mesh": "left anterior cruciate ligament",
+   "label": "Lig. cruciatum anterius (vorderes Kreuzband) links",
+   "tissueId": "band_vkb",
+   "metric": "Knie links.VKB",
+   "parentSegment": "Oberschenkel links",
+   "childSegment": "Unterschenkel links",
+   "parentPoint": [
+    -0.08642,
+    -0.39743,
+    -0.03752
+   ],
+   "childPoint": [
+    -0.07471,
+    -0.41802,
+    -0.01371
+   ],
+   "pivot": [
+    -0.07483,
+    -0.38515,
+    -0.02853
+   ],
+   "restLength": 0.03359,
+   "referenceLength": 0.03776,
+   "referencePose": [
+    137.7,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "mesh": "left posterior cruciate ligament",
+   "label": "Lig. cruciatum posterius (hinteres Kreuzband) links",
+   "tissueId": "band_hkb",
+   "metric": "Knie links.HKB",
+   "parentSegment": "Oberschenkel links",
+   "childSegment": "Unterschenkel links",
+   "parentPoint": [
+    -0.06242,
+    -0.39543,
+    -0.01406
+   ],
+   "childPoint": [
+    -0.07471,
+    -0.42602,
+    -0.05009
+   ],
+   "pivot": [
+    -0.07483,
+    -0.38515,
+    -0.02853
+   ],
+   "restLength": 0.04884,
+   "referenceLength": 0.06546,
+   "referencePose": [
+    103.3,
+    -2.5,
+    2.1
+   ]
+  },
+  {
+   "mesh": "left anterior talofibular ligament",
+   "label": "Lig. talofibulare anterius links",
+   "tissueId": "band_atfl",
+   "metric": "Sprunggelenk links.ATFL",
+   "parentSegment": "Unterschenkel links",
+   "childSegment": "Fuß links",
+   "parentPoint": [
+    -0.10143,
+    -0.7625,
+    -0.02735
+   ],
+   "childPoint": [
+    -0.0876,
+    -0.76554,
+    -0.00916
+   ],
+   "pivot": [
+    -0.07304,
+    -0.76877,
+    -0.02684
+   ],
+   "restLength": 0.02305,
+   "referenceLength": 0.03012,
+   "referencePose": [
+    -41.0,
+    10.2,
+    4.2
+   ]
+  },
+  {
+   "mesh": "left calcaneofibular ligament",
+   "label": "Lig. calcaneofibulare links",
+   "tissueId": "band_cfl",
+   "metric": "Sprunggelenk links.CFL",
+   "parentSegment": "Unterschenkel links",
+   "childSegment": "Fuß links",
+   "parentPoint": [
+    -0.10659,
+    -0.77972,
+    -0.04624
+   ],
+   "childPoint": [
+    -0.09634,
+    -0.79912,
+    -0.04619
+   ],
+   "pivot": [
+    -0.07304,
+    -0.76877,
+    -0.02684
+   ],
+   "restLength": 0.02194,
+   "referenceLength": 0.03459,
+   "referencePose": [
+    4.2,
+    18.8,
+    -1.7
+   ]
+  },
+  {
+   "mesh": "left deltoid ligament",
+   "label": "Lig. deltoideum (Innenband OSG) links",
+   "tissueId": "band_deltoid",
+   "metric": "",
+   "parentSegment": "Unterschenkel links",
+   "childSegment": "Fuß links",
+   "parentPoint": [
+    -0.05664,
+    -0.76044,
+    -0.0284
+   ],
+   "childPoint": [
+    -0.05566,
+    -0.77373,
+    -0.04165
+   ],
+   "pivot": [
+    -0.07304,
+    -0.76877,
+    -0.02684
+   ],
+   "restLength": 0.0188,
+   "referenceLength": 0.0226,
+   "referencePose": [
+    6.4,
+    -10.2,
+    4.2
+   ]
+  },
+  {
+   "mesh": "left iliofemoral ligament",
+   "label": "Lig. iliofemorale links",
+   "tissueId": "band_iliofemoral",
+   "metric": "",
+   "parentSegment": "Becken",
+   "childSegment": "Oberschenkel links",
+   "parentPoint": [
+    -0.09747,
+    0.04035,
+    0.03423
+   ],
+   "childPoint": [
+    -0.11035,
+    -0.072,
+    0.00635
+   ],
+   "pivot": [
+    -0.08063,
+    -4e-05,
+    0.0
+   ],
+   "restLength": 0.11647,
+   "referenceLength": 0.12735,
+   "referencePose": [
+    -8.7,
+    -22.9,
+    -13.8
+   ]
+  }
+ ]
+}

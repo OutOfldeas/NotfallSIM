@@ -229,6 +229,11 @@ namespace NotfallSIM.Crash
         public readonly System.Collections.Generic.List<double> NeckVRel_m_s = new System.Collections.Generic.List<double>();
         /// <summary>Größte Inversion im Sprunggelenk (Grad, anatomisch).</summary>
         public double AnkleInvR_deg, AnkleInvL_deg;
+        /// <summary>Je Band (Reihenfolge wie <see cref="Ragdoll.Ligaments"/>): Kraft aus der Dehnung (N) und Scherkraft des Gelenks auf
+        /// das Kindsegment nach vorn (N, ungefiltert; nur Kreuzbänder) je Schritt sowie die größte Dehnung.</summary>
+        public readonly System.Collections.Generic.List<System.Collections.Generic.List<double>> LigamentForce_N = new System.Collections.Generic.List<System.Collections.Generic.List<double>>();
+        public readonly System.Collections.Generic.List<System.Collections.Generic.List<double>> LigamentShear_N = new System.Collections.Generic.List<System.Collections.Generic.List<double>>();
+        public readonly System.Collections.Generic.List<double> LigamentMaxStrain = new System.Collections.Generic.List<double>();
 
         /// <summary>Größte Gelenkwinkel (Grad): Knie seitlich gebogen (Valgus/Varus) und überstreckt, Schulter über den Anschlag.</summary>
         public double KneeBendR_deg, KneeBendL_deg, KneeHyperR_deg, KneeHyperL_deg, ShoulderExceedR_deg, ShoulderExceedL_deg;
@@ -244,6 +249,12 @@ namespace NotfallSIM.Crash
             TibiaAxialR_N.Clear(); TibiaAxialL_N.Clear(); LumbarFz_N.Clear();
             FemurAxialL_N.Clear(); HipTolR_N.Clear(); HipTolL_N.Clear(); HipAddR_deg.Clear(); HipAddL_deg.Clear(); NeckVRel_m_s.Clear();
             AnkleInvR_deg = AnkleInvL_deg = 0;
+            LigamentForce_N.Clear(); LigamentShear_N.Clear(); LigamentMaxStrain.Clear();
+            foreach (var _ in ragdoll.Ligaments)
+            {
+                LigamentForce_N.Add(new System.Collections.Generic.List<double>()); LigamentShear_N.Add(new System.Collections.Generic.List<double>());
+                LigamentMaxStrain.Add(double.NegativeInfinity);
+            }
             KneeBendR_deg = KneeBendL_deg = KneeHyperR_deg = KneeHyperL_deg = ShoulderExceedR_deg = ShoulderExceedL_deg = 0;
             KneeTwistMinR_deg = KneeTwistMaxR_deg = 0;
             _recording = true;
@@ -281,6 +292,17 @@ namespace NotfallSIM.Crash
             JointAngles fa;
             if (PassiveJointDriver.AnatomicalAngles(_rd.AnkleJointRight, out fa)) AnkleInvR_deg = System.Math.Max(AnkleInvR_deg, fa.Abd);
             if (PassiveJointDriver.AnatomicalAngles(_rd.AnkleJointLeft, out fa)) AnkleInvL_deg = System.Math.Max(AnkleInvL_deg, fa.Abd);
+            // Bänder: Länge zwischen den Ansatzpunkten → Dehnung → Kraft; Kreuzbänder zusätzlich die Scherkraft im Knie
+            for (int i = 0; i < _rd.Ligaments.Count && i < LigamentForce_N.Count; i++)
+            {
+                var lg = _rd.Ligaments[i];
+                double eps = LigamentMechanics.Strain(lg.Length, lg.ReferenceLength_m);
+                LigamentMaxStrain[i] = System.Math.Max(LigamentMaxStrain[i], eps);
+                LigamentForce_N[i].Add(LigamentMechanics.Force(eps, lg.Spec.Stiffness_N_per_m, lg.ReferenceLength_m));
+                // VERIFY in Unity: Vorzeichen wie oben angenommen — currentForce wirkt auf den verbundenen Körper (Femur), auf die
+                // Tibia also −currentForce. Prüfen: Knieanprall am Armaturenbrett muss das hintere Kreuzband belasten.
+                LigamentShear_N[i].Add(lg.Spec.ShearSign != 0 && lg.Joint != null ? -Vector3.Dot(lg.Joint.currentForce, lg.Child.transform.forward) : 0);
+            }
             // NIC: T1 = unteres Halsgelenk (am Thorax), Kopf = oberes Halsgelenk (Hinterhauptskondylen)
             var lower = _rd.LowerNeckJoint != null ? _rd.LowerNeckJoint : _rd.NeckJoint;
             Vector3 t1 = lower.transform.TransformPoint(lower.anchor), oc = _rd.NeckJoint.transform.TransformPoint(_rd.NeckJoint.anchor);

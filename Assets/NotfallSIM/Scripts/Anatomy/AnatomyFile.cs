@@ -31,6 +31,9 @@ namespace NotfallSIM.Anatomy
         [System.Runtime.Serialization.OptionalField] public float[] flexAxis;
         [System.Runtime.Serialization.OptionalField] public float[] secondAxis;
         [System.Runtime.Serialization.OptionalField] public float[] radialAxis;
+        /// <summary>Nur Unterschenkel: Drehpunkt des Kniegelenks (transepikondyläre Achse, Ruhelage, Meter); das Segment bleibt am
+        /// Gelenkspalt <see cref="joint"/> verankert. Leer = Drehung um <see cref="joint"/>.</summary>
+        [System.Runtime.Serialization.OptionalField] public float[] pivot;
     }
 
     [Serializable]

@@ -71,6 +71,7 @@ static class Tests
         Run("Hand und Fuß: eigene Segmente am Hand- und Sprunggelenk, Massen nach de Leva, Haut und Knochen zugeordnet", HandFootSegmentChecks);
         Run("Nachträgliche Verletzungen: Kriterien und präklinischer Blutverlust für die Rettungszeit", LateInjuryChecks);
         Run("Bänder und Gelenke: Hüftluxation (Rupp), Supinationstrauma, HWS-Distorsion (NIC)", LigamentInjuryChecks);
+        Run("Bandkraft: Kennlinie, Bruchlast je Band mit Quelle, Geometrie um die Epikondylenachse, Kniewinkel nur als Ersatz", LigamentForceChecks);
         Run("Gelenke: Bewegungsumfang mit Quellen, Grenzen ab Neutral-0, passive Momente (Silder 2007, McGill 1994)", JointRangeChecks);
         Run("Gewebe: jedes Anatomieteil zugeordnet, jede Zahl mit Quelle, Werte plausibel", TissueData);
         Run("Biomechanik: HIC und 3-ms-Clip an bekannten Pulsen", BiomechanicsMath);
@@ -1376,6 +1377,90 @@ static class Tests
         Check(defs["hueftluxation_hinten_rechts"].criteria.Any(c => c.tags.Contains(log[0].Tag)), "Kriterium Reposition Hüfte passt zum Tag der Maßnahme");
     }
 
+    static void LigamentForceChecks()
+    {
+        // Kennlinie (Blankevoort 1991): schlaff 0, stetig am Ende des Fußbereichs, danach linear mit k·L0
+        double k = 300e3, L0 = 0.035, e2 = 2 * LigamentMechanics.SpreadStrain;
+        Check(LigamentMechanics.Force(-0.1, k, L0) == 0 && LigamentMechanics.Force(0, k, L0) == 0, "schlaffes Band ohne Kraft");
+        Check(Math.Abs(LigamentMechanics.Force(e2 - 1e-9, k, L0) - LigamentMechanics.Force(e2 + 1e-9, k, L0)) < 1e-3, "Kennlinie stetig");
+        Check(Math.Abs(LigamentMechanics.Force(0.15, k, L0) - LigamentMechanics.Force(0.10, k, L0) - k * L0 * 0.05) < 1e-6, "linearer Bereich mit k·L0");
+        Check(Math.Abs(LigamentMechanics.Strain(0.11, 0.10) - 0.1) < 1e-12, "Dehnung");
+
+        // Bänder mit Kriterium: je Seite VKB, HKB, Innen- und Außenband, ATFL, CFL (Deltaband und Lig. iliofemorale ohne Steifigkeit)
+        var geo = Load<LigamentGeometryFile>("ligaments.json");
+        var specs = LigamentMechanics.Specs(geo, Tissues);
+        Check(specs.Count == 12, "12 Bänder mit Kraftkriterium, gefunden " + specs.Count);
+        Check(!specs.Any(x => x.Geometry.tissueId == "band_deltoid" || x.Geometry.tissueId == "band_iliofemoral"), "Bänder ohne Steifigkeit ausgelassen");
+        var risk = Risk;
+        foreach (var sp in specs)
+        {
+            string w = sp.Metric;
+            // Bruchdehnung aus Bruchlast und Steifigkeit: Größenordnung der Versuche (10–45 %)
+            double ef = LigamentMechanics.FailureStrain(sp, sp.Geometry.referenceLength * 1.0);
+            Check(ef > 0.08 && ef < 0.45, $"{w}: Bruchdehnung {ef:P0}");
+            Check(Math.Abs(LigamentMechanics.Force(ef, sp.Stiffness_N_per_m, sp.Geometry.referenceLength) - sp.FailureLoad_N) < 1e-6 * sp.FailureLoad_N, w + ": Bruchlast bei der Bruchdehnung");
+            // Bezugslänge: Ruhelage liegt im Bewegungsumfang, also nicht länger
+            Check(sp.Geometry.referenceLength >= sp.Geometry.restLength - 1e-6, w + ": Ruhelage länger als die Bezugslänge");
+            var m = risk.metrics.FirstOrDefault(x => x.id == w);
+            Check(m != null && m.curve.type == "normal" && m.curve.mu == 1 && m.sources.Length >= 2, w + ": Messgröße mit Kurve und Quellen");
+            if (m != null && sp.FailureLoadSd_N > 0) Check(Math.Abs(m.curve.sigma - sp.FailureLoadSd_N / sp.FailureLoad_N) < 0.002, w + ": Streuung = SD der Bruchlast");
+            Check(risk.injuries.Any(l => l.metric == w && (l.injuryId.StartsWith("kniebandverletzung_") || l.injuryId.StartsWith("aussenbandruptur_osg_"))), w + ": Verletzung verknüpft");
+        }
+        var vkb = specs.First(x => x.Metric == "Knie rechts.VKB"); var hkb = specs.First(x => x.Metric == "Knie rechts.HKB");
+        Check(vkb.ShearSign == 1 && hkb.ShearSign == -1 && specs.Count(x => x.ShearSign != 0) == 4, "nur Kreuzbänder tragen Scherkraft");
+        // Kraft des Gelenks auf die Tibia nach vorn (Armaturenbrett schiebt sie nach hinten) belastet das HKB, nach hinten das VKB
+        Check(Math.Abs(LigamentMechanics.ShearForce(hkb, 1000) - 950) < 1e-9 && LigamentMechanics.ShearForce(vkb, 1000) == 0, "Schub nach hinten → HKB 95 %");
+        Check(Math.Abs(LigamentMechanics.ShearForce(vkb, -1000) - 860) < 1e-9 && LigamentMechanics.ShearForce(hkb, -1000) == 0, "Schub nach vorn → VKB 86 %");
+        // schwächstes Band am Sprunggelenk ist das ATFL (Attarian 1985, Siegler 1988)
+        Check(specs.First(x => x.Metric == "Sprunggelenk rechts.ATFL").FailureLoad_N < specs.First(x => x.Metric == "Sprunggelenk rechts.CFL").FailureLoad_N, "ATFL schwächer als CFL");
+
+        // Geometrie: Knie dreht um die Epikondylenachse (2–4 cm über dem Gelenkspalt)
+        var bytes = File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin"));
+        var data = AnatomyFile.Read(bytes, json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        foreach (var side in new[] { "rechts", "links" })
+        {
+            var sh = data.Header.segments[data.SegmentIndex("Unterschenkel " + side)];
+            Check(sh.pivot != null && sh.pivot.Length == 3 && sh.pivot[1] - sh.joint[1] > 0.02 && sh.pivot[1] - sh.joint[1] < 0.04, "Knie " + side + ": Drehpunkt über dem Gelenkspalt");
+            foreach (var g in geo.ligaments.Where(x => x.childSegment == "Unterschenkel " + side))
+                Check(Math.Abs(g.pivot[1] - sh.pivot[1]) < 1e-4, g.mesh + ": Geometrie mit dem Knie-Drehpunkt erzeugt");
+        }
+        // Dehnung bei Beugung um die Querachse (Kniebeugung +, rechtshändig um +x): VKB spannt sich bei Überstreckung, das HKB
+        // nicht; Kollateralbänder bleiben beim normalen Beugen schlaff (keine Verletzung durch Hinsetzen)
+        Func<string, double, double> strainAt = (mesh, flex) =>
+        {
+            var g = geo.ligaments.First(x => x.mesh == mesh);
+            double a = flex * Math.PI / 180, c = Math.Cos(a), s = Math.Sin(a);
+            double py = g.childPoint[1] - g.pivot[1], pz = g.childPoint[2] - g.pivot[2];
+            double bx = g.childPoint[0], by = g.pivot[1] + py * c - pz * s, bz = g.pivot[2] + py * s + pz * c;
+            double dx = bx - g.parentPoint[0], dy = by - g.parentPoint[1], dz = bz - g.parentPoint[2];
+            return LigamentMechanics.Strain(Math.Sqrt(dx * dx + dy * dy + dz * dz), g.referenceLength);
+        };
+        Check(strainAt("right anterior cruciate ligament", -25) > 0.03, $"VKB bei 25° Überstreckung gespannt ({strainAt("right anterior cruciate ligament", -25):P1})");
+        Check(strainAt("right posterior cruciate ligament", -25) < 0, "HKB bei Überstreckung schlaff");
+        Check(strainAt("right posterior cruciate ligament", 90) > strainAt("right posterior cruciate ligament", 0), "HKB in Beugung straffer als in Streckung");
+        foreach (var f in new[] { 0.0, 30, 60, 90 })
+            Check(strainAt("right tibial collateral ligament", f) <= 0 && strainAt("right fibular collateral ligament", f) <= 0, $"Kollateralbänder bei {f}° Beugung nicht gedehnt");
+
+        // Kniewinkel und Inversion sind nur Ersatz: mit Bandkraft entfällt die Verknüpfung (sonst doppelt gezählt)
+        foreach (var l in risk.injuries.Where(x => (x.injuryId.StartsWith("kniebandverletzung_") && x.metric.StartsWith("Knie") && !specs.Any(sp => sp.Metric == x.metric))
+                                                || (x.injuryId.StartsWith("aussenbandruptur_osg_") && x.metric.EndsWith("Inversion"))))
+            Check(!string.IsNullOrEmpty(l.unlessMetric) && specs.Any(sp => sp.Metric == l.unlessMetric), l.injuryId + "/" + l.metric + ": Ersatzkriterium ohne unlessMetric");
+        var setup = new CrashSetup { MechanismId = "pkw_frontal", Rescue_min = 15 };
+        Func<List<CrashMeasurement>, double> pKnee = meas => { double q; return InjuryRisk.BuildScenario(Risk, Mechanisms, Injuries.injuries, meas, setup, 3).InjuryProbability.TryGetValue("kniebandverletzung_rechts", out q) ? q : 0; };
+        var bend = new CrashMeasurement { metric = "Knie rechts.Biegung", value = 40 };
+        double onlyAngle = pKnee(new List<CrashMeasurement> { bend });
+        double withForce = pKnee(new List<CrashMeasurement> { bend, new CrashMeasurement { metric = "Knie rechts.VKB", value = 0.2 } });
+        Check(onlyAngle > 0.5 && withForce < 0.01, $"Kniewinkel nur ohne Bandkraft ({onlyAngle:P0} → {withForce:P1})");
+        double rupture = pKnee(new List<CrashMeasurement> { new CrashMeasurement { metric = "Knie rechts.VKB", value = 1.3 } });
+        Check(rupture > 0.9, $"VKB über der Bruchlast → Knieverletzung ({rupture:P0})");
+        // Röntgenblick: Bruchlast im Text
+        Check(TissueDatabase.Summary(Tissues.Get("band_vkb")).Contains("reißt bei ≈ 1810 N"), "Text: " + TissueDatabase.Summary(Tissues.Get("band_vkb")));
+    }
+
     static void HandFootSegmentChecks()
     {
         var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
@@ -1567,7 +1652,8 @@ static class Tests
         Check(file.sources.All(x => !string.IsNullOrEmpty(x.citation)), "Quelle ohne Zitat");
         Check(file.tissues.Select(x => x.id).Distinct().Count() == file.tissues.Length, "doppelte Gewebe-ID");
         var evidence = new[] { "human", "human_eingeschraenkt", "tierdaten", "keine_daten" };
-        var props = new[] { "E", "shearModulus", "failureStress", "failureStrain", "failureStretch", "yieldStress", "yieldStrain", "failureStressCompression", "failureStrainCompression" };
+        var props = new[] { "E", "shearModulus", "failureStress", "failureStrain", "failureStretch", "yieldStress", "yieldStrain", "failureStressCompression", "failureStrainCompression",
+                            "failureLoad", "structuralStiffness" };
         var stressUnits = new[] { "Pa", "kPa", "MPa", "GPa" };
         foreach (var t in file.tissues)
         {
@@ -1582,7 +1668,7 @@ static class Tests
                 Check(sources.Contains(m.sourceId), w + ": unbekannte Quelle " + m.sourceId);
                 Check(props.Contains(m.property), w + ": Größe " + m.property);
                 bool strain = m.property.Contains("Strain") || m.property == "failureStretch";
-                Check(strain ? m.unit == "1" : stressUnits.Contains(m.unit), w + ": Einheit " + m.unit);
+                Check(m.property == "failureLoad" ? m.unit == "N" : m.property == "structuralStiffness" ? m.unit == "N/mm" : strain ? m.unit == "1" : stressUnits.Contains(m.unit), w + ": Einheit " + m.unit);
                 Check(m.value > 0 && m.sd >= 0, w + ": Wert/SD");
                 Check(m.min == 0 && m.max == 0 || m.min <= m.value && m.value <= m.max, w + ": Wert außerhalb der Spanne");
                 Check(m.property != "failureStretch" || m.value > 1, w + ": Streckung ≤ 1");
@@ -1590,7 +1676,9 @@ static class Tests
                 Check(!string.IsNullOrEmpty(m.species), w + ": Spezies");
                 Check(m.species == "human" || t.evidence == "tierdaten", w + ": Tierdaten bei evidence " + t.evidence);
             }
-            foreach (var r in new[] { t.stiffnessFrom, t.failureStrainFrom, t.failureStressFrom })
+            Check(string.IsNullOrEmpty(t.failureLoadFrom) || TissueDatabase.FailureLoad_N(t) > 0, t.id + ": Bruchlast nicht lesbar");
+            Check(string.IsNullOrEmpty(t.structuralStiffnessFrom) || TissueDatabase.StructuralStiffness_N_per_m(t) > 0, t.id + ": Bandsteifigkeit nicht lesbar");
+            foreach (var r in new[] { t.stiffnessFrom, t.failureStrainFrom, t.failureStressFrom, t.failureLoadFrom, t.structuralStiffnessFrom })
                 Check(string.IsNullOrEmpty(r) || TissueDatabase.Measurement(t, r) != null, t.id + ": Verweis auf fehlende Messung " + r);
             Check(string.IsNullOrEmpty(t.stiffnessFrom) || TissueDatabase.YoungsModulus_Pa(t) > 0, t.id + ": Steifigkeit nicht umrechenbar");
             Check(string.IsNullOrEmpty(t.failureStrainFrom) || TissueDatabase.FailureStrain(t) > 0, t.id + ": Dehnung nicht umrechenbar");
@@ -1598,7 +1686,7 @@ static class Tests
             if (t.evidence == "keine_daten")
                 Check(t.measurements.Length == 0 && string.IsNullOrEmpty(t.stiffnessFrom + t.failureStrainFrom + t.failureStressFrom), t.id + ": keine_daten, aber Werte");
             else
-                Check(t.measurements.Length > 0 && !string.IsNullOrEmpty(t.stiffnessFrom + t.failureStrainFrom + t.failureStressFrom), t.id + ": ohne repräsentativen Wert");
+                Check(t.measurements.Length > 0 && !string.IsNullOrEmpty(t.stiffnessFrom + t.failureStrainFrom + t.failureStressFrom + t.failureLoadFrom), t.id + ": ohne repräsentativen Wert");
             Check(TissueDatabase.Summary(t).StartsWith(t.name), t.id + ": Kurzbeschreibung");
         }
 

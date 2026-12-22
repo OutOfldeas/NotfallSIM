@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "note": "Mechanische Gewebeeigenschaften. Jede Zahl stammt aus der genannten Quelle (Mittelwert, ggf. ± SD bzw. Spanne). Werte streuen zwischen Spendern stark und hängen von Dehnrate, Richtung, Alter und Präparation ab. stiffnessFrom/failureStrainFrom/failureStressFrom wählen die Messung, die die Simulation als repräsentativen Wert nutzt. Einheiten: Spannung/Modul in Pa, kPa, MPa oder GPa; Dehnung als Bruchteil ('1'); failureStretch = Streckung λ (Dehnung = λ − 1). evidence: human | human_eingeschraenkt (Analogie oder graue Literatur) | tierdaten | keine_daten. Zuordnung: erste passende Regel gewinnt (meshes = reguläre Ausdrücke auf die englischen FMA-Namen; leere Liste = alle Teile der Ebene).",
+  "note": "Mechanische Gewebeeigenschaften. Jede Zahl stammt aus der genannten Quelle (Mittelwert, ggf. ± SD bzw. Spanne). Werte streuen zwischen Spendern stark und hängen von Dehnrate, Richtung, Alter und Präparation ab. stiffnessFrom/failureStrainFrom/failureStressFrom (bei Bändern auch failureLoadFrom/structuralStiffnessFrom: Bruchlast in N, Steifigkeit des Bandes in N/mm) wählen die Messung, die die Simulation als repräsentativen Wert nutzt. Einheiten: Spannung/Modul in Pa, kPa, MPa oder GPa; Dehnung als Bruchteil ('1'); failureStretch = Streckung λ (Dehnung = λ − 1). evidence: human | human_eingeschraenkt (Analogie oder graue Literatur) | tierdaten | keine_daten. Zuordnung: erste passende Regel gewinnt (meshes = reguläre Ausdrücke auf die englischen FMA-Namen; leere Liste = alle Teile der Ebene).",
   "tissues": [
     {
       "id": "haut",
@@ -12,6 +12,8 @@
       "stiffnessFrom": "haut_e",
       "failureStrainFrom": "haut_eps",
       "failureStressFrom": "haut_uts",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "",
       "measurements": [
         {
@@ -90,6 +92,8 @@
       "stiffnessFrom": "kort_e_rippe",
       "failureStrainFrom": "kort_eps_rippe",
       "failureStressFrom": "kort_uts_rippe",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Repräsentativ: Rippe bei 0,5 s⁻¹ (Unfallgeschwindigkeit). Lange Röhrenknochen sind etwas steifer (Femur längs 17 GPa).",
       "measurements": [
         {
@@ -280,6 +284,8 @@
       "stiffnessFrom": "spong_e_wk",
       "failureStrainFrom": "spong_yeps_wk",
       "failureStressFrom": "spong_ys_wk",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Gemessen wird hier die Fließgrenze (Beginn bleibender Verformung), nicht der Bruch. Die Dichte gilt für Spongiosa; ganze Wirbel und Beckenknochen liegen laut ICRU 46 bei 1,29–1,42 g/cm³.",
       "measurements": [
         {
@@ -422,6 +428,8 @@
       "stiffnessFrom": "knorpel_ei",
       "failureStrainFrom": "",
       "failureStressFrom": "knorpel_uts",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Gemessen am Rippenknorpel; Kehlkopf- und Trachealknorpel per Analogie zugeordnet.",
       "measurements": [
         {
@@ -500,6 +508,8 @@
       "stiffnessFrom": "leber_g_mre",
       "failureStrainFrom": "leber_e1",
       "failureStressFrom": "leber_s1",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Dehnung als Green-Lagrange-Dehnung, Spannung als 2. Piola-Kirchhoff (Kemper 2010). Steifigkeit in vivo aus der MR-Elastographie (kleine Verformung, ca. 60 Hz).",
       "measurements": [
         {
@@ -818,6 +828,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "milz_e1",
       "failureStressFrom": "milz_s1",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Dehnung als Green-Lagrange-Dehnung, Spannung als 2. Piola-Kirchhoff. Steifigkeit: keine frei zugänglichen menschlichen Werte übernommen.",
       "measurements": [
         {
@@ -1120,6 +1132,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "niere_e1",
       "failureStressFrom": "niere_s1",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Menschliche Daten, aber nur als Poster veröffentlicht (graue Literatur).",
       "measurements": [
         {
@@ -1230,6 +1244,8 @@
       "stiffnessFrom": "hirn_mu",
       "failureStrainFrom": "",
       "failureStressFrom": "",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Für Hirngewebe gibt es keine klassische Reißfestigkeit; die Verletzungsschwelle wird über Dehnungs- bzw. Beschleunigungskriterien beschrieben (siehe Unfall-Sandbox).",
       "measurements": [
         {
@@ -1292,6 +1308,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "",
       "failureStressFrom": "",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Menschliche Messungen existieren (Sommer et al., Acta Biomater 2015), die Zahlen waren aber nicht frei zugänglich und wurden deshalb nicht übernommen.",
       "measurements": []
     },
@@ -1305,6 +1323,8 @@
       "stiffnessFrom": "lunge_e_zug",
       "failureStrainFrom": "",
       "failureStressFrom": "",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Dichte für die belüftete Lunge (kollabiert 1,05 g/cm³). Steifigkeit aus Schweinelunge; menschliche Daten nicht frei zugänglich gefunden.",
       "measurements": [
         {
@@ -1367,6 +1387,8 @@
       "stiffnessFrom": "zw_e_65",
       "failureStrainFrom": "zw_eps_65",
       "failureStressFrom": "zw_s_65",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Repräsentativ: 65 s⁻¹ (Aufprallbereich). Dichte: Skelettmuskel.",
       "measurements": [
         {
@@ -1509,6 +1531,8 @@
       "stiffnessFrom": "sm_e_65",
       "failureStrainFrom": "sm_eps_65",
       "failureStressFrom": "sm_s_65",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Werte vom menschlichen Zwerchfell übertragen (Gaur 2016) — für Extremitäten- und Rumpfmuskeln waren keine frei zugänglichen menschlichen Reißwerte zu finden. Passiv, ohne Muskelaktivierung; Leichengewebe verliert laut Van Ee et al. (J Biomech Eng 2000, Tierversuch) bis 61 % Reißfestigkeit gegenüber lebendem passivem Muskel.",
       "measurements": [
         {
@@ -1651,6 +1675,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "gi_e_c",
       "failureStressFrom": "gi_s_c",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Gemessen am Colon; Ösophagus, Magen und Dünndarm per Analogie zugeordnet. Dehnung Green-Lagrange, Spannung 2. Piola-Kirchhoff.",
       "measurements": [
         {
@@ -1729,6 +1755,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "art_e_li_c",
       "failureStressFrom": "art_s_li_c",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Gemessen an der Aorta; die übrigen Arterien per Analogie. Dynamisch (80–100 s⁻¹) etwa dreimal so fest wie quasistatisch.",
       "measurements": [
         {
@@ -1855,6 +1883,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "vene_lam_hi",
       "failureStressFrom": "vene_s_hi",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Gemessen an Brückenvenen des Gehirns (Ursache des Subduralhämatoms); große Körpervenen per Analogie.",
       "measurements": [
         {
@@ -1933,6 +1963,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "nerv_fail",
       "failureStressFrom": "",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Reißspannung nicht übernommen (Primärquelle nicht frei zugänglich).",
       "measurements": [
         {
@@ -1979,6 +2011,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "",
       "failureStressFrom": "",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Menschliche Messungen: Bilston & Thibault, Ann Biomed Eng 1996;24:67-74 — Zahlen nicht frei zugänglich, daher nicht übernommen.",
       "measurements": []
     },
@@ -1992,6 +2026,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "",
       "failureStressFrom": "",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Keine verlässlichen menschlichen Zug- oder Reißwerte gefunden. Dichte: Pankreas (ICRU 46).",
       "measurements": []
     },
@@ -2005,6 +2041,8 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "",
       "failureStressFrom": "",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Keine verlässlichen menschlichen Werte gefunden.",
       "measurements": []
     },
@@ -2018,8 +2056,506 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "",
       "failureStressFrom": "",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
       "note": "Nicht recherchiert.",
       "measurements": []
+    },
+    {
+      "id": "band_vkb",
+      "name": "Vorderes Kreuzband",
+      "evidence": "human",
+      "description": "Hält den Unterschenkel gegen Vorschub und Überstreckung; reißt bei Überstreckung, Valgus mit Drehung oder Vorschub der Tibia.",
+      "density_g_cm3": 0,
+      "densitySourceId": "",
+      "stiffnessFrom": "",
+      "failureStrainFrom": "",
+      "failureStressFrom": "vkb_uts",
+      "failureLoadFrom": "vkb_last",
+      "structuralStiffnessFrom": "vkb_k",
+      "note": "Männerwerte; Kraftkriterium siehe ligaments.json und injury_risk.json (Knie.VKB).",
+      "measurements": [
+        {
+          "id": "vkb_last",
+          "property": "failureLoad",
+          "value": 1810,
+          "sd": 292,
+          "min": 0,
+          "max": 0,
+          "unit": "N",
+          "loading": "Zug längs (Femur–VKB–Tibia), Männer 36,6 ± 10,1 J.",
+          "strainRate_per_s": 1.0,
+          "direction": "längs",
+          "species": "human",
+          "n": 8,
+          "sourceId": "chandrashekar2006",
+          "note": "Frauen 1272 ± 234 N; Woo 1991 (22–35 J.): 2160 ± 157 N"
+        },
+        {
+          "id": "vkb_k",
+          "property": "structuralStiffness",
+          "value": 308,
+          "sd": 87,
+          "min": 0,
+          "max": 0,
+          "unit": "N/mm",
+          "loading": "Zug längs (Femur–VKB–Tibia), Männer",
+          "strainRate_per_s": 1.0,
+          "direction": "längs",
+          "species": "human",
+          "n": 8,
+          "sourceId": "chandrashekar2006",
+          "note": "Frauen 199 ± 63 N/mm; Woo 1991 (22–35 J.): 242 ± 28 N/mm; Verlängerung beim Riss 8,95 ± 1,95 mm"
+        },
+        {
+          "id": "vkb_uts",
+          "property": "failureStress",
+          "value": 24.8,
+          "sd": 4.0,
+          "min": 0,
+          "max": 0,
+          "unit": "MPa",
+          "loading": "Zug längs (Femur–VKB–Tibia), 100 %/s",
+          "strainRate_per_s": 1.0,
+          "direction": "längs",
+          "species": "human",
+          "n": 8,
+          "sourceId": "chandrashekar2006",
+          "note": "Männer 36,6 ± 10,1 J.: 1810 ± 292 N / 72,9 mm²; Frauen 1272 ± 234 N / 57,3 mm² = 22,2 MPa"
+        }
+      ]
+    },
+    {
+      "id": "band_hkb",
+      "name": "Hinteres Kreuzband",
+      "evidence": "human_eingeschraenkt",
+      "description": "Hält den Unterschenkel gegen Rückschub (Armaturenbrett-Anprall) und in Beugung; anterolaterales Bündel trägt den Großteil.",
+      "density_g_cm3": 0,
+      "densitySourceId": "",
+      "stiffnessFrom": "",
+      "failureStrainFrom": "",
+      "failureStressFrom": "hkb_uts",
+      "failureLoadFrom": "hkb_last",
+      "structuralStiffnessFrom": "hkb_k",
+      "note": "Bruchlast = Summe beider Bündel (Annahme: beide reißen zusammen); Steifigkeit aus einer anderen Studie.",
+      "measurements": [
+        {
+          "id": "hkb_last",
+          "property": "failureLoad",
+          "value": 1878,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "unit": "N",
+          "loading": "Zug je Bündel getrennt (Femur–HKB–Tibia), Summe der Bündel",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 0,
+          "sourceId": "race1994",
+          "note": "anterolateral 1620 N (43 mm², 35,9 MPa), posteromedial 258 N (10 mm², 24,4 MPa); Streuung nicht übernommen (Zahlen aus der Übersicht Amis et al.)"
+        },
+        {
+          "id": "hkb_k",
+          "property": "structuralStiffness",
+          "value": 198.9,
+          "sd": 33.5,
+          "min": 0,
+          "max": 0,
+          "unit": "N/mm",
+          "loading": "Zug längs (Femur–HKB–Tibia), 200 mm/min",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 10,
+          "sourceId": "levy2021",
+          "note": "Vorversuch an 10 Leichenknien"
+        },
+        {
+          "id": "hkb_uts",
+          "property": "failureStress",
+          "value": 35.9,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "unit": "MPa",
+          "loading": "anterolaterales Bündel",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 0,
+          "sourceId": "race1994",
+          "note": "posteromediales Bündel 24,4 MPa"
+        }
+      ]
+    },
+    {
+      "id": "band_innenband_knie",
+      "name": "Innenband (Knie)",
+      "evidence": "human",
+      "description": "Oberflächliches mediales Kollateralband; Hauptstabilisator gegen Valgus.",
+      "density_g_cm3": 0,
+      "densitySourceId": "",
+      "stiffnessFrom": "mcl_E",
+      "failureStrainFrom": "mcl_eps",
+      "failureStressFrom": "mcl_uts",
+      "failureLoadFrom": "mcl_last",
+      "structuralStiffnessFrom": "mcl_k",
+      "note": "Streuung des Kraftkriteriums aus der Reißspannung (Smeets 2017: 20,7/72,4 = 0,29).",
+      "measurements": [
+        {
+          "id": "mcl_last",
+          "property": "failureLoad",
+          "value": 557,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "unit": "N",
+          "loading": "oberflächliches Innenband, femoraler und distaler tibialer Ansatz, 20 mm/min",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 8,
+          "sourceId": "wijdicks2010",
+          "note": "Streuung im Abstract nicht angegeben"
+        },
+        {
+          "id": "mcl_k",
+          "property": "structuralStiffness",
+          "value": 63,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "unit": "N/mm",
+          "loading": "oberflächliches Innenband, Steifigkeit beim Versagen",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 8,
+          "sourceId": "wijdicks2010",
+          "note": "Zuordnung nach der Reihenfolge im Abstract (63/17/38/27 N/mm zu sMCL distal/proximal, POL, tiefes Innenband) — Annahme"
+        },
+        {
+          "id": "mcl_E",
+          "property": "E",
+          "value": 441.8,
+          "sd": 117.2,
+          "min": 0,
+          "max": 0,
+          "unit": "MPa",
+          "loading": "Zug längs, Probe",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 12,
+          "sourceId": "smeets2017",
+          "note": ""
+        },
+        {
+          "id": "mcl_uts",
+          "property": "failureStress",
+          "value": 72.4,
+          "sd": 20.7,
+          "min": 0,
+          "max": 0,
+          "unit": "MPa",
+          "loading": "Zug längs, Probe",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 12,
+          "sourceId": "smeets2017",
+          "note": ""
+        },
+        {
+          "id": "mcl_eps",
+          "property": "failureStrain",
+          "value": 0.229,
+          "sd": 0.025,
+          "min": 0,
+          "max": 0,
+          "unit": "1",
+          "loading": "Zug längs, Probe",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 12,
+          "sourceId": "smeets2017",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "band_aussenband_knie",
+      "name": "Außenband (Knie)",
+      "evidence": "human",
+      "description": "Laterales (fibulares) Kollateralband; Hauptstabilisator gegen Varus.",
+      "density_g_cm3": 0,
+      "densitySourceId": "",
+      "stiffnessFrom": "lcl_E",
+      "failureStrainFrom": "lcl_eps",
+      "failureStressFrom": "lcl_uts",
+      "failureLoadFrom": "lcl_last",
+      "structuralStiffnessFrom": "lcl_k",
+      "note": "Streuung des Kraftkriteriums aus der Reißspannung (Smeets 2017: 38,1/83,6 = 0,46).",
+      "measurements": [
+        {
+          "id": "lcl_last",
+          "property": "failureLoad",
+          "value": 295,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "unit": "N",
+          "loading": "Zug längs (Femur–Außenband–Fibula)",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 8,
+          "sourceId": "laprade2005",
+          "note": "Streuung im Abstract nicht angegeben"
+        },
+        {
+          "id": "lcl_k",
+          "property": "structuralStiffness",
+          "value": 33.5,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "unit": "N/mm",
+          "loading": "Zug längs",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 8,
+          "sourceId": "laprade2005",
+          "note": "im Abstract „N/m“ — Einheit offensichtlich N/mm"
+        },
+        {
+          "id": "lcl_E",
+          "property": "E",
+          "value": 289.0,
+          "sd": 159.7,
+          "min": 0,
+          "max": 0,
+          "unit": "MPa",
+          "loading": "Zug längs, Probe",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 11,
+          "sourceId": "smeets2017",
+          "note": ""
+        },
+        {
+          "id": "lcl_uts",
+          "property": "failureStress",
+          "value": 83.6,
+          "sd": 38.1,
+          "min": 0,
+          "max": 0,
+          "unit": "MPa",
+          "loading": "Zug längs, Probe",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 11,
+          "sourceId": "smeets2017",
+          "note": ""
+        },
+        {
+          "id": "lcl_eps",
+          "property": "failureStrain",
+          "value": 0.41,
+          "sd": 0.099,
+          "min": 0,
+          "max": 0,
+          "unit": "1",
+          "loading": "Zug längs, Probe",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 11,
+          "sourceId": "smeets2017",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "band_atfl",
+      "name": "Lig. talofibulare anterius",
+      "evidence": "human",
+      "description": "Schwächstes und am häufigsten verletztes Band des Sprunggelenks (Supinationstrauma).",
+      "density_g_cm3": 0,
+      "densitySourceId": "",
+      "stiffnessFrom": "",
+      "failureStrainFrom": "",
+      "failureStressFrom": "",
+      "failureLoadFrom": "atfl_last",
+      "structuralStiffnessFrom": "atfl_k",
+      "note": "Bruchlast und Steifigkeit aus derselben Studie.",
+      "measurements": [
+        {
+          "id": "atfl_last",
+          "property": "failureLoad",
+          "value": 154.0,
+          "sd": 63.7,
+          "min": 0,
+          "max": 0,
+          "unit": "N",
+          "loading": "intaktes ATFL, Zug bis zum Versagen",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 0,
+          "sourceId": "viens2014",
+          "note": "Attarian 1985: niedrigste Bruchlast der Sprunggelenkbänder (139 N, Sekundärangabe); Chapman 2019: 263,6 N (95-%-KI ±164,3)"
+        },
+        {
+          "id": "atfl_k",
+          "property": "structuralStiffness",
+          "value": 14.5,
+          "sd": 4.4,
+          "min": 0,
+          "max": 0,
+          "unit": "N/mm",
+          "loading": "intaktes ATFL",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 0,
+          "sourceId": "viens2014",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "band_cfl",
+      "name": "Lig. calcaneofibulare",
+      "evidence": "human",
+      "description": "Spannt sich bei Inversion und Dorsalextension; reißt meist nach dem ATFL.",
+      "density_g_cm3": 0,
+      "densitySourceId": "",
+      "stiffnessFrom": "",
+      "failureStrainFrom": "",
+      "failureStressFrom": "",
+      "failureLoadFrom": "cfl_last",
+      "structuralStiffnessFrom": "cfl_k",
+      "note": "Alte Spender (im Mittel 79,8 J.) — für Junge eher zu schwach (Annahme).",
+      "measurements": [
+        {
+          "id": "cfl_last",
+          "property": "failureLoad",
+          "value": 320.4,
+          "sd": 122.0,
+          "min": 0,
+          "max": 0,
+          "unit": "N",
+          "loading": "Zug längs, 200 mm/min, Spender 65–88 J.",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 18,
+          "sourceId": "michels2022",
+          "note": "Chapman 2019: 367,8 N (95-%-KI ±79,8), 100 %/s"
+        },
+        {
+          "id": "cfl_k",
+          "property": "structuralStiffness",
+          "value": 55.8,
+          "sd": 23.0,
+          "min": 0,
+          "max": 0,
+          "unit": "N/mm",
+          "loading": "Zug längs, 200 mm/min",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 18,
+          "sourceId": "michels2022",
+          "note": ""
+        }
+      ]
+    },
+    {
+      "id": "band_deltoid",
+      "name": "Lig. deltoideum",
+      "evidence": "human_eingeschraenkt",
+      "description": "Mediales Bandsystem des Sprunggelenks; stärkstes Band dort, reißt selten vollständig.",
+      "density_g_cm3": 0,
+      "densitySourceId": "",
+      "stiffnessFrom": "",
+      "failureStrainFrom": "",
+      "failureStressFrom": "",
+      "failureLoadFrom": "delt_last",
+      "structuralStiffnessFrom": "",
+      "note": "Ohne Steifigkeit — kein Kraftkriterium.",
+      "measurements": [
+        {
+          "id": "delt_last",
+          "property": "failureLoad",
+          "value": 714,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "unit": "N",
+          "loading": "tiefes Deltaband, schneller Zug bis zum Versagen",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 0,
+          "sourceId": "attarian1985",
+          "note": "Zahl nach einer Sekundärquelle (Taylor & Francis Knowledge), im Abstract nur „höchste Bruchlast“; Siegler 1988: Pars tibiotalaris posterior und tibiospring am stärksten"
+        }
+      ]
+    },
+    {
+      "id": "band_iliofemoral",
+      "name": "Lig. iliofemorale",
+      "evidence": "human",
+      "description": "Y-Band vor dem Hüftgelenk; stärkstes Band des Körpers, hemmt Streckung und Außendrehung.",
+      "density_g_cm3": 0,
+      "densitySourceId": "",
+      "stiffnessFrom": "",
+      "failureStrainFrom": "ilio_eps",
+      "failureStressFrom": "ilio_uts",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
+      "note": "Ohne Steifigkeit — kein Kraftkriterium.",
+      "measurements": [
+        {
+          "id": "ilio_uts",
+          "property": "failureStress",
+          "value": 10.0,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "unit": "MPa",
+          "loading": "Zug längs, Spender 14–93 J.",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 0,
+          "sourceId": "schleifenbaum2016",
+          "note": "Lig. ischiofemorale 7,7, pubofemorale 6,5 MPa; Querschnitt 53,5 ± 15,1 mm² (PLoS One 2016, Spender 83,7 J.)"
+        },
+        {
+          "id": "ilio_eps",
+          "property": "failureStrain",
+          "value": 0.845,
+          "sd": 0,
+          "min": 0,
+          "max": 0,
+          "unit": "1",
+          "loading": "Zug längs, Spender 14–93 J.",
+          "strainRate_per_s": 0,
+          "direction": "längs",
+          "species": "human",
+          "n": 0,
+          "sourceId": "schleifenbaum2016",
+          "note": ""
+        }
+      ]
     },
     {
       "id": "band",
@@ -2031,7 +2567,9 @@
       "stiffnessFrom": "",
       "failureStrainFrom": "",
       "failureStressFrom": "band_uts",
-      "note": "Werte des vorderen Kreuzbands, für alle schematischen Bänder übernommen (Annahme). Reißspannung aus Bruchlast und kleinster Querschnittsfläche berechnet; Dehnung und Modul nicht übernommen (Länge nicht angegeben).",
+      "failureLoadFrom": "",
+      "structuralStiffnessFrom": "",
+      "note": "Rückfall für Bänder ohne eigenen Eintrag: Werte des vorderen Kreuzbands (Annahme).",
       "measurements": [
         {
           "id": "band_uts",
@@ -2053,6 +2591,62 @@
     }
   ],
   "mapping": [
+    {
+      "tissueId": "band_vkb",
+      "layer": "ligament",
+      "meshes": [
+        "anterior cruciate ligament$"
+      ]
+    },
+    {
+      "tissueId": "band_hkb",
+      "layer": "ligament",
+      "meshes": [
+        "posterior cruciate ligament$"
+      ]
+    },
+    {
+      "tissueId": "band_innenband_knie",
+      "layer": "ligament",
+      "meshes": [
+        "tibial collateral ligament$"
+      ]
+    },
+    {
+      "tissueId": "band_aussenband_knie",
+      "layer": "ligament",
+      "meshes": [
+        "fibular collateral ligament$"
+      ]
+    },
+    {
+      "tissueId": "band_atfl",
+      "layer": "ligament",
+      "meshes": [
+        "anterior talofibular ligament$"
+      ]
+    },
+    {
+      "tissueId": "band_cfl",
+      "layer": "ligament",
+      "meshes": [
+        "calcaneofibular ligament$"
+      ]
+    },
+    {
+      "tissueId": "band_deltoid",
+      "layer": "ligament",
+      "meshes": [
+        "deltoid ligament$"
+      ]
+    },
+    {
+      "tissueId": "band_iliofemoral",
+      "layer": "ligament",
+      "meshes": [
+        "iliofemoral ligament$"
+      ]
+    },
     {
       "tissueId": "band",
       "layer": "ligament",
@@ -2352,6 +2946,60 @@
       "id": "chandrashekar2006",
       "citation": "Chandrashekar N et al. Sex-based differences in the tensile properties of the human anterior cruciate ligament. J Biomech. 2006;39(16):2943-2950 (Werte nach dem Kongressbeitrag ISB 2005, Tab. 1).",
       "url": "https://media.isbweb.org/images/conf/2005/abstracts/0428.pdf",
+      "note": ""
+    },
+    {
+      "id": "race1994",
+      "citation": "Race A, Amis AA. The mechanical properties of the two bundles of the human posterior cruciate ligament. J Biomech. 1994;27(1):13–24.",
+      "url": "https://doi.org/10.1016/0021-9290(94)90028-0",
+      "note": "Zahlen nach der Übersicht Amis AA, Bull AMJ, Gupte CM, Hijazi I, Race A, Robinson JR. Biomechanics of the PCL and related structures. Knee Surg Sports Traumatol Arthrosc. 2003;11:271–281."
+    },
+    {
+      "id": "levy2021",
+      "citation": "Levy BA, Piepenbrink M, Stuart MJ, Wijdicks CA. Posterior cruciate ligament reconstruction with independent suture tape reinforcement: an in vitro biomechanical full construct study. Orthop J Sports Med. 2021;9(2):2325967120981875.",
+      "url": "https://doi.org/10.1177/2325967120981875",
+      "note": "Steifigkeit des nativen HKB aus dem eigenen Vorversuch (10 Leichenknie)."
+    },
+    {
+      "id": "wijdicks2010",
+      "citation": "Wijdicks CA et al. Structural properties of the primary medial knee ligaments. Am J Sports Med. 2010;38(8):1638–1646.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/20675650/",
+      "note": ""
+    },
+    {
+      "id": "smeets2017",
+      "citation": "Smeets K, Slane J, Scheys L, Claes S, Bellemans J. Mechanical analysis of extra-articular knee ligaments. Part one: native knee ligaments. Knee. 2017;24(5):949–956.",
+      "url": "https://doi.org/10.1016/j.knee.2017.07.013",
+      "note": ""
+    },
+    {
+      "id": "laprade2005",
+      "citation": "LaPrade RF, Bollom TS, Wentorf FA, Wills NJ, Meister K. Mechanical properties of the posterolateral structures of the knee. Am J Sports Med. 2005;33(9):1386–1391.",
+      "url": "https://doi.org/10.1177/0363546504274143",
+      "note": ""
+    },
+    {
+      "id": "viens2014",
+      "citation": "Viens NA et al. Anterior talofibular ligament ruptures, part 1: biomechanical comparison of augmented Broström repair techniques with the intact anterior talofibular ligament. Am J Sports Med. 2014;42(2):405–411.",
+      "url": "https://doi.org/10.1177/0363546513510141",
+      "note": ""
+    },
+    {
+      "id": "michels2022",
+      "citation": "Michels F, Taylan O, Stockmans F, Vereecke E, Scheys L, Matricali G. The different subtalar ligaments show significant differences in their mechanical properties. Foot Ankle Surg. 2022;28(7):1014–1020.",
+      "url": "https://lirias.kuleuven.be/3688798",
+      "note": ""
+    },
+    {
+      "id": "attarian1985",
+      "citation": "Attarian DE, McCrackin HJ, DeVito DP, McElhaney JH, Garrett WE. Biomechanical characteristics of human ankle ligaments. Foot Ankle. 1985;6(2):54–58.",
+      "url": "https://doi.org/10.1177/107110078500600202",
+      "note": "Zahlenwerte nach Sekundärquelle: https://taylorandfrancis.com/knowledge/Medicine_and_healthcare/Anatomy/Anterior_talofibular_ligament"
+    },
+    {
+      "id": "schleifenbaum2016",
+      "citation": "Schleifenbaum S et al. Tensile properties of the hip joint ligaments are largely variable and age-dependent – an in-vitro analysis in an age range of 14–93 years. J Biomech. 2016;49(14):3437–3443.",
+      "url": "",
       "note": ""
     }
   ]

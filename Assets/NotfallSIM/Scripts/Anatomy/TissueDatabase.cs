@@ -13,9 +13,10 @@ namespace NotfallSIM.Anatomy
     {
         public string id;
         public string property;       // E, shearModulus, failureStress, failureStrain, failureStretch, yieldStress, yieldStrain,
-                                      // failureStressCompression, failureStrainCompression
+                                      // failureStressCompression, failureStrainCompression; Bänder als Ganzes: failureLoad (N),
+                                      // structuralStiffness (N/mm, linearer Bereich der Kraft-Verlängerungs-Kurve)
         public float value, sd, min, max;
-        public string unit;           // Pa, kPa, MPa, GPa oder 1 (Bruchteil)
+        public string unit;           // Pa, kPa, MPa, GPa, 1 (Bruchteil), N oder N/mm
         public string loading;        // Versuchsart, Probe
         public float strainRate_per_s;
         public string direction;
@@ -32,6 +33,9 @@ namespace NotfallSIM.Anatomy
         public float density_g_cm3;
         public string densitySourceId;
         public string stiffnessFrom, failureStrainFrom, failureStressFrom; // Messung, die als repräsentativer Wert dient
+        /// <summary>Nur Bänder: Bruchlast und Steifigkeit des ganzen Bandes (Knochen–Band–Knochen), Kraftkriterium.</summary>
+        [System.Runtime.Serialization.OptionalField] public string failureLoadFrom;
+        [System.Runtime.Serialization.OptionalField] public string structuralStiffnessFrom;
         public string note;
         public TissueMeasurement[] measurements;
     }
@@ -156,6 +160,28 @@ namespace NotfallSIM.Anatomy
             return double.IsNaN(v) ? 0 : v;
         }
 
+        /// <summary>Bruchlast des ganzen Bandes in N (0 = unbekannt).</summary>
+        public static double FailureLoad_N(TissueEntry t)
+        {
+            var m = Measurement(t, t?.failureLoadFrom);
+            return m != null && m.unit == "N" ? m.value : 0;
+        }
+
+        /// <summary>Standardabweichung der Bruchlast in N (0 = nicht angegeben).</summary>
+        public static double FailureLoadSd_N(TissueEntry t)
+        {
+            var m = Measurement(t, t?.failureLoadFrom);
+            return m != null && m.unit == "N" ? m.sd : 0;
+        }
+
+        /// <summary>Steifigkeit des ganzen Bandes im linearen Bereich in N/m (0 = unbekannt).</summary>
+        public static double StructuralStiffness_N_per_m(TissueEntry t)
+        {
+            var m = Measurement(t, t?.structuralStiffnessFrom);
+            if (m == null) return 0;
+            return m.unit == "N/mm" ? m.value * 1000 : m.unit == "N/m" ? m.value : 0;
+        }
+
         // deutsches Dezimalkomma ohne Abhängigkeit von installierten Kulturdaten (IL2CPP, invariant globalization)
         static string Num(double v, string format) => v.ToString(format, CultureInfo.InvariantCulture).Replace('.', ',');
 
@@ -196,6 +222,7 @@ namespace NotfallSIM.Anatomy
                 parts.Add(s);
             }
             else if (FailureStress_Pa(t) > 0) parts.Add("Festigkeit ≈ " + FormatPa(FailureStress_Pa(t)) + Rate(sm));
+            if (FailureLoad_N(t) > 0) parts.Add("reißt bei ≈ " + Num(FailureLoad_N(t), "0") + " N");
             string tag = t.evidence == "tierdaten" ? " [Tierdaten]" : t.evidence == "human_eingeschraenkt" ? " [eingeschränkt belegt]" : "";
             if (parts.Count == 0) return t.name + ": keine belegten Werte";
             return t.name + ": " + string.Join(" · ", parts) + tag;

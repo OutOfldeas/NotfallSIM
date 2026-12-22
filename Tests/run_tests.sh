@@ -50,6 +50,7 @@ mcs -nologo -warnaserror- \
     $SCRIPTS/Crash/JointRange.cs \
     $SCRIPTS/Crash/SoftImpact.cs \
     $SCRIPTS/Crash/MeshPick.cs \
+    $SCRIPTS/Crash/Ligaments.cs \
     Tests/NotfallSimTests.cs
 
 mono "$OUT/tests.exe" Assets/StreamingAssets/NotfallSIM

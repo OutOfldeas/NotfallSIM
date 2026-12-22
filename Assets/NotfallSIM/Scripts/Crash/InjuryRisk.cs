@@ -45,6 +45,9 @@ namespace NotfallSIM.Crash
         public double onsetMin_s, onsetMax_s;
         public string conditionMetric;    // optional, z. B. "Abdomen.lateral" (−1 links … +1 rechts)
         public double conditionMin, conditionMax;
+        /// <summary>Optional: Verknüpfung entfällt, wenn diese Messgröße gemessen wurde (Ersatzkriterium, z. B. Kniewinkel nur
+        /// ohne Bandkraft — sonst zählte dasselbe Ereignis zweimal).</summary>
+        [System.Runtime.Serialization.OptionalField] public string unlessMetric;
     }
 
     [Serializable]
@@ -261,6 +264,7 @@ namespace NotfallSIM.Crash
             foreach (var l in risk.injuries)
             {
                 if (!metricP.TryGetValue(l.metric, out double p)) continue;
+                if (!string.IsNullOrEmpty(l.unlessMetric) && values.ContainsKey(l.unlessMetric)) continue;
                 if (!string.IsNullOrEmpty(l.conditionMetric))
                 {
                     if (!values.TryGetValue(l.conditionMetric, out double c) || c < l.conditionMin || c > l.conditionMax) continue;
