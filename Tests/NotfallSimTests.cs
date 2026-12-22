@@ -1424,6 +1424,17 @@ static class Tests
             Check(data.Meshes.First(m => m.Info.name == en + " calcaneus").Info.segment == iF && data.Meshes.First(m => m.Info.name == en + " talus").Info.segment == iF, side + ": Fußwurzel am Fuß");
             Check(data.Meshes.First(m => m.Info.name == en + " tibia").Info.segment == iUS && data.Meshes.First(m => m.Info.name == en + " radius").Info.segment == iUA, side + ": Tibia, Radius bleiben");
             Check(data.Meshes.First(m => m.Info.name == en + " scaphoid").Info.segment == iH, side + ": Handwurzel an der Hand");
+            // Schematische Bänder: jedes verbindet die beiden Segmente seines Gelenks und gehört zur Ebene „ligament“
+            foreach (var lig in new[] { ("tibial collateral ligament", "Oberschenkel", "Unterschenkel"), ("anterior cruciate ligament", "Oberschenkel", "Unterschenkel"),
+                                        ("anterior talofibular ligament", "Unterschenkel", "Fuß"), ("calcaneofibular ligament", "Unterschenkel", "Fuß"), ("iliofemoral ligament", "Becken", "Oberschenkel") })
+            {
+                var m = data.Meshes.FirstOrDefault(x => x.Info.name == en + " " + lig.Item1);
+                Check(m != null && m.Info.layer == "ligament" && m.Bones != null, side + ": Band " + lig.Item1);
+                int a = data.SegmentIndex(lig.Item2 == "Becken" ? "Becken" : lig.Item2 + " " + side), b = data.SegmentIndex(lig.Item3 + " " + side);
+                var used = new HashSet<int>();
+                for (int v = 0; v < m.Bones.Length / 2; v++) used.Add(SkinMarks.DominantSegment(m.Bones, m.Weight0, v));
+                Check(used.SetEquals(new[] { a, b }), side + ": " + lig.Item1 + " verbindet " + lig.Item2 + " und " + lig.Item3);
+            }
         }
     }
 

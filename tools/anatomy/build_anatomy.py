@@ -13,7 +13,7 @@ Schritte:
  6. Nerven und Extremitätengefäße, die BodyParts3D nicht enthält, als Röhren entlang der Knochen (schematisch)
  7. Alles in Unity-Koordinaten: Meter, y oben, z vorn (anterior), x = rechte Körperseite; Ursprung Hüftgelenkmitte
  8. Danach, in dieser Reihenfolge: Haut in A-Pose (tools/anatomy/apose_skin.py), Halssegment (tools/anatomy/add_neck.py), Hand
-    und Fuß (tools/anatomy/add_hands_feet.py) — alle arbeiten auf der fertigen body.bin; dieses Skript kennt weder Hals noch
+    und Fuß (tools/anatomy/add_hands_feet.py), Bänder (tools/anatomy/add_ligaments.py) — alle arbeiten auf der fertigen body.bin; dieses Skript kennt weder Hals noch
     Hand/Fuß (Kopf ab C7/T1, Hand am Unterarm, Fuß am Unterschenkel)
 
 Aufruf:  python3 tools/anatomy/build_anatomy.py --bp3d /pfad/zu/BodyParts3D/assets/BodyParts3D_data

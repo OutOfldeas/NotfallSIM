@@ -293,6 +293,70 @@
         "^left scapula$"
       ],
       "note": "Schulter"
+    },
+    {
+      "injuryId": "kniebandverletzung_rechts",
+      "meshes": [
+        "^right (tibial|fibular) collateral ligament$",
+        "^right (anterior|posterior) cruciate ligament$"
+      ],
+      "note": "Kapsel-Band-Apparat Knie (schematische Bänder)"
+    },
+    {
+      "injuryId": "aussenbandruptur_osg_rechts",
+      "meshes": [
+        "^right anterior talofibular ligament$",
+        "^right calcaneofibular ligament$"
+      ],
+      "note": "Außenband OSG (schematisch)"
+    },
+    {
+      "injuryId": "hueftluxation_hinten_rechts",
+      "meshes": [
+        "^right femur$",
+        "^right iliofemoral ligament$"
+      ],
+      "note": "Femurkopf, Kapsel (schematisch)"
+    },
+    {
+      "injuryId": "hueftluxationsfraktur_rechts",
+      "meshes": [
+        "^right hip bone$",
+        "^right femur$"
+      ],
+      "note": "Pfannenrand, Femurkopf"
+    },
+    {
+      "injuryId": "kniebandverletzung_links",
+      "meshes": [
+        "^left (tibial|fibular) collateral ligament$",
+        "^left (anterior|posterior) cruciate ligament$"
+      ],
+      "note": "Kapsel-Band-Apparat Knie (schematische Bänder)"
+    },
+    {
+      "injuryId": "aussenbandruptur_osg_links",
+      "meshes": [
+        "^left anterior talofibular ligament$",
+        "^left calcaneofibular ligament$"
+      ],
+      "note": "Außenband OSG (schematisch)"
+    },
+    {
+      "injuryId": "hueftluxation_hinten_links",
+      "meshes": [
+        "^left femur$",
+        "^left iliofemoral ligament$"
+      ],
+      "note": "Femurkopf, Kapsel (schematisch)"
+    },
+    {
+      "injuryId": "hueftluxationsfraktur_links",
+      "meshes": [
+        "^left hip bone$",
+        "^left femur$"
+      ],
+      "note": "Pfannenrand, Femurkopf"
     }
   ]
 }

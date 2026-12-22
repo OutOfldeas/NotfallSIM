@@ -2020,9 +2020,44 @@
       "failureStressFrom": "",
       "note": "Nicht recherchiert.",
       "measurements": []
+    },
+    {
+      "id": "band",
+      "name": "Band (Ligament)",
+      "evidence": "human_eingeschraenkt",
+      "description": "Straffes kollagenes Bindegewebe zwischen Knochen; J-förmige Kennlinie, reißt bei wenigen Kilonewton (vorderes Kreuzband junger Erwachsener 1,3–1,8 kN).",
+      "density_g_cm3": 0,
+      "densitySourceId": "",
+      "stiffnessFrom": "",
+      "failureStrainFrom": "",
+      "failureStressFrom": "band_uts",
+      "note": "Werte des vorderen Kreuzbands, für alle schematischen Bänder übernommen (Annahme). Reißspannung aus Bruchlast und kleinster Querschnittsfläche berechnet; Dehnung und Modul nicht übernommen (Länge nicht angegeben).",
+      "measurements": [
+        {
+          "id": "band_uts",
+          "property": "failureStress",
+          "value": 24.8,
+          "sd": 4.0,
+          "min": 0,
+          "max": 0,
+          "unit": "MPa",
+          "loading": "Zug längs (Femur–VKB–Tibia), 100 %/s",
+          "strainRate_per_s": 1.0,
+          "direction": "längs",
+          "species": "human",
+          "n": 8,
+          "sourceId": "chandrashekar2006",
+          "note": "Männer 36,6 ± 10,1 J.: 1810 ± 292 N / 72,9 mm²; Frauen 1272 ± 234 N / 57,3 mm² = 22,2 MPa"
+        }
+      ]
     }
   ],
   "mapping": [
+    {
+      "tissueId": "band",
+      "layer": "ligament",
+      "meshes": []
+    },
     {
       "tissueId": "rueckenmark",
       "layer": "",
@@ -2312,6 +2347,12 @@
       "citation": "Polio SR et al. Cross-platform mechanical characterization of lung tissue. PLoS One. 2018. Zitiert nach: An analytical model for estimating alveolar wall elastic moduli from lung tissue uniaxial stress-strain curves. Front Physiol. 2020;11:121. doi:10.3389/fphys.2020.00121",
       "url": "https://www.frontiersin.org/articles/10.3389/fphys.2020.00121/full",
       "note": "Schweinelunge; keine frei zugänglichen menschlichen Zugversuche gefunden."
+    },
+    {
+      "id": "chandrashekar2006",
+      "citation": "Chandrashekar N et al. Sex-based differences in the tensile properties of the human anterior cruciate ligament. J Biomech. 2006;39(16):2943-2950 (Werte nach dem Kongressbeitrag ISB 2005, Tab. 1).",
+      "url": "https://media.isbweb.org/images/conf/2005/abstracts/0428.pdf",
+      "note": ""
     }
   ]
 }

@@ -29,7 +29,7 @@ namespace NotfallSIM.Anatomy
         AnatomyRig _rig;
         Material _skin, _shorts, _xray, _highlight;
         readonly Dictionary<string, Material> _layerMats = new Dictionary<string, Material>();
-        readonly Dictionary<string, bool> _layerOn = new Dictionary<string, bool> { { "bone", true }, { "organ", true }, { "vessel", true }, { "nerve", true }, { "muscle", false } }; // Muskeln verdecken sonst die Organe
+        readonly Dictionary<string, bool> _layerOn = new Dictionary<string, bool> { { "bone", true }, { "organ", true }, { "vessel", true }, { "nerve", true }, { "muscle", false }, { "ligament", true } }; // Muskeln verdecken sonst die Organe
         readonly HashSet<AnatomyPart> _injured = new HashSet<AnatomyPart>();
         bool _xrayOn, _injuriesShown, _collidersBuilt;
         float _breathPhase;
