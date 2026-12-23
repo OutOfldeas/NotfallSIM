@@ -17,7 +17,7 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 - **Gut belegt** sind Segmentmassen (de Leva 1996), Bewegungsumfänge (Soucie 2011 u. a.), passive Momente von Hüfte, Knie,
   Sprunggelenk und LWS (Silder 2007, McGill 1994), Muskelkräfte (Harbo 2012), die meisten Gewebewerte und die Bänder
   mit Kraftkriterium.
-- Die **größten Lücken für die Physik**: Trägheit der Segmente, Steifigkeit der Gelenkanschläge jenseits des
+- Die **größten Lücken für die Physik**: Steifigkeit der Gelenkanschläge jenseits des
   Bewegungsumfangs, der Brustkorb als Feder, Lage einiger Drehpunkte (Sprunggelenk, Wirbelsäule) und die Formparameter
   vieler Risikokurven.
 
@@ -26,7 +26,7 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 | # | Annahme | Wo | Einfluss |
 |---|---|---|---|
 | 1 | Weicher Gelenkanschlag jenseits des Bewegungsumfangs: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — bestimmt alle Überdehnungswinkel, damit auch die Bandkraft der Kollateralbänder/ATFL/CFL | `RagdollBuilder.StopFrequency_rad_s`, `PassiveJointDriver` | hoch |
-| 2 | Trägheitsmomente der Segmente rechnet Unity aus den Kollidern (gleichmäßige Dichte), nicht nach de Leva (Trägheitsradien) | `RagdollBuilder` (kein `inertiaTensor`) | hoch |
+| 2 | ~~Trägheit der Segmente aus den Kollidern~~ — seit 23.12. nach de Leva 1996 (Schwerpunkt und Trägheitsradien); offen nur noch Hals (Kollider) und die Lage vorn/hinten der Rumpfschwerpunkte | `segment_inertia.json` | erledigt |
 | 3 | Brustkorb als Feder 26 kN/m, Dämpfung 520 Ns/m, Brustbein 0,45 kg, harter Anschlag 9 cm („Größenordnung, nicht validiert“) | `RagdollBuilder.ChestStiffness_N_per_m` | hoch |
 | 4 | 20 % der Schultergurtkraft drücken das Brustbein ein, Rest der Brustkorb | `CrashRig` | hoch |
 | 5 | Formparameter vieler Risikokurven (50-%-Wert belegt, Steilheit angenommen) und „didaktische“ Kurven (Thoraxdeflexion x50 55 mm, Femur, VC-Form) | `injury_risk.json` | hoch |
@@ -55,7 +55,11 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 |---|---|---|
 | Segmentmassen | de Leva 1996 — **belegt** | – |
 | Kopf/Hals-Teilung im Verhältnis des Hybrid III; bei Frauen gleiches Verhältnis | Hybrid III statt Messung am Menschen | gering |
-| Trägheit aus den Kollidern (gleichmäßige Dichte) | nicht nach de Leva | **hoch** |
+| Schwerpunkt und Trägheit | de Leva 1996, Tabelle 4 — **belegt** (seit 23.12.); Tabellenlänge mit der Körpergröße skaliert | – |
+| Kopf: Radien des Kopfes (de Leva, mit Hals gemessen) auf das Kopfsegment ohne Hals | Annahme | gering |
+| Hals: Trägheit weiter aus dem Kollider | keine Tabellenwerte | gering |
+| Rumpf: Schwerpunkthöhe nach de Leva, Lage vorn/hinten = Mitte des Hautquerschnitts; Omphalion = Hüftmitte + Länge des unteren Rumpfs | de Leva gibt nur die Höhe | gering |
+| Rumpfteile von de Leva (Xiphoid, Nabel) auf unsere Segmente (Th12/L1, L4/L5) übertragen — Schwerpunkt des Abdomens liegt deshalb an dessen oberem Ende | Massenverteilung des ganzen Rumpfs stimmt | gering |
 | Kollider: Kapselradius = Median des Hautabstands × 0,92, Boxen × 0,9; Hand/Fuß Fett × 0,3 | geometrisch angepasst, Faktoren gesetzt | mittel |
 | Schulter ohne Schlüsselbein/Schulterblatt als eigenes Segment (Schultergürtel starr am Thorax) | Vereinfachung | mittel |
 | Hand ohne Finger, Fuß ohne Vor-/Rückfuß und Zehen (starr) | Vereinfachung | gering |
@@ -151,7 +155,7 @@ Fast alles hier ist **Darstellung** bzw. Wundgeometrie; die Reißschwellen selbs
 
 ## Nächste Schritte (Vorschlag)
 
-1. **Trägheit** der Segmente nach de Leva setzen (Trägheitsradien sind dort tabelliert) — reine Datenarbeit, großer Einfluss.
+1. ~~Trägheit der Segmente nach de Leva~~ — erledigt 23.12.
 2. **Anschlagsteifigkeit**: Gelenksteifigkeit jenseits des Umfangs aus Leichenversuchen (z. B. Knie-Valgus-Moment–Winkel,
    Sprunggelenk-Inversionsmoment) — oder die Bänder als Kräfte wirken lassen und den Anschlag entschärfen.
 3. **Brustkorb**: Lobdell 1973 / Kroell 1974 im Original übernehmen (Feder, Dämpfer, Massen).

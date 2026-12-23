@@ -71,6 +71,7 @@ static class Tests
         Run("Hand und Fuß: eigene Segmente am Hand- und Sprunggelenk, Massen nach de Leva, Haut und Knochen zugeordnet", HandFootSegmentChecks);
         Run("Nachträgliche Verletzungen: Kriterien und präklinischer Blutverlust für die Rettungszeit", LateInjuryChecks);
         Run("Bänder und Gelenke: Hüftluxation (Rupp), Supinationstrauma, HWS-Distorsion (NIC)", LigamentInjuryChecks);
+        Run("Trägheit: Schwerpunkt und Trägheitsmomente der Segmente nach de Leva 1996", SegmentInertiaChecks);
         Run("Bandkraft: Kennlinie, Bruchlast je Band mit Quelle, Geometrie um die Epikondylenachse, Kniewinkel nur als Ersatz", LigamentForceChecks);
         Run("Gelenke: Bewegungsumfang mit Quellen, Grenzen ab Neutral-0, passive Momente (Silder 2007, McGill 1994)", JointRangeChecks);
         Run("Gewebe: jedes Anatomieteil zugeordnet, jede Zahl mit Quelle, Werte plausibel", TissueData);
@@ -1375,6 +1376,67 @@ static class Tests
         Check(!hipAfter.Any(x => x.Contains("verkürzt")) && hipAfter.Any(x => x.StartsWith("Nach Reposition")), "Hüfte nach Reposition: " + string.Join(" | ", hipAfter));
         Check(!shAfter.Any(x => x.Contains("Epaulette")) && shAfter.Any(x => x.StartsWith("Nach Reposition")), "Schulter nach Reposition: " + string.Join(" | ", shAfter));
         Check(defs["hueftluxation_hinten_rechts"].criteria.Any(c => c.tags.Contains(log[0].Tag)), "Kriterium Reposition Hüfte passt zum Tag der Maßnahme");
+    }
+
+    static void SegmentInertiaChecks()
+    {
+        var f = Load<SegmentInertiaFile>("segment_inertia.json");
+        var bytes = File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin"));
+        var data = AnatomyFile.Read(bytes, json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        var h = data.Header;
+        Check(Math.Abs(f.modelHeight - h.modelHeight) < 1e-4, "segment_inertia.json passt zur body.bin (Modellhöhe)");
+        Check(f.source != null && f.source.citation.Contains("de Leva"), "Quelle de Leva 1996");
+        // jedes Segment außer dem Hals (keine Tabellenwerte) hat einen Eintrag
+        foreach (var sg in h.segments)
+            Check((f.Get(sg.name) != null) == (sg.name != "Hals"), sg.name + ": Eintrag " + (f.Get(sg.name) != null));
+        foreach (var e in f.segments)
+        {
+            var t = e.axisTransverse; var l = e.axisLongitudinal;
+            double nt = Math.Sqrt(t[0] * t[0] + t[1] * t[1] + t[2] * t[2]), nl = Math.Sqrt(l[0] * l[0] + l[1] * l[1] + l[2] * l[2]);
+            Check(Math.Abs(nt - 1) < 1e-3 && Math.Abs(nl - 1) < 1e-3 && Math.Abs(t[0] * l[0] + t[1] * l[1] + t[2] * l[2]) < 1e-3, e.segment + ": Achsen orthonormal");
+            Check(e.male.radiusLongitudinal > 0 && e.female.radiusTransverse > 0, e.segment + ": Radien");
+        }
+        // Zahlenprobe gegen die Tabelle: Oberschenkel Mann 73 kg, 1,741 m → m = 0,1416·73 kg, r = 0,329·422,2 mm
+        double sc = 1.741 / f.modelHeight;
+        var th = f.Get("Oberschenkel rechts");
+        double m = 0.1416 * 73, Iref = m * Math.Pow(0.329 * 0.4222, 2);
+        var p = SegmentInertia.Principal(th, true, m, sc);
+        Check(Math.Abs(p[0] / Iref - 1) < 0.01 && Math.Abs(p[2] / Iref - 1) < 0.01, $"Oberschenkel quer {p[0]:0.000} kg·m² (Tabelle {Iref:0.000})");
+        Check(Math.Abs(p[1] / (m * Math.Pow(0.149 * 0.4222, 2)) - 1) < 0.01, "Oberschenkel längs");
+        // Schwerpunkt Oberschenkel bei 40,95 % von der Hüfte zum Knie
+        var ts = h.segments[data.SegmentIndex("Oberschenkel rechts")];
+        double fr = (th.male.com[1] - ts.joint[1]) / (ts.end[1] - ts.joint[1]);
+        Check(Math.Abs(fr - 0.4095) < 0.002, $"Schwerpunkt Oberschenkel bei {fr:P1}");
+        // Kopf: Schwerpunkt über den Kopfgelenken und vor ihnen; Fuß: vor und unter dem Sprunggelenk
+        var hd = f.Get("Kopf"); var hs = h.segments[data.SegmentIndex("Kopf")];
+        Check(hd.male.com[1] > hs.joint[1] + 0.01 && hd.male.com[2] > hs.joint[2], "Kopfschwerpunkt über und vor C0/C1");
+        var ft = f.Get("Fuß rechts"); var fs = h.segments[data.SegmentIndex("Fuß rechts")];
+        Check(ft.male.com[1] < fs.joint[1] && ft.male.com[2] > fs.joint[2] + 0.02, "Fußschwerpunkt vor und unter dem Sprunggelenk");
+        // Fuß: Längsachse nach vorn (Ferse → Zehe), Trägheit um die Längsachse am kleinsten
+        var pf = SegmentInertia.Principal(ft, true, 1, 1);
+        Check(ft.axisLongitudinal[2] > 0.9 && pf[1] < pf[0] && pf[1] < pf[2], "Fuß: Längsachse nach vorn, längs am kleinsten");
+        // Becken breiter als tief: um die sagittale Achse größer als um die Querachse (Zuordnung der Achsen)
+        var pb = SegmentInertia.Principal(f.Get("Becken"), true, 1, 1);
+        Check(pb[2] > pb[0], "Becken: sagittal > quer");
+        Check(Math.Abs(SegmentInertia.AboutAxis(f.Get("Becken"), true, 1, 1, new double[] { 1, 0, 0 }) - pb[0]) < 1e-9, "Trägheit um die Querachse");
+        // Körperschwerpunkt im Stand bei 54–58 % der Körperhöhe (Erwachsene ca. 55–56 %)
+        foreach (var male in new[] { true, false })
+        {
+            double tot = 0, y = 0;
+            foreach (var sg in h.segments)
+            {
+                double ms = male ? sg.massMale : sg.massFemale;
+                var e = f.Get(sg.name);
+                double cy = e != null ? (male ? e.male : e.female).com[1] : (sg.joint[1] + sg.end[1]) / 2;
+                tot += ms; y += ms * cy;
+            }
+            double rel = (y / tot - h.floorY) / h.modelHeight;
+            Check(rel > 0.53 && rel < 0.58, $"Körperschwerpunkt {(male ? "Mann" : "Frau")} bei {rel:P1} der Höhe");
+        }
     }
 
     static void LigamentForceChecks()

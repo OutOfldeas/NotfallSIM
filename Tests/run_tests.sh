@@ -51,6 +51,7 @@ mcs -nologo -warnaserror- \
     $SCRIPTS/Crash/SoftImpact.cs \
     $SCRIPTS/Crash/MeshPick.cs \
     $SCRIPTS/Crash/Ligaments.cs \
+    $SCRIPTS/Crash/SegmentInertia.cs \
     Tests/NotfallSimTests.cs
 
 mono "$OUT/tests.exe" Assets/StreamingAssets/NotfallSIM

@@ -268,6 +268,9 @@ namespace NotfallSIM.Crash
             rd.HandTipRight = bones[fr].TransformPoint((AnatomyBuilder.V(h.segments[fr].end) - AnatomyBuilder.V(h.segments[fr].joint)) * k);
             rd.HandTipLeft = bones[fl].TransformPoint((AnatomyBuilder.V(h.segments[fl].end) - AnatomyBuilder.V(h.segments[fl].joint)) * k);
 
+            // Schwerpunkt und Trägheit nach de Leva 1996 (vor den Gelenken: die Steifigkeit der Anschläge hängt davon ab)
+            ApplyInertia(data, rbs, k, male);
+
             // Gelenke: Anker am Segmentursprung, Beugeachse = Querachse des Körpers. Grenzen aus dem Bewegungsumfang
             // (joint_ranges.json) ab der anatomischen Stellung beim Anlegen; ohne Datei die festen Werte unten
             var ranges = LoadJointRanges();
@@ -356,6 +359,54 @@ namespace NotfallSIM.Crash
             rd.Passive = PassiveJointDriver.Create(rd, ranges);
             AddLigaments(rd, data, rbs, k);
             return rd;
+        }
+
+        static SegmentInertiaFile _inertia; static bool _inertiaTried;
+
+        /// <summary>
+        /// Schwerpunkt und Hauptträgheitsmomente je Segment aus segment_inertia.json (de Leva 1996, Tabelle 4) statt aus den
+        /// Kollidern (gleichmäßige Dichte). Segmente ohne Eintrag (Hals) behalten die Werte aus dem Kollider.
+        /// Segmentrahmen = Modellachsen in Ruhelage, Ursprung am Gelenk.
+        /// </summary>
+        static void ApplyInertia(AnatomyData data, Rigidbody[] rbs, float k, bool male)
+        {
+            if (!_inertiaTried)
+            {
+                _inertiaTried = true;
+                string path = System.IO.Path.Combine(Data.InjuryDatabase.Root, "segment_inertia.json");
+                try { if (System.IO.File.Exists(path)) _inertia = JsonUtility.FromJson<SegmentInertiaFile>(System.IO.File.ReadAllText(path)); }
+                catch (System.Exception e) { Debug.LogWarning("[Ragdoll] segment_inertia.json nicht lesbar: " + e.Message); }
+            }
+            if (_inertia == null) { Debug.Log("[Ragdoll] keine segment_inertia.json — Trägheit aus den Kollidern"); return; }
+            var h = data.Header;
+            var log = new System.Text.StringBuilder("[Ragdoll] Trägheit nach de Leva (kg·m², quer/längs/sagittal): ");
+            for (int i = 0; i < rbs.Length; i++)
+            {
+                var e = _inertia.Get(h.segments[i].name);
+                if (e == null || rbs[i] == null) continue;
+                var rb = rbs[i];
+                var sx = male ? e.male : e.female;
+                var p = SegmentInertia.Principal(e, male, rb.mass, k);
+                Vector3 trv = AnatomyBuilder.V(e.axisTransverse), lon = AnatomyBuilder.V(e.axisLongitudinal);
+                Vector3 sag = Vector3.Cross(trv, lon);
+                rb.centerOfMass = (AnatomyBuilder.V(sx.com) - AnatomyBuilder.V(h.segments[i].joint)) * k;
+                rb.inertiaTensorRotation = Quaternion.LookRotation(sag, lon);   // lokal x = quer, y = längs, z = sagittal
+                rb.inertiaTensor = new Vector3((float)p[0], (float)p[1], (float)p[2]);
+                log.Append($"{h.segments[i].name} {p[0]:0.0000}/{p[1]:0.0000}/{p[2]:0.0000}; ");
+            }
+            Debug.Log(log.ToString());
+        }
+
+        /// <summary>Trägheitsmoment des Körpers um eine Achse (Welt) durch einen Punkt (Welt): Schwerpunktsanteil + Steiner.</summary>
+        static float InertiaAbout(Rigidbody rb, Vector3 axisW, Vector3 pointW)
+        {
+            Vector3 a = axisW.normalized;
+            Vector3 v = Quaternion.Inverse(rb.rotation * rb.inertiaTensorRotation) * a;
+            Vector3 I = rb.inertiaTensor;
+            float own = I.x * v.x * v.x + I.y * v.y * v.y + I.z * v.z * v.z;
+            Vector3 r = rb.worldCenterOfMass - pointW;
+            float dPerp2 = (r - Vector3.Dot(r, a) * a).sqrMagnitude;
+            return own + rb.mass * dPerp2;
         }
 
         static LigamentGeometryFile _ligGeo; static bool _ligTried;
@@ -662,10 +713,10 @@ namespace NotfallSIM.Crash
             j.angularZLimit = new SoftJointLimit { limit = swingZ };
             // Weicher Anschlag: Bänder und Kapsel bremsen am Ende des Bewegungsumfangs, sie halten nicht starr. Der starre
             // Anschlag stoppte z. B. den Kopf beim Seitenaufprall in einem Rechenschritt (Halskraft 147 kN, 2 700 g, HIC
-            // 11 500 ohne jeden Kopfkontakt). Steifigkeit aus der Trägheit des Segments um das Gelenk: Eigenfrequenz des
-            // Anschlags 100 rad/s (16 Hz), Dämpfungsgrad 0,5 — Annahme, nicht gemessen.
-            float d = (child.worldCenterOfMass - worldAnchor).magnitude;
-            float inertia = child.mass * (d * d + 0.01f);
+            // 11 500 ohne jeden Kopfkontakt). Steifigkeit aus der Trägheit des Segments um die Beugeachse durch das Gelenk
+            // (de Leva + Steiner; vorher Näherung m·(d² + 0,01 m²)): Eigenfrequenz des Anschlags 100 rad/s (16 Hz),
+            // Dämpfungsgrad 0,5 — Annahme, nicht gemessen.
+            float inertia = InertiaAbout(child, axisW, worldAnchor);
             float kStop = Mathf.Max(30f, inertia * StopFrequency_rad_s * StopFrequency_rad_s), cStop = inertia * StopFrequency_rad_s;
             j.angularXLimitSpring = new SoftJointLimitSpring { spring = kStop, damper = cStop };
             j.angularYZLimitSpring = new SoftJointLimitSpring { spring = kStop, damper = cStop };
