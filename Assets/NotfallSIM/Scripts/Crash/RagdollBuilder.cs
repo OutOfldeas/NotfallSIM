@@ -644,16 +644,21 @@ namespace NotfallSIM.Crash
         }
 
         /// <summary>
-        /// Schultergürtel gibt nach: Schlüsselbein und Schulterblatt weichen aus, das Kugelgelenk hängt nicht starr am Brustkorb. Seitliche
-        /// Anpralle auf die Schulter ergaben 40–64 mm Weg bei Kräften ab 4,3 kN (Lebarbé 2017, Leichen, 14 m/s) — hier 80 kN/m und 300 Ns/m
-        /// (Annahme in dieser Größenordnung), ab 5 cm liegt der Oberarm am Brustkorb an (<see cref="PassiveJointDriver"/>). Starr übertrug
-        /// das Gelenk beim Seitenaufprall 19 kN von der Tür auf den Rumpf, und der Kopf schlug auf einen unnachgiebigen Arm (HIC 1550).
+        /// Schultergürtel gibt nach: Schlüsselbein und Schulterblatt weichen aus, das Kugelgelenk hängt nicht starr am Brustkorb. Leichen
+        /// seitlich gegen eine ungepolsterte Wand (Koh, Cavanaugh, Zhu 2001): 3,3 kN bei 6,7 m/s und 5,5 kN bei 9 m/s an der Schulter, der
+        /// Abstand von BWK 1 zur Wand nahm 88–154 mm ab — nach Abzug der Weichteile rund 60 kN/m. Dämpfung 300 Ns/m und Anschlag bei 12 cm
+        /// (<see cref="PassiveJointDriver"/>) sind Annahmen. Weiter unten liegt der Oberarm an den Rippen an
+        /// (<see cref="SoftContact.RegisterNeighbour"/>, im Umkreis <see cref="ShoulderZone_m"/> trägt das Gelenk). Starr übertrug das Gelenk
+        /// beim Seitenaufprall 19 kN von der Tür auf den Rumpf, und der Kopf schlug auf einen unnachgiebigen Arm (HIC 1550).
         /// </summary>
-        public const float ShoulderStiffness_N_m = 80000, ShoulderDamping_Ns_m = 300, ShoulderTravel_m = 0.05f, ShoulderStop_N_m = 400000;
+        public const float ShoulderStiffness_N_m = 60000, ShoulderDamping_Ns_m = 300, ShoulderTravel_m = 0.12f, ShoulderStop_N_m = 400000, ShoulderZone_m = 0.12f;
 
         static void SoftShoulder(ConfigurableJoint j)
         {
             if (j == null) return;
+            // Kontakt zwischen Oberarm und Brustkorb erst mit SoftContact, bis dahin abgeschaltet
+            foreach (var a in j.GetComponents<Collider>()) foreach (var b in j.connectedBody.GetComponents<Collider>()) Physics.IgnoreCollision(a, b);
+            j.enableCollision = true;
             j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Limited;
             j.linearLimit = new SoftJointLimit { limit = 0 };
             j.linearLimitSpring = new SoftJointLimitSpring { spring = ShoulderStiffness_N_m, damper = ShoulderDamping_Ns_m };

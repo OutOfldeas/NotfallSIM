@@ -106,6 +106,15 @@ namespace NotfallSIM.Crash
                     SoftContact.RegisterBody(c, region, s, fat, extra);
                 }
             }
+            // Der Oberarm liegt am Brustkorb an (Tür, Boden drücken ihn gegen die Rippen)
+            foreach (var rd in AllRagdolls())
+            foreach (var j in new[] { rd.ShoulderJointRight, rd.ShoulderJointLeft })
+            {
+                if (j == null || j.connectedBody == null) continue;
+                foreach (var arm in j.GetComponents<Collider>())
+                foreach (var trunk in j.connectedBody.GetComponents<Collider>())
+                    SoftContact.RegisterNeighbour(arm, trunk, j.transform.TransformPoint(j.anchor), RagdollBuilder.ShoulderZone_m);
+            }
             return true;
         }
 

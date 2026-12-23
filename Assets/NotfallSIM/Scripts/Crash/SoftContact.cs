@@ -55,6 +55,32 @@ namespace NotfallSIM.Crash
             public Vector3 Start, End;   // relativ zum Körpersegment (Lage des Rigidbody im Moment des Kontakts)
         }
 
+        /// <summary>
+        /// Gelenknachbarn, die aneinander anliegen (Oberarm am Brustkorb): Im Umkreis des Gelenks trägt das Gelenk, weiter weg der Kontakt.
+        /// Ohne diesen Kontakt schob die Tür den Arm widerstandslos in den Brustkorb, bis der Gelenkanschlag 31 kN auf einmal übertrug
+        /// (Seitenaufprall, 23.12.2026). Was sich in der Ausgangshaltung schon überlappt (die Kollider sind grob), zählt nicht als
+        /// Eindrückung; der Abzug schrumpft, sobald sich der Arm löst.
+        /// </summary>
+        class Neighbour
+        {
+            public Collider Arm, Trunk;
+            public EntityId ArmId;
+            public Vector3 Joint;        // Gelenkpunkt, relativ zum Oberarm (m)
+            public float Radius_m, Rest_m = -1;
+
+            /// <summary>Abstand des Punkts i ohne die Anfangsüberlappung; im Umkreis des Gelenks „weit weg“.</summary>
+            public float Separation(ModifiableContactPair pair, int i, Vector3 joint) =>
+                (pair.GetPoint(i) - joint).sqrMagnitude < Radius_m * Radius_m ? 1 : pair.GetSeparation(i) + Rest_m;
+
+            public void Relax(ModifiableContactPair pair, Vector3 joint)
+            {
+                float deepest = 0;
+                for (int i = 0; i < pair.contactCount; i++)
+                    if ((pair.GetPoint(i) - joint).sqrMagnitude >= Radius_m * Radius_m) deepest = Mathf.Max(deepest, -pair.GetSeparation(i));
+                Rest_m = Rest_m < 0 ? deepest : Mathf.Min(Rest_m, deepest);
+            }
+        }
+
         /// <summary>Größte Kontaktkraft je Paar (Körperkollider, Gegenstand) und die Fläche in diesem Moment.</summary>
         public struct PeakContact { public float Force_N, Area_cm2; }
 
@@ -68,6 +94,7 @@ namespace NotfallSIM.Crash
         static readonly Dictionary<EntityId, BodyInfo> Bodies = new Dictionary<EntityId, BodyInfo>();
         static readonly Dictionary<EntityId, ObjectInfo> Objects = new Dictionary<EntityId, ObjectInfo>();
         static readonly HashSet<PairId> Ignored = new HashSet<PairId>();     // laufende Durchstiche (Klinge ↔ Segment)
+        static readonly Dictionary<PairId, Neighbour> Neighbours = new Dictionary<PairId, Neighbour>();   // Oberarm ↔ Brustkorb, in beiden Reihenfolgen
         static readonly ConcurrentDictionary<EntityId, float> MaxIndent = new ConcurrentDictionary<EntityId, float>();
         static readonly ConcurrentDictionary<PairId, PeakContact> Peaks = new ConcurrentDictionary<PairId, PeakContact>();
         static readonly Dictionary<PairId, CutTrack> Cuts = new Dictionary<PairId, CutTrack>();   // Zugriff nur unter lock(Cuts)
@@ -102,7 +129,8 @@ namespace NotfallSIM.Crash
 
         public static void Clear()
         {
-            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear();
+            foreach (var n in Neighbours.Values) if (n.Arm != null && n.Trunk != null) Physics.IgnoreCollision(n.Arm, n.Trunk, true);   // starr sprengte es die Schulter
+            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear(); Neighbours.Clear();
             lock (Cuts) Cuts.Clear();
             while (PenetrationRequests.TryDequeue(out _)) { }
         }
@@ -113,6 +141,18 @@ namespace NotfallSIM.Crash
             Hook();
             c.hasModifiableContacts = true;
             Bodies[c.GetEntityId()] = new BodyInfo { Region = region, Collider = c, Sensor = sensor, Fat_m = fat_m, FatExtra_m = fatExtra_m };
+        }
+
+        /// <summary>Oberarm und Brustkorb (beide schon angemeldet) nachgiebig aneinander anliegen lassen, außer im Umkreis des Gelenks.</summary>
+        public static void RegisterNeighbour(Collider arm, Collider trunk, Vector3 joint, float radius_m)
+        {
+            if (arm == null || trunk == null || arm.attachedRigidbody == null) return;
+            EntityId a = arm.GetEntityId(), t = trunk.GetEntityId();
+            if (!Bodies.ContainsKey(a) || !Bodies.ContainsKey(t)) return;
+            var tr = arm.attachedRigidbody.transform;
+            var n = new Neighbour { Arm = arm, Trunk = trunk, ArmId = a, Joint = Quaternion.Inverse(tr.rotation) * (joint - tr.position), Radius_m = radius_m };
+            Neighbours[PairKey(a, t)] = n; Neighbours[PairKey(t, a)] = n;
+            Physics.IgnoreCollision(arm, trunk, false);
         }
 
         /// <summary>Aufprallmodell für die Fettschicht (Elastizitätsmodul); ohne Modell kein Fett im Kontakt.</summary>
@@ -204,7 +244,15 @@ namespace NotfallSIM.Crash
 
         static void Modify(PhysicsScene scene, NativeArray<ModifiableContactPair> pairs)
         {
-            if (!Enabled) return;
+            if (!Enabled)
+            {
+                // Zwischen den Würfen gelten starre Kontakte — für anliegende Gelenknachbarn gar keine
+                if (Neighbours.Count > 0)
+                    for (int p = 0; p < pairs.Length; p++)
+                        if (Neighbours.ContainsKey(PairKey(pairs[p].colliderEntityId, pairs[p].otherColliderEntityId)))
+                            for (int i = 0; i < pairs[p].contactCount; i++) pairs[p].IgnoreContact(i);
+                return;
+            }
             float dt = StepDt;
             for (int p = 0; p < pairs.Length; p++)
             {
@@ -235,16 +283,23 @@ namespace NotfallSIM.Crash
                 var key = PairKey(bodyId, otherId);
                 double kObj = obj != null ? obj.Stiffness_N_m : 0, mObj = obj != null ? obj.Mass_kg : 0;
                 int n = pair.contactCount;
+                Neighbour near = null; Vector3 joint = Vector3.zero;
+                if (tissuePair && Neighbours.TryGetValue(key, out near))
+                {
+                    joint = bodyId.Equals(near.ArmId) ? pB + (bodyFirst ? pair.rotation : pair.otherRotation) * near.Joint : pO + rotObj * near.Joint;
+                    near.Relax(pair, joint);
+                }
                 float maxDelta = 0, mateDelta = 0;
                 // Punkte mit Eindrückung tragen die Kraft; Punkte in der Nähe, die noch nicht berühren, tragen nichts (sonst fiel ihr Anteil
                 // weg: ein Quader auf der Kante bekam nur die halbe Kraft). Berührt noch keiner, tragen alle.
                 int touching = 0;
-                for (int i = 0; i < n; i++) if (pair.GetSeparation(i) < 0) touching++;
+                for (int i = 0; i < n; i++) if ((near != null ? near.Separation(pair, i, joint) : pair.GetSeparation(i)) < 0) touching++;
+                if (near != null && touching == 0) { for (int i = 0; i < n; i++) pair.IgnoreContact(i); continue; }
                 int carriers = touching > 0 ? touching : n, keep = -1;
                 Vector3 sumPoint = Vector3.zero, sumForce = Vector3.zero; float sumF = 0;   // Resultierende aller tragenden Punkte
                 for (int i = 0; i < n; i++)
                 {
-                    float sep = pair.GetSeparation(i);
+                    float sep = near != null ? near.Separation(pair, i, joint) : pair.GetSeparation(i);
                     if (touching > 0 && sep >= 0) continue;
                     float delta = Mathf.Max(0, -sep);
                     Vector3 point = pair.GetPoint(i), normal = pair.GetNormal(i);
