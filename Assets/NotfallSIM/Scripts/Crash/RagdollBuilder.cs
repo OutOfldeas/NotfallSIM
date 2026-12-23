@@ -720,7 +720,8 @@ namespace NotfallSIM.Crash
             // bekommt je Achse die weichere Seite, die steifere ergänzt der PassiveJointDriver.
             float inertia = InertiaAbout(child, axisW, worldAnchor);
             float kStop = Mathf.Max(30f, inertia * StopFrequency_rad_s * StopFrequency_rad_s), cStop = inertia * StopFrequency_rad_s;
-            var stops = JointRange.StopSet(range, kStop, inertia);
+            float inertiaRot = InertiaAbout(child, Vector3.Cross(axisW, secW), worldAnchor);
+            var stops = JointRange.StopSet(range, kStop, inertia, inertiaRot);
             float kX = (float)stops.KUnityX, kYZ = (float)stops.KUnityYZ;
             float cX = stops.Measured ? (float)stops.C(kX) : cStop, cYZ = stops.Measured ? (float)stops.C(kYZ) : cStop;
             j.angularXLimitSpring = new SoftJointLimitSpring { spring = kX, damper = cX };
@@ -738,7 +739,7 @@ namespace NotfallSIM.Crash
             if (range != null)
             {
                 jr.Range = range; jr.Male = male; jr.Segment = segment; jr.Side = abdSign != 0 ? abdSign : JointRange.Side(segment); jr.Invert = kneeInvert;
-                jr.RestAngles = rest; jr.UnityY = swingY; jr.StopK = kYZ; jr.StopC = cYZ; jr.Stops = stops;
+                jr.RestAngles = rest; jr.UnityY = swingY; jr.UnityZ = swingZ; jr.StopK = kYZ; jr.StopC = cYZ; jr.Stops = stops;
             }
             return j;
         }

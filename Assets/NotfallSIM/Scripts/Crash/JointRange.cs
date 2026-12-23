@@ -35,16 +35,30 @@ namespace NotfallSIM.Crash
     public class JointRangeStops
     {
         public double flex, ext, abd, add;
+        /// <summary>Drehung um die Längsachse (Nm/rad); 0 = folgt in Unity der Seitwärtsfeder.</summary>
+        [System.Runtime.Serialization.OptionalField] public double rot;
+        /// <summary>Seitwärts unter Axiallast (Nm/rad) bei loadedAxial_N; dazwischen linear, darüber gleich (0 = ohne Lastabhängigkeit).</summary>
+        [System.Runtime.Serialization.OptionalField] public double abdLoaded;
+        [System.Runtime.Serialization.OptionalField] public double addLoaded;
+        [System.Runtime.Serialization.OptionalField] public double loadedAxial_N;
         public string sourceId, note;
     }
 
     /// <summary>Anschlagsteifigkeit je Seite und die beiden Werte, die Unity selbst bekommt (Beugeachse, seitwärts/Drehung).</summary>
     public struct JointStopSet
     {
-        public double KFlex, KExt, KAbd, KAdd, KUnityX, KUnityYZ, Inertia;
+        public double KFlex, KExt, KAbd, KAdd, KRot, KUnityX, KUnityYZ, Inertia, InertiaRot;
+        public double KAbdLoaded, KAddLoaded, LoadedAxial_N;
         public bool Measured;
         /// <summary>Dämpfung zur Steifigkeit k bei Dämpfungsgrad 0,5: c = 2·0,5·√(k·I).</summary>
         public double C(double k) => Math.Sqrt(Math.Max(0, k * Inertia));
+        /// <summary>Dämpfung um die Längsachse (eigenes Trägheitsmoment).</summary>
+        public double CRot(double k) => Math.Sqrt(Math.Max(0, k * (InertiaRot > 0 ? InertiaRot : Inertia)));
+        /// <summary>Seitwärtssteifigkeit unter Axiallast (N, Druck): linear zwischen ohne Last und LoadedAxial_N, darüber gleich.</summary>
+        public double KAbdAt(double axial_N) => Loaded(KAbd, KAbdLoaded, axial_N);
+        public double KAddAt(double axial_N) => Loaded(KAdd, KAddLoaded, axial_N);
+        double Loaded(double k0, double kL, double f) =>
+            kL > 0 && LoadedAxial_N > 0 ? k0 + (kL - k0) * Math.Max(0, Math.Min(1, f / LoadedAxial_N)) : k0;
     }
 
     [Serializable]
@@ -129,17 +143,21 @@ namespace NotfallSIM.Crash
         /// PassiveJointDriver (ExtraStopMoment). Seitwärts und Drehung teilen sich in Unity eine Feder: die Drehung folgt der
         /// Seitwärtsachse, wenn diese gemessen ist (Annahme, keine Daten zur Drehung).
         /// </summary>
-        public static JointStopSet StopSet(JointRangeEntry e, double kDefault, double inertia)
+        public static JointStopSet StopSet(JointRangeEntry e, double kDefault, double inertia, double inertiaRot = 0)
         {
             var s = e?.stops;
             Func<double, double> k = v => v > 0 ? v : kDefault;
             var r = new JointStopSet
             {
-                KFlex = k(s?.flex ?? 0), KExt = k(s?.ext ?? 0), KAbd = k(s?.abd ?? 0), KAdd = k(s?.add ?? 0),
-                Inertia = inertia, Measured = s != null && (s.flex > 0 || s.ext > 0 || s.abd > 0 || s.add > 0)
+                KFlex = k(s?.flex ?? 0), KExt = k(s?.ext ?? 0), KAbd = k(s?.abd ?? 0), KAdd = k(s?.add ?? 0), KRot = s?.rot ?? 0,
+                KAbdLoaded = s?.abdLoaded ?? 0, KAddLoaded = s?.addLoaded ?? 0, LoadedAxial_N = s?.loadedAxial_N ?? 0,
+                Inertia = inertia, InertiaRot = inertiaRot,
+                Measured = s != null && (s.flex > 0 || s.ext > 0 || s.abd > 0 || s.add > 0 || s.rot > 0)
             };
             r.KUnityX = Math.Min(r.KFlex, r.KExt);
             r.KUnityYZ = s != null && (s.abd > 0 || s.add > 0) ? Math.Min(r.KAbd, r.KAdd) : kDefault;
+            // Drehung teilt sich in Unity die Feder mit der Seitwärtsachse: die weichste Seite geht an Unity, den Rest gibt der Treiber
+            if (r.KRot > 0) r.KUnityYZ = Math.Min(r.KUnityYZ, r.KRot);
             return r;
         }
 

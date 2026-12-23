@@ -1406,6 +1406,20 @@ static class Tests
         Check(JointRange.ExtraStopMoment(st.KAbd, st.KUnityYZ, 1, 1, 0, 0, 3) == 0, "im Umfang kein Anschlagmoment");
         // engere Seite vor der Unity-Grenze: volle Steifigkeit der Seite
         Check(Math.Abs(JointRange.ExtraStopMoment(200, 100, 0, 0, 2, 0, 0) - 200 * 2 * Math.PI / 180) < 1e-9, "engere Seite vor der Unity-Grenze");
+
+        // Knie: Überstreckung reißt beide Kreuzbänder bei 33,6° / 108 Nm (Rand 1,0°); Drehung 11,3° je Richtung (Ahrens 2011)
+        Check(Math.Abs(knee.stops.ext * (33.6 - knee.ext_male) * Math.PI / 180 - 108) < 0.5, $"Knie Überstreckung: 108 Nm bei 33,6° ({knee.stops.ext} Nm/rad)");
+        Check(Math.Abs(knee.rot - 11.3) < 1e-9 && knee.stops.rot > 0 && knee.stops.rot < knee.stops.abd / 10, $"Knie Drehung 11,3°, viel weicher als seitlich ({knee.stops.rot} Nm/rad)");
+        var ks = JointRange.StopSet(knee, 5000, 0.05, 0.02);
+        Check(ks.KRot == knee.stops.rot && ks.KUnityYZ == knee.stops.rot && ks.KUnityX == knee.stops.ext && ks.KFlex == 5000,
+              "Knie: Unity bekommt die Drehung (weichste Seite), Beugung ohne Messung = Standard");
+        Check(Math.Abs(ks.CRot(70) - Math.Sqrt(70 * 0.02)) < 1e-12 && Math.Abs(ks.C(70) - Math.Sqrt(70 * 0.05)) < 1e-12, "Dämpfung der Drehung mit eigenem Trägheitsmoment");
+        // Sprunggelenk unter Axiallast: 0 N wie ohne, 2 kN = Funk-Wert (77 Nm bei 40°), dazwischen linear, darüber gleich
+        Check(Math.Abs(ankle.stops.abdLoaded * (40 - 20.5) * Math.PI / 180 - 77) < 0.2 && Math.Abs(ankle.stops.addLoaded * (41 - 13.6) * Math.PI / 180 - 142) < 0.2,
+              "Sprunggelenk mit 2 kN: Inversion 77 Nm bei 40°, Eversion 142 Nm bei 41°");
+        Check(st.KAbdAt(0) == st.KAbd && Math.Abs(st.KAbdAt(1000) - (st.KAbd + ankle.stops.abdLoaded) / 2) < 1e-9
+              && st.KAbdAt(5000) == ankle.stops.abdLoaded && st.KAddAt(2000) == ankle.stops.addLoaded, "Axiallast: linear bis 2 kN, darüber konstant");
+        Check(hip.KAbdAt(3000) == hip.KAbd && hip.KRot == 0 && hip.KUnityYZ == 500, "Hüfte: keine Lastabhängigkeit, keine eigene Drehsteifigkeit");
     }
 
     static void SegmentInertiaChecks()

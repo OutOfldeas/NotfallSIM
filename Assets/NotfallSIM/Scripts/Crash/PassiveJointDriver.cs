@@ -96,9 +96,25 @@ namespace NotfallSIM.Crash
                     double rate = side * Vector3.Dot(wRel, bW);   // rad/s, positiv = abduzierend
                     double overA = abd > r.Range.abd ? abd - r.Range.abd : abd < -r.Range.add ? abd + r.Range.add : 0;
                     double overU = abd > j.AbdEdge ? abd - j.AbdEdge : abd < j.AddEdge ? abd - j.AddEdge : 0;
-                    double kSide = overA > 0 ? st.KAbd : st.KAdd;
+                    // Axiallast im Gelenk (Druck längs des Elternsegments, Betrag; VERIFY Vorzeichen in Unity) macht das
+                    // Sprunggelenk steifer (Funk 2002: Inversion 21 Nm ohne, 77 Nm mit 2 kN Vorlast)
+                    double axial = st.LoadedAxial_N > 0 ? Mathf.Abs(Vector3.Dot(j.Joint.currentForce, j.Parent.transform.up)) : 0;
+                    double kSide = overA > 0 ? st.KAbdAt(axial) : st.KAddAt(axial);
                     if (overA != 0 || overU != 0)
                         mAbd -= JointRange.ExtraStopMoment(kSide, st.KUnityYZ, st.C(kSide), st.C(st.KUnityYZ), overA, overU, rate);
+                }
+                if (st.KRot > 0)
+                {
+                    // Drehung um die Längsachse: gemessene Steifigkeit statt der gemeinsamen Seitwärts-/Drehfeder in Unity
+                    // (Knie: Seitwärts 1283 Nm/rad, Drehung viel weicher) — Unity-Anteil ab seiner Grenze abgezogen
+                    double rot = _angles[i].Rot, lim = r.Range.rot, zHi = r.RestAngles.Rot + r.UnityZ, zLo = r.RestAngles.Rot - r.UnityZ;
+                    double overA = rot > lim ? rot - lim : rot < -lim ? rot + lim : 0;
+                    double overU = rot > zHi ? rot - zHi : rot < zLo ? rot - zLo : 0;
+                    if (overA != 0 || overU != 0)
+                    {
+                        double rate = Vector3.Dot(wRel, cW);   // rad/s, positiv = Drehung nach +Rot
+                        mRot -= JointRange.ExtraStopMoment(st.KRot, st.KUnityYZ, st.CRot(st.KRot), st.CRot(st.KUnityYZ), overA, overU, rate);
+                    }
                 }
                 if (st.Measured && st.KFlex != st.KExt)
                 {

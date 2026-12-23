@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "note": "Bewegungsumfang (Neutral-0-Methode, Grad je Richtung) und passive Gelenkmomente des Ragdolls. Beugung = flex, Streckung = ext, Abduktion/Seitneigung = abd/add, Drehung = rot (je Richtung). flexionSense: Drehsinn der Beugung um die Querachse des Körpers (rechte Hand, Achse nach rechts): +1 = das Kindsegment kippt nach vorn, wenn es nach oben zeigt bzw. nach hinten, wenn es nach unten zeigt (Knie, Wirbelsäule, Kopf), −1 = Hüfte, Schulter, Ellbogen. kind: kugel (Winkel des Kindsegments gegenüber der Längsachse des Elternsegments), scharnier (Winkel zwischen den beiden Segmentachsen), wirbelsaeule bzw. ruhelage (Winkel aus der Drehung gegenüber der Ruhelage des Modells: aufrecht, Arme hängend, Handflächen nach vorn, Fuß rechtwinklig; ruhelage mit Seite). Handgelenk: eigene Achsen aus body.bin (Beugung = zur Handfläche, Seitwärts = Radialabduktion positiv).",
-  "stopNote": "Jenseits des Bewegungsumfangs bremst weiter der weiche Anschlag (RagdollBuilder: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — Annahme). Unity kennt für die Seitwärtsachse nur symmetrische Grenzen; die engere Seite übernimmt der PassiveJointDriver mit derselben Steifigkeit. Gemessene Anschlagsteifigkeit (stops, Nm/rad) ersetzt die Eigenfrequenz für Knie seitlich (Kajzer 1993) und das Sprunggelenk (Funk 2002, Parenteau 1998); Unity bekommt je Achse die weichere Seite, die steifere ergänzt der PassiveJointDriver.",
+  "stopNote": "Jenseits des Bewegungsumfangs bremst weiter der weiche Anschlag (RagdollBuilder: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — Annahme). Unity kennt für die Seitwärtsachse nur symmetrische Grenzen; die engere Seite übernimmt der PassiveJointDriver mit derselben Steifigkeit. Gemessene Anschlagsteifigkeit (stops, Nm/rad) ersetzt die Eigenfrequenz für das Knie seitlich (Kajzer 1993), in Überstreckung (J Biomech Eng 2011) und Drehung (Ahrens 2011) sowie das Sprunggelenk (Funk 2002 mit Axiallast, Parenteau 1998); Unity bekommt je Achse die weichere Seite, die steifere ergänzt der PassiveJointDriver.",
   "passiveNote": "Passive Momente wirken zusätzlich zum Haltetonus und werden gegenüber der Ausgangshaltung gerechnet (Moment(Winkel) − Moment(Ausgangshaltung)): die Ausgangshaltung hält weiter der Tonusantrieb, die gemessenen Kurven liefern, wie viel stärker das Gewebe bei Auslenkung zurückzieht. Jeder Exponentialterm wird oberhalb von maxTerm_Nm linear fortgesetzt (jenseits der Messung; danach übernimmt der Anschlag).",
   "maxTerm_Nm": 100,
   "joints": [
@@ -43,16 +43,17 @@
       "abd": 5,
       "add": 5,
       "abdSourceId": "",
-      "rot": 5,
-      "rotSourceId": "",
-      "note": "Streckung = Überstreckung über die gerade Stellung. Seitliche Biegung und Drehung je 5° sind eine Annahme (wie bisher); die Biegung wertet JointStops gegen den EEVC-Grenzwert 15° aus.",
+      "rot": 11.3,
+      "rotSourceId": "ahrens2011",
+      "note": "Streckung = Überstreckung über die gerade Stellung. Seitliche Biegung je 5° ist eine Annahme (wie bisher); Drehung 11,3° je Richtung = Mittel aus innen 10,3° (12,8 Nm) und außen 12,3° (14,8 Nm) am gestreckten Knie mit intaktem VKB (Ahrens 2011, 6 Präparate); die Biegung wertet JointStops gegen den EEVC-Grenzwert 15° aus.",
       "stops": {
         "flex": 0,
-        "ext": 0,
+        "ext": 189.8,
         "abd": 1283,
         "add": 1283,
         "sourceId": "kajzer1993",
-        "note": "Seitliche Biegung des gestreckten Knies (dynamisch, 17 Versuche): erster Schaden (Innenband gedehnt/gerissen) bei etwa 10° Biegung, Moment 101 ± 21 Nm (16 km/h) bzw. 123 ± 35 Nm (20 km/h). Linear von 0 Nm am Rand des Modell-Umfangs (5°, Annahme) bis 112 Nm (Mittel) bei 10°: 1283 Nm/rad. Varus ohne eigene Daten mit demselben Wert (Annahme). Kajzers Momentberechnung wird angezweifelt (Soni et al.); muskelaktive Knie bis 40 % steifer."
+        "note": "Seitliche Biegung des gestreckten Knies (dynamisch, 17 Versuche): erster Schaden (Innenband gedehnt/gerissen) bei etwa 10° Biegung, Moment 101 ± 21 Nm (16 km/h) bzw. 123 ± 35 Nm (20 km/h). Linear von 0 Nm am Rand des Modell-Umfangs (5°, Annahme) bis 112 Nm (Mittel) bei 10°: 1283 Nm/rad. Varus ohne eigene Daten mit demselben Wert (Annahme). Kajzers Momentberechnung wird angezweifelt (Soni et al.); muskelaktive Knie bis 40 % steifer. Überstreckung (J Biomech Eng 2011;133:011012, 6 Knie, rein passiv): beide Kreuzbänder reißen bei 33,6 ± 11° Streckung und 108 ± 46 Nm; linear vom Rand des Umfangs (1,0°, Soucie 2011) mit 0 Nm: 189.8 Nm/rad. Drehung: Sekante der Laxitätskurve (Ahrens 2011: 13,8 Nm bei 11,3°): 70.0 Nm/rad ab dem Rand — Versagensdaten für Torsion fehlen, die Kurve wird zum Ende steiler, also eher zu weich (Annahme). Unity bekommt die weichste Seite (Drehung), Seitwärts und Überstreckung ergänzt der PassiveJointDriver.",
+        "rot": 70.0
       }
     },
     {
@@ -81,7 +82,10 @@
         "abd": 55.7,
         "add": 171.1,
         "sourceId": "funk2002",
-        "note": "Inversion/Eversion: dynamisch ohne Axiallast (Funk 2002): Verletzung bei 21 ± 5 Nm / 38 ± 8° (Inversion) und 47 ± 21 Nm / 28 ± 4° (Eversion); vom Rand des Umfangs (20,5°/13,6° bei 4 Nm, Schwarz 2011) linear: 55.7 bzw. 171.1 Nm/rad. Mit 2 kN Axiallast hält das Gelenk deutlich mehr (Inversion 77 ± 27 Nm bei 40°) — nicht berücksichtigt, also eher zu weich. Dorsalextension/Plantarflexion quasistatisch (Parenteau 1998): Versagen bei 33,1 ± 16,5 Nm / 44,0° bzw. 40,1 ± 9,2 Nm / 71,6°, ab dem Rand des Umfangs (12,7°/54,6°, Soucie 2011) mit 0 Nm angenommen: 60.6 bzw. 135.2 Nm/rad (Präparate ohne Muskeln; die Muskeln kommen über die passiven Momente nach Silder 2007 dazu). Drehung des Fußes folgt in Unity der weicheren Seitwärtsseite (Annahme)."
+        "note": "Inversion/Eversion: dynamisch ohne Axiallast (Funk 2002): Verletzung bei 21 ± 5 Nm / 38 ± 8° (Inversion) und 47 ± 21 Nm / 28 ± 4° (Eversion); vom Rand des Umfangs (20,5°/13,6° bei 4 Nm, Schwarz 2011) linear: 55.7 bzw. 171.1 Nm/rad. Mit 2 kN Axiallast (Funk 2002, neutral) hält das Gelenk deutlich mehr: Inversion 77 ± 27 Nm bei 40 ± 12°, Eversion 142 ± 100 Nm bei 41 ± 14°; vom selben Rand linear: 226.2 bzw. 296.9 Nm/rad. Der PassiveJointDriver interpoliert mit der Druckkraft im Gelenk linear zwischen 0 und 2 kN, darüber bleibt es beim 2-kN-Wert (Annahme; Funk maß nur diese beiden Stufen, mit 30° Dorsalextension 62/140 Nm — ähnlich). Dorsalextension/Plantarflexion quasistatisch (Parenteau 1998): Versagen bei 33,1 ± 16,5 Nm / 44,0° bzw. 40,1 ± 9,2 Nm / 71,6°, ab dem Rand des Umfangs (12,7°/54,6°, Soucie 2011) mit 0 Nm angenommen: 60.6 bzw. 135.2 Nm/rad (Präparate ohne Muskeln; die Muskeln kommen über die passiven Momente nach Silder 2007 dazu). Drehung des Fußes folgt in Unity der weicheren Seitwärtsseite (Annahme).",
+        "abdLoaded": 226.2,
+        "addLoaded": 296.9,
+        "loadedAxial_N": 2000
       }
     },
     {
@@ -510,6 +514,16 @@
       "id": "parenteau1998",
       "citation": "Parenteau CS, Viano DC, Petit PY. Biomechanical properties of human cadaveric ankle-subtalar joints in quasi-static loading. J Biomech Eng. 1998;120(1):105–111.",
       "url": "https://wbldb.lievers.net/10151459.html"
+    },
+    {
+      "id": "ahrens2011",
+      "citation": "Ahrens P, Kirchhoff C, Fischer F, et al. A novel tool for objective assessment of femorotibial rotation: a cadaver study. Int Orthop. 2011;35(11):1611–1620.",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3193962/"
+    },
+    {
+      "id": "hyperext2011",
+      "citation": "Pure passive hyperextension of the human cadaver knee generates simultaneous bicruciate ligament rupture. J Biomech Eng. 2011;133(1):011012.",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/21186902/"
     }
   ]
 }

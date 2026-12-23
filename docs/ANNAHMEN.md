@@ -25,7 +25,7 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 
 | # | Annahme | Wo | Einfluss |
 |---|---|---|---|
-| 1 | Weicher Gelenkanschlag jenseits des Bewegungsumfangs: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — seit 23.12. **gemessen** für Knie seitlich (Kajzer 1993) und Sprunggelenk (Funk 2002, Parenteau 1998); weiter Annahme für Hüfte, Schulter, Ellbogen, Handgelenk, Wirbelsäule, Knie-Überstreckung und -Drehung, Fußdrehung | `RagdollBuilder.StopFrequency_rad_s`, `joint_ranges.json › stops` | hoch (teilweise erledigt) |
+| 1 | Weicher Gelenkanschlag jenseits des Bewegungsumfangs: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — seit 23.12. **gemessen** für Knie seitlich (Kajzer 1993), Knie-Überstreckung (J Biomech Eng 2011) und -Drehung (Ahrens 2011, nur Laxität) und Sprunggelenk (Funk 2002 mit Axiallast, Parenteau 1998); weiter Annahme für Hüfte, Schulter, Ellbogen, Handgelenk, Wirbelsäule, Fußdrehung | `RagdollBuilder.StopFrequency_rad_s`, `joint_ranges.json › stops` | hoch (teilweise erledigt) |
 | 2 | ~~Trägheit der Segmente aus den Kollidern~~ — seit 23.12. nach de Leva 1996 (Schwerpunkt und Trägheitsradien); offen nur noch Hals (Kollider) und die Lage vorn/hinten der Rumpfschwerpunkte | `segment_inertia.json` | erledigt |
 | 3 | Brustkorb als Feder 26 kN/m, Dämpfung 520 Ns/m, Brustbein 0,45 kg, harter Anschlag 9 cm („Größenordnung, nicht validiert“) | `RagdollBuilder.ChestStiffness_N_per_m` | hoch |
 | 4 | 20 % der Schultergurtkraft drücken das Brustbein ein, Rest der Brustkorb | `CrashRig` | hoch |
@@ -33,7 +33,7 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 | 6 | Kontaktsteifigkeiten: Restitution aller Körperregionen, Weichteile über Becken/Femur/Schienbein, Fahrzeuginnenraum (Lenkrad, Sitzschaum, Verkleidung) | `impact_model.json`, `vehicle_model.json` | hoch |
 | 7 | Sprunggelenk dreht um den Schwerpunkt des Talus und um die Querachse des Körpers (echte Knöchelachse ~20° gedreht, kein unteres Sprunggelenk) | `build_anatomy.py`, `joint_ranges.json` | mittel |
 | 8 | Wirbelsäulengelenke in der Mitte zwischen den Schwerpunkten zweier Wirbel; nur LWS (L4/L5), Th12/L1, C7/T1, C0/C1 beweglich | `build_anatomy.py`, `add_neck.py` | mittel |
-| 9 | Knie seitlich/Drehung je ±5°, Fuß Ab-/Adduktion ±10°, Ellbogen seitlich ±10°, Handgelenk Drehung ±5° | `joint_ranges.json` | mittel |
+| 9 | Knie seitlich ±5° (Drehung seit 23.12. 11,3° nach Ahrens 2011), Fuß Ab-/Adduktion ±10°, Ellbogen seitlich ±10°, Handgelenk Drehung ±5° | `joint_ranges.json` | mittel |
 | 10 | Haltetonus: 2 % MVC im Fahrzeug, 12 % MVC im Stand für alle Gelenke (gemessen nur am Soleus), Anstiegszeit 50 ms | `muscle_tone.json` | mittel |
 
 ## A. Anatomie — Geometrie und Aufbau
@@ -78,9 +78,9 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 | BWS: Lesart der Übersicht je Richtung | `joint_ranges.json` | gering |
 | HWS: Aufteilung Beugung/Streckung je zur Hälfte | Zhou 2019 gibt nur den Gesamtumfang | gering |
 | Unity: seitlich nur symmetrische Grenzen, engere Seite per Feder | technisch | gering |
-| Anschlagsteifigkeit jenseits des Umfangs | Knie seitlich 1283 Nm/rad (Kajzer 1993: ≈ 112 Nm bei 10°), Sprunggelenk Inversion 56 / Eversion 171 Nm/rad (Funk 2002, dynamisch ohne Axiallast), Dorsal-/Plantarflexion 61 / 135 Nm/rad (Parenteau 1998) — **belegt**; übrige Gelenke Annahme (Nr. 1) | **hoch** für die übrigen |
-| Knie: Anschlag beginnt am Rand des Modell-Umfangs ±5° mit 0 Nm; Varus wie Valgus | Annahme (Kajzers Momentberechnung zudem angezweifelt, Muskelspannung bis +40 %) | mittel |
-| Sprunggelenk: Werte ohne Axiallast (mit 2 kN deutlich steifer); Moment am Rand der Dorsal-/Plantarflexion 0 Nm; Fußdrehung folgt der Inversionsseite | Annahme | mittel |
+| Anschlagsteifigkeit jenseits des Umfangs | Knie seitlich 1283 Nm/rad (Kajzer 1993: ≈ 112 Nm bei 10°), Sprunggelenk Inversion 56 / Eversion 171 Nm/rad (Funk 2002, dynamisch ohne Axiallast), Dorsal-/Plantarflexion 61 / 135 Nm/rad (Parenteau 1998), mit 2 kN Axiallast Inversion 226 / Eversion 297 Nm/rad (Funk 2002), Knie-Überstreckung 190 Nm/rad (108 Nm bei 33,6°) — **belegt**; übrige Gelenke Annahme (Nr. 1) | **hoch** für die übrigen |
+| Knie: Anschlag beginnt am Rand des Modell-Umfangs (seitlich ±5°, Überstreckung 1°) mit 0 Nm; Varus wie Valgus; Drehsteifigkeit jenseits 11,3° = Sekante der Laxitätskurve (eher zu weich, Versagensdaten fehlen) | Annahme (Kajzers Momentberechnung zudem angezweifelt, Muskelspannung bis +40 %) | mittel |
+| Sprunggelenk: zwischen 0 und 2 kN Axiallast linear interpoliert, darüber konstant (nur zwei Stufen gemessen); Moment am Rand der Dorsal-/Plantarflexion 0 Nm; Fußdrehung folgt der Inversionsseite | Annahme | mittel |
 | Keine passiven Kurven für Schulter, Ellbogen, Handgelenk, BWS, Hals (nur Anschlag) | Bishop 1994 (Hals) noch nicht erschlossen | mittel |
 | Hüftstreckmoment isometrisch aus isokinetischen Werten umgerechnet (214/159 Nm) | Harbo 2012 + Verhältnis der Hüftbeugung | mittel (Landung) |
 | Oberes Halsgelenk mit demselben Streckmoment wie das untere | de Bruijn 2016 (nur −3 %) | gering |
@@ -158,7 +158,7 @@ Fast alles hier ist **Darstellung** bzw. Wundgeometrie; die Reißschwellen selbs
 ## Nächste Schritte (Vorschlag)
 
 1. ~~Trägheit der Segmente nach de Leva~~ — erledigt 23.12.
-2. **Anschlagsteifigkeit**: Knie seitlich und Sprunggelenk erledigt 23.12.; offen Knie-Überstreckung, Ellbogen, Schulter, Hüfte,
+2. **Anschlagsteifigkeit**: Knie (seitlich, Überstreckung, Drehung) und Sprunggelenk (mit Axiallast) erledigt 23.12.; offen Ellbogen, Schulter, Hüfte,
    Wirbelsäule — oder die Bänder als Kräfte wirken lassen und den Anschlag entschärfen.
 3. **Brustkorb**: Lobdell 1973 / Kroell 1974 im Original übernehmen (Feder, Dämpfer, Massen).
 4. **Risikokurven** mit Originalparametern (Laituri 2005, NCAP 2008 Anhang C, Eppinger 1999).
