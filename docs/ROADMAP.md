@@ -286,7 +286,7 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 - [ ] Risikokurven Thorax (Deflexion, Laituri 2005), Femur (AIS2+) und Nij aus 73 FR 40016 (NCAP 2008, Anhang C) übernehmen
 - [ ] HIC-Kurve: Zuordnung der Parameter (7,45231/0,73998) zu HIC15 vs. HIC36 im NHTSA-Original prüfen
 - [ ] Sandbox gegen NHTSA-Crashtestdaten kalibrieren (Kalibrierlauf in Unity ausführen, weitere Referenzen ergänzen)
-- [ ] Thoraxmodell: Parameter von Lobdell 1973 bzw. Kroell 1974 prüfen
+- [x] Thoraxmodell: Parameter von Lobdell 1973 übernommen (23.12., Abschnitt „Brustkorb nach Lobdell 1973“); Kroell 1974 bei hoher Geschwindigkeit offen
 - [ ] Gewalt-Sandbox in Unity: Vorzeichen der Kontaktnormale, Faustschlag 3–4 kN, Ziegel auf den Kopf, Messer stoppt an Rippe — *9.11.2026: Faustschlag 9 m/s gegen Becken 2,4 kN; Messerstich 6 m/s in den Thorax 15 cm tief „durch den Knochen“ (Messer stoppt also nicht an der Rippe — prüfen); Ziegel auf den Kopf offen*
 - [ ] Körperbau: Brustwand-Streuung bei gleichem BMI, Fettdicke am Unterschenkel, Fett-Modul bei niedrigen Dehnraten belegen
 - [ ] Schädel- und Organwiderstand im Stichkanal, Kantenbreite und Schnitttiefe je N mit Messungen belegen; Steifigkeit von Becken und Extremitäten
