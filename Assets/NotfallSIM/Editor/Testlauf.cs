@@ -1,0 +1,448 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
+
+namespace NotfallSIM.EditorTools
+{
+    /// <summary>
+    /// Testlauf im Play-Modus ohne Maus: arbeitet eine Textdatei mit Befehlen ab (Logs/Testlauf/auftrag.txt), macht Bilder und
+    /// schreibt ein Protokoll nach Logs/Testlauf. Nur im Editor, nie im fertigen Spiel. Läuft auch, wenn Unity im Hintergrund ist.
+    /// Menü: NotfallSIM › Testlauf › Auftrag ausführen. Solange der Play-Modus läuft, wird auf neue Aufträge gewartet.
+    /// Befehle (je Zeile einer, # = Kommentar): siehe <see cref="Exec"/>. Ausdrücke: siehe <see cref="Eval"/>.
+    /// </summary>
+    [InitializeOnLoad]
+    public static class Testlauf
+    {
+        const string BgKey = "NotfallSIM.Testlauf";
+        static readonly string Dir = Path.Combine(Path.GetDirectoryName(Application.dataPath) ?? ".", "Logs", "Testlauf");
+        static string Order => Path.Combine(Dir, "auftrag.txt");
+        static double _next;
+        static bool _busy;
+        static StreamWriter _log;
+
+        static Testlauf()
+        {
+            EditorApplication.update += Tick;
+            EditorApplication.playModeStateChanged += s =>
+            {
+                if (s == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool(BgKey, false)) Application.runInBackground = true;
+                if (s == PlayModeStateChange.EnteredEditMode) { SessionState.SetBool(BgKey, false); _busy = false; }
+            };
+        }
+
+        [MenuItem("NotfallSIM/Testlauf/Auftrag ausführen")]
+        static void StartMenu()
+        {
+            if (!File.Exists(Order)) { Debug.LogWarning("[Testlauf] Kein Auftrag: " + Order); return; }
+            SessionState.SetBool(BgKey, true);
+            if (EditorApplication.isPlaying) { Application.runInBackground = true; _next = 0; Tick(); }
+            else EditorApplication.isPlaying = true;
+        }
+
+        [MenuItem("NotfallSIM/Testlauf/Ergebnisse öffnen")]
+        static void OpenFolder() { Directory.CreateDirectory(Dir); EditorUtility.RevealInFinder(Dir); }
+
+        static void Tick()
+        {
+            if (!EditorApplication.isPlaying || EditorApplication.isPaused || _busy || EditorApplication.timeSinceStartup < _next) return;
+            _next = EditorApplication.timeSinceStartup + 0.5;
+            if (!File.Exists(Order)) return;
+            string[] lines;
+            try { lines = File.ReadAllLines(Order); File.Delete(Order); } catch (IOException) { return; }   // wird noch geschrieben
+            Run(lines);
+        }
+
+        static void Run(string[] lines)
+        {
+            _busy = true;
+            SessionState.SetBool(BgKey, true);
+            Application.runInBackground = true;
+            var go = new GameObject("Testlauf") { hideFlags = HideFlags.DontSave };
+            Object.DontDestroyOnLoad(go);
+            var host = go.AddComponent<UnityEngine.UI.LayoutElement>();   // beliebige Komponente, die Coroutinen trägt
+            host.StartCoroutine(Main(lines, go));
+        }
+
+        static void Say(string s)
+        {
+            if (_log == null) return;
+            _log.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {s}"); _log.Flush();
+        }
+
+        static void OnLog(string msg, string stack, LogType type)
+        {
+            string first = type == LogType.Log ? "" : " | " + string.Join(" < ", (stack ?? "").Split('\n').Where(l => l.Contains("NotfallSIM")).Take(4).Select(l => l.Trim()));
+            Say($"[{type}] {msg}{first}");
+        }
+
+        static IEnumerator Main(string[] lines, GameObject go)
+        {
+            Directory.CreateDirectory(Dir);
+            string name = lines.FirstOrDefault(l => l.StartsWith("# name "))?.Substring(7).Trim() ?? "lauf";
+            _log = new StreamWriter(Path.Combine(Dir, name + ".txt"), false, new UTF8Encoding(false));
+            Application.logMessageReceived += OnLog;
+            Say("Stand " + UI.BuildInfo.Commit + ", Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceName);
+            foreach (var raw in lines)
+            {
+                string line = raw.Trim();
+                if (line.Length == 0 || line[0] == '#') continue;
+                if (line == "stop") break;
+                IEnumerator step = null;
+                try { step = Exec(line); } catch (Exception e) { Say("FEHLER " + line + " → " + Root(e)); }
+                while (step != null)
+                {
+                    object cur;
+                    try { if (!step.MoveNext()) break; cur = step.Current; }
+                    catch (Exception e) { Say("FEHLER " + line + " → " + Root(e)); break; }
+                    yield return cur;
+                }
+            }
+            Say("ENDE");
+            Application.logMessageReceived -= OnLog;
+            _log.Dispose(); _log = null;
+            Object.Destroy(go);
+            _busy = false;
+            if (lines.Any(l => l.Trim() == "stop")) EditorApplication.isPlaying = false;
+        }
+
+        static string Root(Exception e) { while (e.InnerException != null) e = e.InnerException; return e.GetType().Name + ": " + e.Message; }
+
+        // ---------------------------------------------------------------- Befehle
+
+        /// <summary>
+        /// szene NAME · warte SEK · frames N · bild NAME · kamera POS ZIEL FOV · kamera frei · ui an|aus · fps SEK
+        /// lies AUSDRUCK · ruf AUSDRUCK · dump AUSDRUCK · setze PFAD = AUSDRUCK · var NAME = AUSDRUCK
+        /// bis AUSDRUCK (==|!=|&gt;|&lt;) AUSDRUCK SEK · knopf TEXT · texte · objekte [FILTER] · melde TEXT
+        /// </summary>
+        static IEnumerator Exec(string line)
+        {
+            int sp = line.IndexOf(' ');
+            string cmd = sp < 0 ? line : line.Substring(0, sp), arg = sp < 0 ? "" : line.Substring(sp + 1).Trim();
+            switch (cmd)
+            {
+                case "szene":
+                    Say("Szene " + arg);
+                    SceneManager.LoadScene(arg);
+                    yield return null; yield return null; yield return null;
+                    break;
+                case "warte": yield return new WaitForSecondsRealtime(float.Parse(arg, CultureInfo.InvariantCulture)); break;
+                case "frames": for (int n = int.Parse(arg); n > 0; n--) yield return null; break;
+                case "melde": Say(arg); break;
+                case "bild":
+                {
+                    yield return new WaitForEndOfFrame();
+                    var tex = ScreenCapture.CaptureScreenshotAsTexture();
+                    File.WriteAllBytes(Path.Combine(Dir, arg + ".jpg"), tex.EncodeToJPG(90));
+                    Say($"Bild {arg}.jpg {tex.width}x{tex.height}");
+                    Object.Destroy(tex);
+                    break;
+                }
+                case "kamera":
+                {
+                    var cam = Camera.main != null ? Camera.main : Object.FindAnyObjectByType<Camera>();
+                    var orbit = cam.GetComponent<UI.OrbitCamera>();
+                    if (arg == "frei") { if (orbit) orbit.enabled = true; break; }
+                    if (orbit) orbit.enabled = false;
+                    var p = new Parser(arg);
+                    var pos = (Vector3)p.Expr(); var look = (Vector3)p.Expr();
+                    float fov = p.End ? cam.fieldOfView : Convert.ToSingle(p.Expr(), CultureInfo.InvariantCulture);
+                    cam.transform.position = pos;
+                    var d = look - pos;
+                    cam.transform.rotation = Quaternion.LookRotation(d, Mathf.Abs(d.normalized.y) > 0.98f ? Vector3.forward : Vector3.up);
+                    cam.fieldOfView = fov;
+                    cam.nearClipPlane = 0.01f;
+                    for (int n = 0; n < 12; n++) yield return null;   // zeitliche Kantenglättung einschwingen lassen
+                    break;
+                }
+                case "ui":
+                    foreach (var c in Object.FindObjectsByType<Canvas>()) if (c.isRootCanvas) c.enabled = arg == "an";
+                    foreach (var d in Object.FindObjectsByType<UnityEngine.UIElements.UIDocument>())
+                        if (d.rootVisualElement != null) d.rootVisualElement.visible = arg == "an";
+                    break;
+                case "fps":
+                {
+                    float dur = float.Parse(arg, CultureInfo.InvariantCulture); var ts = new List<float>();
+                    yield return null;
+                    for (float t = 0; t < dur; t += Time.unscaledDeltaTime) { yield return null; ts.Add(Time.unscaledDeltaTime); }
+                    ts.Sort();
+                    Say($"Bildrate: {ts.Count / ts.Sum():0} im Mittel, Bildzeit Median {ts[ts.Count / 2] * 1000:0.0} ms, 99 % {ts[(int)(ts.Count * 0.99f)] * 1000:0.0} ms, längste {ts[ts.Count - 1] * 1000:0} ms");
+                    break;
+                }
+                case "lies": case "ruf": Say(arg + " = " + Show(new Parser(arg).Expr())); break;
+                case "dump": Say(arg + ":" + Dump(new Parser(arg).Expr())); break;
+                case "var": { int eq = arg.IndexOf('='); var v = new Parser(arg.Substring(eq + 1)).Expr(); Vars[arg.Substring(0, eq).Trim()] = v; Say(arg + " → " + Show(v)); break; }
+                case "setze":
+                {
+                    int eq = arg.IndexOf('='); var v = new Parser(arg.Substring(eq + 1)).Expr();
+                    string path = arg.Substring(0, eq).Trim(); int dot = path.LastIndexOf('.');
+                    var owner = new Parser(path.Substring(0, dot)).Expr();
+                    SetMember(owner, path.Substring(dot + 1), v);
+                    Say(path + " := " + Show(v));
+                    break;
+                }
+                case "bis":
+                {
+                    int cut = arg.LastIndexOf(' '); float max = float.Parse(arg.Substring(cut + 1), CultureInfo.InvariantCulture); string cond = arg.Substring(0, cut);
+                    double t0 = EditorApplication.timeSinceStartup; bool ok;
+                    while (!(ok = Test(cond)) && EditorApplication.timeSinceStartup - t0 < max) yield return null;
+                    Say($"{(ok ? "erreicht" : "NICHT erreicht")}: {cond} nach {EditorApplication.timeSinceStartup - t0:0.0} s");
+                    break;
+                }
+                case "knopf": Say("Knopf „" + arg + "“: " + (Press(arg) ? "gedrückt" : "NICHT gefunden")); yield return null; break;
+                case "texte": Say("Texte:\n" + Texts()); break;
+                case "objekte":
+                    foreach (var r in Object.FindObjectsByType<Renderer>().Where(r => arg.Length == 0 || PathOf(r.transform).IndexOf(arg, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(r => PathOf(r.transform)).Take(200))
+                        Say($"  {PathOf(r.transform)} | {(r.enabled ? "an" : "aus")} | {r.bounds.center} ± {r.bounds.extents} | {string.Join(", ", r.sharedMaterials.Select(m => m == null ? "—" : m.shader.name))}");
+                    break;
+                default: Say("Unbekannter Befehl: " + line); break;
+            }
+        }
+
+        static bool Test(string cond)
+        {
+            var p = new Parser(cond); var a = p.Expr(); string op = p.Operator(); var b = p.Expr();
+            if (op == "==" || op == "!=")
+            {
+                bool eq = a == null || a is Object o && o == null ? b == null : b != null && (a is IConvertible && b is IConvertible && !(a is string) && !(a is bool) && !(a is Enum)
+                          ? Math.Abs(Num(a) - Num(b)) < 1e-9 : a.ToString() == b.ToString());
+                return eq == (op == "==");
+            }
+            return op == ">" ? Num(a) > Num(b) : Num(a) < Num(b);
+        }
+
+        static double Num(object o) => Convert.ToDouble(o, CultureInfo.InvariantCulture);
+
+        // ---------------------------------------------------------------- Oberfläche
+
+        static string PathOf(Transform t) => t.parent == null ? t.name : PathOf(t.parent) + "/" + t.name;
+
+        static bool Press(string text)
+        {
+            foreach (var b in Object.FindObjectsByType<UnityEngine.UI.Button>())
+            {
+                if (!b.isActiveAndEnabled || !b.interactable) continue;
+                var l = b.GetComponentsInChildren<TMPro.TMP_Text>().Select(x => x.text).Append(b.name);
+                if (l.Any(x => x != null && Plain(x).IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0)) { b.onClick.Invoke(); return true; }
+            }
+            foreach (var d in Object.FindObjectsByType<UnityEngine.UIElements.UIDocument>())
+            {
+                if (d.rootVisualElement == null) continue;
+                foreach (var b in UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.Button>(d.rootVisualElement).ToList())
+                {
+                    var l = UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.TextElement>(b).ToList().Select(x => x.text).Append(b.text);
+                    if (!l.Any(x => x != null && Plain(x).IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0)) continue;
+                    using (var e = UnityEngine.UIElements.NavigationSubmitEvent.GetPooled()) { e.target = b; b.SendEvent(e); }
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static string Plain(string s) => System.Text.RegularExpressions.Regex.Replace(s ?? "", "<[^>]+>", "");
+
+        static string Texts()
+        {
+            var sb = new StringBuilder();
+            foreach (var t in Object.FindObjectsByType<TMPro.TMP_Text>().Where(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text)).OrderBy(t => PathOf(t.transform)))
+                sb.AppendLine($"  [{PathOf(t.transform)}] {Plain(t.text).Replace("\n", " ⏎ ")}");
+            foreach (var d in Object.FindObjectsByType<UnityEngine.UIElements.UIDocument>())
+                if (d.rootVisualElement != null)
+                    foreach (var t in UnityEngine.UIElements.UQueryExtensions.Query<UnityEngine.UIElements.TextElement>(d.rootVisualElement).ToList().Where(t => !string.IsNullOrWhiteSpace(t.text)))
+                        sb.AppendLine($"  (UITK {t.worldBound.x:0},{t.worldBound.y:0} {t.worldBound.width:0}x{t.worldBound.height:0}) {Plain(t.text)}");
+            return sb.ToString();
+        }
+
+        // ---------------------------------------------------------------- Ausdrücke
+
+        static readonly Dictionary<string, object> Vars = new Dictionary<string, object>();
+        const BindingFlags Any = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy;
+
+        static string Show(object o)
+        {
+            if (o == null || o is Object u && u == null) return "null";
+            if (o is string s) return s;
+            if (o is Vector3 v) return $"({v.x:0.####}, {v.y:0.####}, {v.z:0.####})";
+            if (o is float || o is double) return Num(o).ToString("0.#####", CultureInfo.InvariantCulture);
+            if (o is IDictionary d) return $"{d.Count} Einträge: " + string.Join("; ", d.Keys.Cast<object>().Take(60).Select(k => Show(k) + "=" + Show(d[k])));
+            if (o is IEnumerable e && !(o is Transform)) { var l = e.Cast<object>().ToList(); return $"{l.Count} Einträge: " + string.Join("; ", l.Take(60).Select(Show)); }
+            return o.ToString();
+        }
+
+        static string Dump(object o)
+        {
+            if (o == null) return " null";
+            if (o is IEnumerable e && !(o is string) && !(o is Transform)) return string.Concat(e.Cast<object>().Take(40).Select((x, i) => $"\n  [{i}]" + (x == null || x is string || x.GetType().IsPrimitive ? " " + Show(x) : Dump(x))));
+            var sb = new StringBuilder();
+            foreach (var f in o.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance)) sb.Append($"\n    {f.Name} = {Cut(Show(f.GetValue(o)))}");
+            return sb.Length > 0 ? sb.ToString() : " " + Show(o);
+        }
+
+        static string Cut(string s) => s.Length > 400 ? s.Substring(0, 400) + "…" : s;
+
+        static Type FindType(string name)
+        {
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies().OrderBy(a => a.GetName().Name == "Assembly-CSharp" ? 0 : a.GetName().Name.StartsWith("UnityEngine") ? 1 : 2))
+            {
+                Type[] ts; try { ts = asm.GetTypes(); } catch (ReflectionTypeLoadException ex) { ts = ex.Types.Where(t => t != null).ToArray(); }
+                var hit = ts.FirstOrDefault(t => t.Name == name && !t.IsNested) ?? ts.FirstOrDefault(t => t.Name == name);
+                if (hit != null) return hit;
+            }
+            return null;
+        }
+
+        static object Instance(Type t) =>
+            typeof(Object).IsAssignableFrom(t) ? (object)Object.FindObjectsByType(t, FindObjectsInactive.Include).FirstOrDefault() : null;
+
+        static MemberInfo Member(Type t, string name)
+        {
+            for (; t != null; t = t.BaseType)
+            {
+                var m = t.GetMember(name, MemberTypes.Field | MemberTypes.Property, Any | BindingFlags.DeclaredOnly).FirstOrDefault();
+                if (m != null) return m;
+            }
+            return null;
+        }
+
+        static object GetMember(object owner, string name)
+        {
+            var type = owner as Type ?? owner?.GetType() ?? throw new Exception("null hat kein Feld „" + name + "“");
+            var m = Member(type, name) ?? throw new Exception(type.Name + " hat kein Feld „" + name + "“");
+            bool isStatic = m is FieldInfo f0 ? f0.IsStatic : ((PropertyInfo)m).GetGetMethod(true).IsStatic;
+            var inst = isStatic ? null : owner is Type ty ? Instance(ty) ?? throw new Exception("keine Instanz von " + ty.Name) : owner;
+            return m is FieldInfo f ? f.GetValue(inst) : ((PropertyInfo)m).GetValue(inst);
+        }
+
+        static void SetMember(object owner, string name, object v)
+        {
+            var type = owner as Type ?? owner.GetType(); var m = Member(type, name) ?? throw new Exception(type.Name + " hat kein Feld „" + name + "“");
+            bool isStatic = m is FieldInfo f0 ? f0.IsStatic : ((PropertyInfo)m).GetSetMethod(true).IsStatic;
+            var inst = isStatic ? null : owner is Type ty ? Instance(ty) : owner;
+            if (m is FieldInfo f) f.SetValue(inst, Convert_(v, f.FieldType)); else { var p = (PropertyInfo)m; p.SetValue(inst, Convert_(v, p.PropertyType)); }
+        }
+
+        static object Convert_(object v, Type t)
+        {
+            if (v == null || t.IsInstanceOfType(v)) return v;
+            t = Nullable.GetUnderlyingType(t) ?? t;
+            if (t.IsEnum) return v is string s ? Enum.Parse(t, s, true) : Enum.ToObject(t, System.Convert.ToInt32(v));
+            if (v is Vector3 w && t == typeof(Vector2)) return new Vector2(w.x, w.y);
+            return System.Convert.ChangeType(v, t, CultureInfo.InvariantCulture);
+        }
+
+        static object Call(object owner, string name, object[] args)
+        {
+            var type = owner as Type ?? owner?.GetType() ?? throw new Exception("null hat keine Methode „" + name + "“");
+            Exception last = null;
+            for (var t = type; t != null; t = t.BaseType)
+                foreach (var m in t.GetMethods(Any | BindingFlags.DeclaredOnly).Where(m => m.Name == name && !m.IsGenericMethodDefinition))
+                {
+                    var ps = m.GetParameters();
+                    if (ps.Length < args.Length || ps.Skip(args.Length).Any(p => !p.IsOptional)) continue;
+                    var conv = new object[ps.Length];
+                    try { for (int i = 0; i < ps.Length; i++) conv[i] = i < args.Length ? Convert_(args[i], ps[i].ParameterType) : ps[i].DefaultValue; }
+                    catch (Exception e) { last = e; continue; }
+                    var inst = m.IsStatic ? null : owner is Type ty ? Instance(ty) ?? throw new Exception("keine Instanz von " + ty.Name) : owner;
+                    var r = m.Invoke(inst, conv);
+                    if (r is IEnumerator co && inst is MonoBehaviour mb && m.ReturnType == typeof(IEnumerator)) { mb.StartCoroutine(co); return "Coroutine gestartet"; }
+                    return r;
+                }
+            throw new Exception($"{type.Name}.{name} mit {args.Length} Argumenten nicht gefunden" + (last != null ? " (" + last.Message + ")" : ""));
+        }
+
+        /// <summary>
+        /// Ausdrücke: Zahlen, "Text", true/false/null, v(x, y, z), ray(Ursprung, Richtung), Variablen, Typname (statisch oder erste
+        /// Instanz in der Szene), .Feld, .Methode(…), [Index oder "Schlüssel"], + und - für Zahlen und Vektoren.
+        /// </summary>
+        class Parser
+        {
+            readonly string _s; int _i;
+            public Parser(string s) { _s = s; }
+            void Ws() { while (_i < _s.Length && char.IsWhiteSpace(_s[_i])) _i++; }
+            public bool End { get { Ws(); return _i >= _s.Length; } }
+            char Peek { get { Ws(); return _i < _s.Length ? _s[_i] : '\0'; } }
+            void Need(char c) { if (Peek != c) throw new Exception($"„{c}“ erwartet an Stelle {_i}: {_s}"); _i++; }
+
+            public string Operator()
+            {
+                Ws();
+                string op = _i + 1 < _s.Length && _s[_i + 1] == '=' ? _s.Substring(_i, 2) : _s.Substring(_i, 1);
+                _i += op.Length; return op;
+            }
+
+            public object Expr()
+            {
+                var a = Term();
+                while (true)
+                {
+                    // Vorzeichen nur als Rechenzeichen, wenn danach ein Leerzeichen steht („v(..) -1“ bleiben zwei Werte)
+                    Ws();
+                    if (_i + 1 >= _s.Length || (_s[_i] != '+' && _s[_i] != '-' && _s[_i] != '*') || _s[_i + 1] != ' ') return a;
+                    char op = _s[_i++]; var b = Term();
+                    if (op == '*') a = a is Vector3 va ? (object)(va * (float)Num(b)) : b is Vector3 vb ? vb * (float)Num(a) : (object)(Num(a) * Num(b));
+                    else if (a is Vector3 x) a = op == '+' ? x + (Vector3)b : x - (Vector3)b;
+                    else a = op == '+' ? Num(a) + Num(b) : Num(a) - Num(b);
+                }
+            }
+
+            object[] Args(char close)
+            {
+                var l = new List<object>();
+                if (Peek == close) { _i++; return l.ToArray(); }
+                while (true) { l.Add(Expr()); if (Peek == ',') { _i++; continue; } Need(close); return l.ToArray(); }
+            }
+
+            string Ident() { Ws(); int s = _i; while (_i < _s.Length && (char.IsLetterOrDigit(_s[_i]) || _s[_i] == '_')) _i++; return _s.Substring(s, _i - s); }
+
+            object Term()
+            {
+                char c = Peek; object cur;
+                if (c == '"') { int e = _s.IndexOf('"', _i + 1); cur = _s.Substring(_i + 1, e - _i - 1); _i = e + 1; }
+                else if (c == '(') { _i++; cur = Expr(); Need(')'); }
+                else if (char.IsDigit(c) || c == '-' || c == '.')
+                {
+                    int s = _i; _i++;
+                    while (_i < _s.Length && (char.IsDigit(_s[_i]) || _s[_i] == '.' || _s[_i] == 'e' || (_s[_i] == '-' && _s[_i - 1] == 'e'))) _i++;
+                    string num = _s.Substring(s, _i - s);
+                    return num.Contains('.') || num.Contains('e') ? double.Parse(num, CultureInfo.InvariantCulture) : (object)int.Parse(num, CultureInfo.InvariantCulture);
+                }
+                else
+                {
+                    string id = Ident();
+                    if (id.Length == 0) throw new Exception($"Ausdruck erwartet an Stelle {_i}: {_s}");
+                    if (id == "true") return true; if (id == "false") return false; if (id == "null") return null;
+                    if (id == "v" && Peek == '(') { _i++; var a = Args(')'); cur = new Vector3((float)Num(a[0]), (float)Num(a[1]), (float)Num(a[2])); }
+                    else if (id == "ray" && Peek == '(') { _i++; var a = Args(')'); cur = new Ray((Vector3)a[0], (Vector3)a[1]); }
+                    else if (id == "instanz" && Peek == '(') { _i++; var a = Args(')'); cur = Instance(FindType((string)a[0])); }
+                    else if (id == "objekt" && Peek == '(') { _i++; var a = Args(')'); cur = GameObject.Find((string)a[0]) ?? (object)Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).FirstOrDefault(t => t.name == (string)a[0])?.gameObject; }
+                    else if (!Vars.TryGetValue(id, out cur)) cur = FindType(id) ?? throw new Exception("unbekannt: " + id);
+                }
+                while (_i < _s.Length)
+                {
+                    if (_s[_i] == '.')
+                    {
+                        _i++; string id = Ident();
+                        if (_i < _s.Length && _s[_i] == '(') { _i++; cur = Call(cur, id, Args(')')); } else cur = GetMember(cur, id);
+                    }
+                    else if (_s[_i] == '[')
+                    {
+                        _i++; var k = Args(']')[0];
+                        if (cur is IDictionary d) cur = d[Convert_(k, cur.GetType().GetGenericArguments()[0])];
+                        else if (cur is IList l) cur = l[System.Convert.ToInt32(k)];
+                        else cur = ((IEnumerable)cur).Cast<object>().ElementAt(System.Convert.ToInt32(k));
+                    }
+                    else break;
+                }
+                return cur is Type tt && typeof(Object).IsAssignableFrom(tt) && (_i >= _s.Length || _s[_i] == ' ' || _s[_i] == ')' || _s[_i] == ',') ? Instance(tt) : cur;
+            }
+        }
+    }
+}
