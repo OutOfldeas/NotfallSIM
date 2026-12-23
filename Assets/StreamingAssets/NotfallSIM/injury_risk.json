@@ -79,15 +79,20 @@
       "region": "Thorax",
       "ais": "AIS3+",
       "limit": 63,
-      "limitSource": "FMVSS 208",
+      "limitSource": "FMVSS 208 (gilt für den Dummy)",
       "curve": {
-        "type": "loglogistic",
-        "mu": 0,
-        "sigma": 0,
-        "x50": 55,
-        "shape": 5.5
+        "type": "logistic",
+        "mu": 95.4,
+        "sigma": 12.46,
+        "x50": 0,
+        "shape": 0
       },
       "sources": [
+        {
+          "citation": "Kent R, Patrie J. Chest deflection tolerance to blunt anterior loading is sensitive to age but not load distribution. Forensic Sci Int. 2005;149(2–3):121–128.",
+          "url": "https://www.stat.auckland.ac.nz/~lee/330/assigns.dir/kent.patrie.pdf",
+          "note": "93 Leichenversuche, 17–86 J.: P(> 6 Rippenfrakturen) = 1/(1 + e^−(−9,3189 + 0,0474·Alter + 0,1838·Cmax)), Cmax in % der Brusttiefe; unabhängig von der Belastungsart"
+        },
         {
           "citation": "NHTSA. Federal Motor Vehicle Safety Standards; Occupant Crash Protection (FMVSS No. 208), Final Rule. 65 FR 30680, 12.05.2000.",
           "url": "",
@@ -100,7 +105,7 @@
         }
       ],
       "evidenceStatus": "draft",
-      "reviewNotes": "Kurve didaktisch (x50 55 mm). Original: Laituri et al. 2005 bzw. NCAP 2008 — übernehmen. Gemessen am Sternum-Feder-Modell (Lobdell-artig), CFC 600."
+      "reviewNotes": "Kent & Patrie 2005, Modell „schwere Verletzung“ (> 6 Rippenfrakturen, hier als AIS3+ gewertet) mit 35 Jahren und 229 mm Brusttiefe: 50 % bei 95.4 mm. Andere Alter über AdjustForPerson (dieselbe Studie). Vorher didaktisch x50 55 mm (Größenordnung des Dummys). Der Grenzwert 63 mm gilt für den steiferen Hybrid III und ist nur zur Orientierung angezeigt. Gemessen am Brustbein gegen die Wirbelsäule (ThoraxModel), CFC 600."
     },
     {
       "id": "Thorax.VC",

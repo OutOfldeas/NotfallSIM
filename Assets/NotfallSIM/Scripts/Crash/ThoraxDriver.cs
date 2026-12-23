@@ -3,9 +3,9 @@ using UnityEngine;
 namespace NotfallSIM.Crash
 {
     /// <summary>
-    /// Ergänzt den Brustkorb-Federantrieb in Unity (erste Feder 26,3 kN/m) vor jedem Physikschritt zum Modell von Lobdell 1973
-    /// (<see cref="ThoraxModel"/>): Dämpfung je nach Richtung (über den Antrieb, also implizit und stabil auch bei 1 ms),
-    /// zweite Feder ab 31,8 mm und Maxwell-Glied als Kraft zwischen Brustbein und Thorax.
+    /// Ergänzt den Brustkorb-Federantrieb in Unity (erste Feder) vor jedem Physikschritt zum Brustkorbmodell
+    /// (<see cref="ThoraxModel"/>): Dämpfung je nach Tempo und Richtung (über den Antrieb, also implizit und stabil auch bei 1 ms),
+    /// zweite Feder und Maxwell-Glied als Kraft zwischen Brustbein und Thorax.
     /// </summary>
     public class ThoraxDriver
     {
@@ -41,9 +41,9 @@ namespace NotfallSIM.Crash
             double v = -Vector3.Dot(CrashPhysics.Velocity(_sternum) - vThoraxAtSternum, fwd);   // positiv = eindrückend
             Deflection_m = d;
 
-            // Dämpfung über den Antrieb (Unity rechnet sie implizit); nur bei Richtungswechsel neu setzen
+            // Dämpfung über den Antrieb (Unity rechnet sie implizit); neu setzen, wenn sie sich merklich ändert
             float c = (float)ThoraxModel.Damping(v);
-            if (c != _damper)
+            if (Mathf.Abs(c - _damper) > 0.02f * _damper + 1f)
             {
                 var drive = _joint.zDrive;
                 drive.positionDamper = c;

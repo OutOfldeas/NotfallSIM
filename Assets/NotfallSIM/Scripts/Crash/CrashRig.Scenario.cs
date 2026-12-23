@@ -17,6 +17,7 @@ namespace NotfallSIM.Crash
         public Ragdoll Rd;
         public int Vehicle = -1, Walker = -1;           // Index in TrafficSim.Bodies bzw. Walkers
         public Dictionary<string, ConfigurableJoint> Belts = new Dictionary<string, ConfigurableJoint>();
+        public ShoulderBelt Shoulder;
         public double ShoulderBeltImpulse_Ns, LapBeltImpulse_Ns;
         public CrashGauges Gauges;
         public MuscleToneDriver Muscles;
@@ -94,6 +95,7 @@ namespace NotfallSIM.Crash
             LapBeltImpulse_Ns = h.LapBeltImpulse_Ns;
             BeltJoints.Clear();
             foreach (var kv in h.Belts) BeltJoints[kv.Key] = kv.Value;
+            Shoulder = h.Shoulder;
         }
 
         static Vector3 V3(double x, double z, float y = 0) => new Vector3((float)x, y, (float)z);
@@ -245,7 +247,7 @@ namespace NotfallSIM.Crash
                     Label = $"{b.Label}: {SeatLabel(o.seat)}", VehicleId = b.Id, Seat = o.seat, Belted = o.belted, Rd = rd, Vehicle = index,
                     SeatX = sx, SeatZ = sz, DoorZ = front ? zFront + 0.1f : zRear
                 };
-                if (o.belted) h.Belts = BeltFor(rd, vr.Root);
+                if (o.belted) { h.Belts = BeltFor(rd, vr.Root); h.Shoulder = ShoulderBelt.Create(rd, vr.Root); }
                 Hold(h, pos, rot);
                 Humans.Add(h);
 
@@ -568,11 +570,11 @@ namespace NotfallSIM.Crash
                         if (h.Released) h.Muscles?.Apply(fine ? t - CrashStart : 0);
                         if (h.Released) h.Rd?.Passive?.Apply();
                         if (h.Released) h.Rd?.Chest?.Apply(dt);
+                        if (h.Released) h.Shoulder?.Apply(dt);
                         if (!fine) continue;
                         foreach (var s in h.Rd.Sensors) s.Step(dt);
                         ConfigurableJoint j;
-                        if (h.Belts.TryGetValue("Sternum", out j) && j) h.ShoulderBeltImpulse_Ns += j.currentForce.magnitude * dt;
-                        if (h.Belts.TryGetValue("Thorax", out j) && j) h.ShoulderBeltImpulse_Ns += j.currentForce.magnitude * dt;
+                        if (h.Shoulder != null) h.ShoulderBeltImpulse_Ns += h.Shoulder.Force_N * dt;
                         if (h.Belts.TryGetValue("Becken", out j) && j) h.LapBeltImpulse_Ns += j.currentForce.magnitude * dt;
                         h.Gauges.Step();
                     }

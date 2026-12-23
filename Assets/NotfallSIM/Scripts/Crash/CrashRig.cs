@@ -645,34 +645,24 @@ namespace NotfallSIM.Crash
             };
         }
 
-        /// <summary>Dreipunktgurt vereinfacht: Sternum (Schultergurt) und Becken (Beckengurt) elastisch am Fahrzeug.</summary>
-        /// <summary>Gurtkraft über die Zeit (Schulter- und Beckengurt) für Gurtmarken.</summary>
+        /// <summary>Dreipunktgurt vereinfacht: Beckengurt als Gelenk am Fahrzeug, Schultergurt als Band (<see cref="ShoulderBelt"/>).</summary>
         public readonly Dictionary<string, ConfigurableJoint> BeltJoints = new Dictionary<string, ConfigurableJoint>();
+        public ShoulderBelt Shoulder;
+        /// <summary>Gurtkraft über die Zeit (Schulter- und Beckengurt) für Gurtmarken.</summary>
         public double ShoulderBeltImpulse_Ns, LapBeltImpulse_Ns;
 
         void Belt(Rigidbody car, float H)
         {
             BeltJoints.Clear();
             foreach (var kv in BeltFor(Ragdoll, car)) BeltJoints[kv.Key] = kv.Value;
+            Shoulder = ShoulderBelt.Create(Ragdoll, car);
         }
 
-        /// <summary>
-        /// Anteil der Schultergurtsteifigkeit am Brustbein (Rest: Schlüsselbein, Schulter, Rippen am Thorax). Aus Kent, Lessley &amp;
-        /// Sherwood 2004 (Stapp 48, 15 Leichen, gleicher Brustkorb, gurtähnliche Belastungsrate): für 4,6 cm Brustbein-Eindrückung
-        /// braucht der Schräggurt 2,28 kN, ein Stempel 1,14 kN. Das Brustkorbmodell (Lobdell) beschreibt die Stempelbelastung,
-        /// also drückt die Hälfte der Gurtkraft das Brustbein ein. Kent et al. 2003 (2 Leichen) fanden den Gurt etwa dreimal so
-        /// steif wie den Stempel (→ ≈ 0,33). Vorher 0,2 (Annahme).
-        /// </summary>
-        public const float SternumBeltShare = (float)ThoraxModel.BeltSternumShare;
-
-        /// <summary>Gurt für ein beliebiges Ragdoll (auch mehrere Insassen im Szenario).</summary>
+        /// <summary>Beckengurt für ein beliebiges Ragdoll (auch mehrere Insassen im Szenario); Schultergurt: ShoulderBelt.Create.</summary>
         static Dictionary<string, ConfigurableJoint> BeltFor(Ragdoll rd, Rigidbody car)
         {
             var joints = new Dictionary<string, ConfigurableJoint>();
-            // Schultergurt: liegt über Schlüsselbein, Rippen und Brustbein. Nur ein Teil der Gurtkraft drückt das Brustbein
-            // ein (SternumBeltShare, Kent 2004), der Rest trägt der Brustkorb über Schulter und Rippen.
-            // Vorher hing der ganze Gurt am 0,45 kg leichten Sternum: Deflexion immer am Anschlag (90 mm).
-            foreach (var name in new[] { "Sternum", "Thorax", "Becken" })
+            foreach (var name in new[] { "Becken" })
             {
                 var seg = rd.Segments[name];
                 var j = seg.gameObject.AddComponent<ConfigurableJoint>();
@@ -680,14 +670,13 @@ namespace NotfallSIM.Crash
                 j.connectedBody = car;
                 j.autoConfigureConnectedAnchor = true;
                 j.anchor = Vector3.zero;
-                // Der Gurt hält nach vorn und oben, kaum zur Seite (Schultergurt rutscht ab).
+                // Der Gurt hält nach vorn und oben, kaum zur Seite.
                 j.xMotion = ConfigurableJointMotion.Free;
                 j.yMotion = j.zMotion = ConfigurableJointMotion.Limited;
                 j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Free;
-                j.linearLimit = new SoftJointLimit { limit = name == "Becken" ? 0.04f : 0.06f }; // Gurtlose und Dehnung
+                j.linearLimit = new SoftJointLimit { limit = 0.04f }; // Gurtlose und Dehnung
                 // Gurtband: ca. 140 kN/m (Dehnung ~7 % bei 10 kN auf 1 m) — didaktische Größenordnung
-                float share = name == "Sternum" ? SternumBeltShare : name == "Thorax" ? 1 - SternumBeltShare : 1;
-                j.linearLimitSpring = new SoftJointLimitSpring { spring = 140000 * share, damper = 3000 * share };
+                j.linearLimitSpring = new SoftJointLimitSpring { spring = ShoulderBelt.Stiffness_N_per_m, damper = ShoulderBelt.Damping_Ns_per_m };
             }
             return joints;
         }
@@ -779,9 +768,7 @@ namespace NotfallSIM.Crash
             ShoulderBeltImpulse_Ns = LapBeltImpulse_Ns = 0;
             var gauges = gameObject.AddComponent<CrashGauges>();
             gauges.Begin(Ragdoll);
-            ConfigurableJoint beltShoulder, beltLap, beltRibs;
-            BeltJoints.TryGetValue("Sternum", out beltShoulder);
-            BeltJoints.TryGetValue("Thorax", out beltRibs);
+            ConfigurableJoint beltLap;
             BeltJoints.TryGetValue("Becken", out beltLap);
 
             // ---- Phase 2: Aufprall mit 0,1 ms und Messung (Zeit t ab Ende des Vorlaufs, wie früher ab Start)
@@ -799,9 +786,9 @@ namespace NotfallSIM.Crash
                     muscles?.Apply(t);
                     Ragdoll.Passive?.Apply();
                     Ragdoll.Chest?.Apply(dt);
+                    Shoulder?.Apply(dt);
                     foreach (var s in Ragdoll.Sensors) s.Step(dt);
-                    if (beltShoulder) ShoulderBeltImpulse_Ns += beltShoulder.currentForce.magnitude * dt;
-                    if (beltRibs) ShoulderBeltImpulse_Ns += beltRibs.currentForce.magnitude * dt;
+                    if (Shoulder != null) ShoulderBeltImpulse_Ns += Shoulder.Force_N * dt;
                     if (beltLap) LapBeltImpulse_Ns += beltLap.currentForce.magnitude * dt;
                     gauges.Step();
                     SoftContact.StepDt = dt;
@@ -811,7 +798,7 @@ namespace NotfallSIM.Crash
                         var hv = CrashPhysics.Velocity(Ragdoll.Head); var tv = CrashPhysics.Velocity(Ragdoll.Segments["Thorax"]);
                         var sbt = new System.Text.StringBuilder($"{t * 1000:0.0} ms Kopf v=({hv.x:0.00},{hv.y:0.00},{hv.z:0.00}) p=({Ragdoll.Head.position.x:0.000},{Ragdoll.Head.position.y:0.000},{Ragdoll.Head.position.z:0.000}) Thorax v=({tv.x:0.00},{tv.y:0.00},{tv.z:0.00})");
                         foreach (var go in _spawned) if (go) { var rbk = go.GetComponent<Rigidbody>(); if (rbk) sbt.Append($" {go.name} x={rbk.position.x:0.000} z={rbk.position.z:0.000}"); }
-                        if (beltShoulder) sbt.Append($" Gurt S {beltShoulder.currentForce.magnitude:0} N");
+                        if (Shoulder != null) sbt.Append($" Gurt S {Shoulder.Force_N:0} N, Brust {Ragdoll.Chest?.Deflection_m * 1000:0.0} mm");
                         if (beltLap) sbt.Append($" B {beltLap.currentForce.magnitude:0} N");
                         if (Ragdoll.NeckJoint) sbt.Append($" Hals oben {Ragdoll.NeckJoint.currentForce.magnitude:0} N {Ragdoll.NeckJoint.currentTorque.magnitude:0} Nm");
                         if (Ragdoll.LowerNeckJoint) sbt.Append($" unten {Ragdoll.LowerNeckJoint.currentForce.magnitude:0} N {Ragdoll.LowerNeckJoint.currentTorque.magnitude:0} Nm");

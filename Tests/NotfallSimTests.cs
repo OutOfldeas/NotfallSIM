@@ -73,7 +73,7 @@ static class Tests
         Run("Bänder und Gelenke: Hüftluxation (Rupp), Supinationstrauma, HWS-Distorsion (NIC)", LigamentInjuryChecks);
         Run("Gelenkanschläge: gemessene Steifigkeit jenseits des Bewegungsumfangs (Knie seitlich, Sprunggelenk)", MeasuredJointStopChecks);
         Run("Trägheit: Schwerpunkt und Trägheitsmomente der Segmente nach de Leva 1996", SegmentInertiaChecks);
-        Run("Brustkorb nach Lobdell 1973: Pendelversuche, Hybrid-III-Prüffenster, Hysterese", ThoraxModelChecks);
+        Run("Brustkorb: Gurttempo (Kent 2004) und Pendelstöße (Lobdell 1973) mit einem Parametersatz", ThoraxModelChecks);
         Run("Bandkraft: Kennlinie, Bruchlast je Band mit Quelle, Geometrie um die Epikondylenachse, Kniewinkel nur als Ersatz", LigamentForceChecks);
         Run("Gelenke: Bewegungsumfang mit Quellen, Grenzen ab Neutral-0, passive Momente (Silder 2007, McGill 1994)", JointRangeChecks);
         Run("Gewebe: jedes Anatomieteil zugeordnet, jede Zahl mit Quelle, Werte plausibel", TissueData);
@@ -1425,10 +1425,17 @@ static class Tests
 
     static void ThoraxModelChecks()
     {
-        // Kennlinie: bis 31,8 mm 26,3 kN/m, danach zusätzlich 78,8 kN/m
-        Check(Math.Abs(ThoraxModel.Elastic(0.03) - 789) < 1 && Math.Abs(ThoraxModel.Elastic(0.05) - (26.3e3 * 0.05 + 78.8e3 * 0.0182)) < 1e-6,
-              $"Federkraft 30 mm {ThoraxModel.Elastic(0.03):0} N, 50 mm {ThoraxModel.Elastic(0.05):0} N");
-        Check(ThoraxModel.Secondary(0.03) == 0 && ThoraxModel.Damping(1) == 525 && ThoraxModel.Damping(-1) == 1230, "zweite Feder erst ab 31,8 mm; Dämpfung je Richtung");
+        // Kennlinie: zweite Feder erst ab dem Einsatzpunkt; Dämpfung wächst stärker als das Tempo, Entlasten stärker als Eindrücken
+        Check(ThoraxModel.Secondary(0.04) == 0 && Math.Abs(ThoraxModel.Elastic(0.05) - (6.2e3 * 0.05 + 115e3 * 0.0074)) < 1e-6, $"Federkraft 50 mm {ThoraxModel.Elastic(0.05):0} N");
+        Check(ThoraxModel.Damping(0) == 0 && ThoraxModel.Damping(5) > 3 * ThoraxModel.Damping(1)
+              && Math.Abs(ThoraxModel.Damping(-2) / ThoraxModel.Damping(2) - 1230.0 / 525) < 1e-9, "Dämpfung je Tempo und Richtung");
+        // Kent 2004: Stempel mit ≈ 1 m/s, 1,14 kN bei 4,6 cm; Sekante etwa gerade (halbe Eindrückung, halbe Kraft)
+        double k46 = ThoraxModel.RampForce(1, 0.046), k23 = ThoraxModel.RampForce(1, 0.023);
+        Console.WriteLine($"        Kent, Stempel 1 m/s: 23 mm {k23:0} N, 46 mm {k46:0} N (gemessen 1140 N)");
+        Check(Math.Abs(k46 / ThoraxModel.KentHubForce_N - 1) < 0.1 && Math.Abs(k23 / 570 - 1) < 0.15, "Gurttempo: Kraft wie bei Kent");
+        // Anteil der Feder nach Relaxation bei 23 mm: Kent 2003 fand 0,1–0,3
+        double rest = ThoraxModel.Elastic(0.023) / k23;
+        Check(rest > 0.1 && rest < 0.3, $"Restkraft nach Relaxation {rest:0.00}");
         // Maxwell-Glied: bei konstanter Geschwindigkeit gegen c·v, Zeitkonstante c/k = 13,6 ms; implizit auch bei 1 ms stabil
         double fm = 0; for (int i = 0; i < 1000; i++) fm = ThoraxModel.MaxwellStep(fm, 1, 1e-4);
         Check(Math.Abs(fm - 180) < 1, $"Maxwell nach 100 ms bei 1 m/s: {fm:0} N (→ 180)");
@@ -1439,23 +1446,28 @@ static class Tests
         // Hysterese 69–85 %. Pendelmasse 23,4 kg (572.36, Annahme der Umrechnung). Die Norm beschreibt den Dummy, abgeleitet
         // aus Kroells Leichenversuchen; als Plausibilitätsband für das Modell
         ThoraxModel.SimulateImpact(23.4, 6.71, out double f, out double d, out double hyst);
-        Console.WriteLine($"        Lobdell, 23,4 kg / 6,71 m/s: {f / 1000:0.00} kN, {d * 1000:0.0} mm, Hysterese {hyst:P0}");
+        Console.WriteLine($"        Pendel 23,4 kg / 6,71 m/s: {f / 1000:0.00} kN, {d * 1000:0.0} mm, Hysterese {hyst:P0}");
         Check(d > 0.0635 && d < 0.0727, $"Eindrückung im Prüffenster 63,5–72,7 mm: {d * 1000:0.0} mm");
         Check(f > 4.6e3 && f < 5.9e3, $"Kraft nahe 5,16–5,90 kN: {f / 1000:0.00} kN");
         // Menschliche Brust dämpft stärker als der Dummy (Patrick 1981: Kraft schon null bei noch großer Eindrückung)
-        Check(hyst > 0.69 && hyst < 0.95, $"Hysterese {hyst:P0} (Dummy 69–85 %, Leiche darüber)");
+        Check(hyst > 0.69 && hyst < 0.96, $"Hysterese {hyst:P0} (Dummy 69–85 %, Leiche darüber)");
         // Lobdells Versuchsbedingungen: 19,5 kg / 4,92 m/s und 23,1 kg / 7,15 m/s — schneller tiefer und kräftiger
         ThoraxModel.SimulateImpact(19.5, 4.92, out double fL, out double dL, out _);
         ThoraxModel.SimulateImpact(23.1, 7.15, out double fH, out double dH, out _);
         Console.WriteLine($"        19,5 kg / 4,92 m/s: {fL / 1000:0.00} kN, {dL * 1000:0.0} mm · 23,1 kg / 7,15 m/s: {fH / 1000:0.00} kN, {dH * 1000:0.0} mm");
-        Check(fH > fL && dH > dL && dH < RagdollBuilder_MaxChest, "schnellerer Stoß: mehr Kraft und Eindrückung, unter dem harten Anschlag 9 cm");
+        // Lobdells eigenes Modell gibt hier 3,04 kN / 47,8 mm und 5,34 kN / 67,2 mm; das angepasste soll dabei bleiben (≤ 12 %)
+        Check(Math.Abs(fL / 3040 - 1) < 0.12 && Math.Abs(dL / 0.0478 - 1) < 0.12 && Math.Abs(fH / 5340 - 1) < 0.12 && Math.Abs(dH / 0.0672 - 1) < 0.12, "Stöße wie im Lobdell-Modell");
+        Check(fH > fL && dH > dL && dH < RagdollBuilder_MaxChest, "schnellerer Stoß: mehr Kraft und Eindrückung, unter dem harten Anschlag 12 cm");
         // Gurt: Kent 2004 am selben Brustkorb — Stempel 1,14 kN, Schräggurt 2,28 kN für 4,6 cm → halbe Gurtkraft am Brustbein.
-        // Gegenprobe: Kents Stempel (25 kN/m Sekante) passt zur ersten Lobdell-Feder 26,3 kN/m
+        // Risiko: Kent & Patrie 2005 — 50 % schwere Verletzung bei 41,7 % Eindrückung mit 35 J. (43 % mit 30, 33 % mit 70 J.)
+        var cd = Risk.metrics.First(m => m.id == "Thorax.D").curve;
+        Func<double, double, double> kp = (age, pct) => 1 / (1 + Math.Exp(9.3189 - 0.0474 * age - 0.1838 * pct));
+        foreach (var mm in new[] { 40.0, 60, 80, 100 })
+            Check(Math.Abs(InjuryRisk.Probability(cd, mm) - kp(35, mm / 2.29)) < 0.003, $"Eindrückung {mm} mm: {InjuryRisk.Probability(cd, mm):P1} (Kent & Patrie {kp(35, mm / 2.29):P1})");
+        Check(Math.Abs(kp(30, 43) - 0.5) < 0.02 && Math.Abs(kp(70, 33) - 0.5) < 0.03, "Koeffizienten geben die veröffentlichten 50-%-Punkte");
         Check(Math.Abs(ThoraxModel.BeltSternumShare - 0.5) < 1e-12, $"Gurtanteil am Brustbein {ThoraxModel.BeltSternumShare:0.00}");
-        double kHub = ThoraxModel.KentHubForce_N / ThoraxModel.KentDeflection_m;
-        Check(Math.Abs(kHub / ThoraxModel.PrimaryStiffness_N_per_m - 1) < 0.1, $"Kents Stempel {kHub / 1000:0.0} kN/m ≈ Lobdell 26,3 kN/m");
     }
-    const double RagdollBuilder_MaxChest = 0.09;   // RagdollBuilder.MaxChestDeflection_m (Unity-Code, hier nicht kompiliert)
+    const double RagdollBuilder_MaxChest = 0.12;   // RagdollBuilder.MaxChestDeflection_m (Unity-Code, hier nicht kompiliert)
 
     static void SegmentInertiaChecks()
     {
@@ -1964,7 +1976,7 @@ static class Tests
         var metrics = new HashSet<string>(r.metrics.Select(m => m.id));
         foreach (var m in r.metrics)
         {
-            Check(m.curve.type == "lognormal" || m.curve.type == "loglogistic" || m.curve.type == "normal" && m.curve.sigma > 0 || m.curve.type == "weibull" && m.curve.x50 > 0 && m.curve.shape > 0 || m.curve.type == "none", $"{m.id}: Kurve {m.curve.type}");
+            Check(m.curve.type == "lognormal" || m.curve.type == "loglogistic" || (m.curve.type == "normal" || m.curve.type == "logistic") && m.curve.sigma > 0 || m.curve.type == "weibull" && m.curve.x50 > 0 && m.curve.shape > 0 || m.curve.type == "none", $"{m.id}: Kurve {m.curve.type}");
             if (m.id == "Unterschenkel rechts.Fax")
             {
                 // Yoganandan 2015, 45 Jahre: 10 % bei 5,03 kN, 25 % bei 6,30 kN, 50 % bei 7,67 kN

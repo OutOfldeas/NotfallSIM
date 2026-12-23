@@ -18,7 +18,7 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
   Sprunggelenk und LWS (Silder 2007, McGill 1994), Muskelkräfte (Harbo 2012), die meisten Gewebewerte und die Bänder
   mit Kraftkriterium.
 - Die **größten Lücken für die Physik**: Steifigkeit der Gelenkanschläge jenseits des
-  Bewegungsumfangs (Schulter, Hüfte, Ellbogen, Wirbelsäule), die Ratenabhängigkeit des Brustkorbs, Lage einiger Drehpunkte (Sprunggelenk, Wirbelsäule) und die Formparameter
+  Bewegungsumfangs (Schulter, Hüfte, Ellbogen, Wirbelsäule), die vordere Brustwand bei stumpfem Anprall, Lage einiger Drehpunkte (Sprunggelenk, Wirbelsäule) und die Formparameter
   vieler Risikokurven.
 
 ## Größter Einfluss auf Kräfte — zuerst belegen
@@ -27,9 +27,9 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 |---|---|---|---|
 | 1 | Weicher Gelenkanschlag jenseits des Bewegungsumfangs: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — seit 23.12. **gemessen** für Knie seitlich (Kajzer 1993), Knie-Überstreckung (J Biomech Eng 2011) und -Drehung (Ahrens 2011, nur Laxität) und Sprunggelenk (Funk 2002 mit Axiallast, Parenteau 1998); weiter Annahme für Hüfte, Schulter, Ellbogen, Handgelenk, Wirbelsäule, Fußdrehung | `RagdollBuilder.StopFrequency_rad_s`, `joint_ranges.json › stops` | hoch (teilweise erledigt) |
 | 2 | ~~Trägheit der Segmente aus den Kollidern~~ — seit 23.12. nach de Leva 1996 (Schwerpunkt und Trägheitsradien); offen nur noch Hals (Kollider) und die Lage vorn/hinten der Rumpfschwerpunkte | `segment_inertia.json` | erledigt |
-| 3 | ~~Brustkorb als Feder 26 kN/m, Dämpfung 520 Ns/m („Größenordnung, nicht validiert“)~~ — seit 23.12. Lobdell 1973 mit Originalparametern (zweite Feder ab 31,8 mm, Dämpfung je Richtung, Maxwell-Glied); nachgerechnet 64 mm / 4,97 kN im Hybrid-III-Pendelversuch. Offen: zweite Feder parallel gelesen, harter Anschlag 9 cm, Weichteilfeder vor dem Brustbein über den Kontakt | `ThoraxModel`, `ThoraxDriver` | mittel (weitgehend erledigt) |
-| 4 | ~~20 % der Schultergurtkraft am Brustbein~~ — seit 23.12. 50 % aus Kent 2004 (Gurt braucht am selben Brustkorb die doppelte Kraft des Stempels für 4,6 cm); Spanne 33–50 % (Kent 2003). Offen: Lobdells Versteifung ab 31,8 mm passt nicht zu Kents langsamerer Gurtbelastung (Modell dort eher zu steif) | `ThoraxModel.BeltSternumShare` | mittel |
-| 5 | Formparameter vieler Risikokurven (50-%-Wert belegt, Steilheit angenommen) und „didaktische“ Kurven (Thoraxdeflexion x50 55 mm, Femur, VC-Form) | `injury_risk.json` | hoch |
+| 3 | Brustkorb: Aufbau nach Lobdell 1973, Federn und Dämpfung seit 23.12. **an Kent 2004 (≈ 1 m/s) und die Pendelstöße (5–7 m/s) angepasst**. Annahme bleibt: Verlauf außerhalb der Daten (Gurttempo > 46 mm, Stoß > 7,2 m/s), harter Anschlag 12 cm. Brustbeinplatte nur 22 mm vor der starren Thorax-Box → stumpfer Brustanprall zu steif | `ThoraxModel`, `ThoraxDriver`, `RagdollBuilder` | hoch bei stumpfem Anprall, sonst mittel |
+| 4 | Schultergurt: 50 % der Bandkraft am Brustbein (Kent 2004; Spanne 33–50 %) — belegt seit 23.12.; Gurtband 140 kN/m, 6 cm Gurtlose, kein Kraftbegrenzer | `ShoulderBelt` | mittel |
+| 5 | Formparameter vieler Risikokurven (50-%-Wert belegt, Steilheit angenommen) und „didaktische“ Kurven (Femur, VC-Form, Kontaktkraft Thorax); Thorax-Eindrückung seit 23.12. belegt (Kent & Patrie 2005) | `injury_risk.json` | hoch |
 | 6 | Kontaktsteifigkeiten: Restitution aller Körperregionen, Weichteile über Becken/Femur/Schienbein, Fahrzeuginnenraum (Lenkrad, Sitzschaum, Verkleidung) | `impact_model.json`, `vehicle_model.json` | hoch |
 | 7 | Sprunggelenk dreht um den Schwerpunkt des Talus und um die Querachse des Körpers (echte Knöchelachse ~20° gedreht, kein unteres Sprunggelenk) | `build_anatomy.py`, `joint_ranges.json` | mittel |
 | 8 | Wirbelsäulengelenke in der Mitte zwischen den Schwerpunkten zweier Wirbel; nur LWS (L4/L5), Th12/L1, C7/T1, C0/C1 beweglich | `build_anatomy.py`, `add_neck.py` | mittel |
@@ -160,7 +160,7 @@ Fast alles hier ist **Darstellung** bzw. Wundgeometrie; die Reißschwellen selbs
 1. ~~Trägheit der Segmente nach de Leva~~ — erledigt 23.12.
 2. **Anschlagsteifigkeit**: Knie (seitlich, Überstreckung, Drehung) und Sprunggelenk (mit Axiallast) erledigt 23.12.; offen Ellbogen, Schulter, Hüfte,
    Wirbelsäule — oder die Bänder als Kräfte wirken lassen und den Anschlag entschärfen.
-3. ~~**Brustkorb**: Lobdell 1973 übernehmen~~ — erledigt 23.12., Gurtanteil (Nr. 4) ebenfalls; offen ratenabhängige Kennlinie (Kent 2003) und Kroell 1974 bei hoher Geschwindigkeit.
-4. **Risikokurven** mit Originalparametern (Laituri 2005, NCAP 2008 Anhang C, Eppinger 1999).
+3. **Brustkorb**: Kennlinie, Gurtanteil und Risikokurve erledigt 23.12.; offen vordere Brustwand als eigener Kollider (stumpfer Anprall) und Kroell 1974 bei hoher Geschwindigkeit.
+4. **Risikokurven** mit Originalparametern (NCAP 2008 Anhang C, Eppinger 1999).
 5. Sprunggelenkachse nach Inman (durch die Malleolenspitzen) und Drehzentren der Wirbelsäule aus Bildgebungsstudien.
 6. Gewebe ohne Daten: Herzmuskel (Sommer 2015), Rückenmark (Bilston 1996), Extremitätenmuskel, menschliche Lunge.

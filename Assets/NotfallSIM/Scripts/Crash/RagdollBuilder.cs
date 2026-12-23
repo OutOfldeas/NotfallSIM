@@ -44,7 +44,7 @@ namespace NotfallSIM.Crash
         public ConfigurableJoint ShoulderJointRight, ShoulderJointLeft;   // Überdehnung → Luxation (JointStops)
         /// <summary>Passive Gelenkmomente und engere Seitwärtsanschläge (joint_ranges.json); vor jedem Physikschritt Apply().</summary>
         public PassiveJointDriver Passive;
-        /// <summary>Brustkorb nach Lobdell 1973 (zweite Feder, Dämpfung je Richtung, Maxwell-Glied); vor jedem Schritt Apply(dt).</summary>
+        /// <summary>Brustkorb (ThoraxModel: zweite Feder, Dämpfung je Tempo, Maxwell-Glied); vor jedem Schritt Apply(dt).</summary>
         public ThoraxDriver Chest;
         public Transform Body => Root.transform;
         /// <summary>Für die Risiko-Heatmap: je Segment ein einfärbbarer Körper (beim anatomischen Ragdoll anfangs unsichtbar).</summary>
@@ -545,13 +545,14 @@ namespace NotfallSIM.Crash
             return rd;
         }
 
-        // Brustkorb als Feder-Dämpfer zwischen Sternum und Wirbelsäule nach Lobdell et al. 1973 (ThoraxModel): Unity hält die
-        // erste Feder 26,3 kN/m und die Dämpfung (Richtung setzt ThoraxDriver), zweite Feder ab 31,8 mm und Maxwell-Glied gibt
-        // ThoraxDriver. Harter Anschlag 9 cm bleibt Annahme (Rippen an der Wirbelsäule).
+        // Brustkorb als Feder-Dämpfer zwischen Sternum und Wirbelsäule (ThoraxModel: Lobdell 1973, an Kent 2004 angepasst): Unity hält die
+        // erste Feder und die Dämpfung (Wert setzt ThoraxDriver je Tempo), zweite Feder und Maxwell-Glied gibt
+        // ThoraxDriver. Harter Anschlag 12 cm (52 % der Brusttiefe) bleibt Annahme;
+        // 9 cm lagen unter der 50-%-Schwelle schwerer Verletzungen (Kent & Patrie: 41,7 % = 95 mm mit 35 J.).
         public const float ChestStiffness_N_per_m = (float)ThoraxModel.PrimaryStiffness_N_per_m,
-                           ChestDamping_Ns_per_m = (float)ThoraxModel.DampingCompression_Ns_per_m,
+                           ChestDamping_Ns_per_m = (float)ThoraxModel.DampingCoefficient,
                            SternumMass_kg = (float)ThoraxModel.SternumMass_kg;
-        public const float MaxChestDeflection_m = 0.09f;
+        public const float MaxChestDeflection_m = 0.12f;
 
         static void AddSternum(Ragdoll rd, Rigidbody thorax, Transform body, float H, float thoraxHeight)
         {

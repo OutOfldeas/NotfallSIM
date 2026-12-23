@@ -82,16 +82,23 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 - [ ] Offen: Kontaktsteifigkeit des Halses (Kehlkopf: Melvin et al. 1973, SAE 730967 — Werte noch nicht erschlossen); Verletzungen aus der Bewegung des unteren Gelenks (HWS-Distorsion, Facettengelenke) und Nij-Zuordnung weiterer Verletzungen; Halsfett mit eigener Messung; Unterteilung C0–C1/C1–C2 und Aufteilung Beugung/Streckung nach Daten
 - [ ] In Unity prüfen: Crash frontal und seitlich — Kopfbewegung plausibel, kein Zittern an den kleinen oberen Grenzen (Seitneigung 4,75°), Nij-Werte gegenüber vorher; Schockraum-Lagerung (Oberkörper hoch), Haut am Hals; Gewalt-Sandbox stehend: Kopf bleibt oben (Tonus an beiden Gelenken)
 
-## Brustkorb nach Lobdell 1973 (23.12.2026, nur offline)
+## Brustkorb, Gurt und Rippenrisiko (23.12.2026, nur offline)
 
-- [x] **Brustkorbmodell mit den Originalparametern** (`Crash/ThoraxModel.cs`, Zusammenstellung Thunnissen et al., IRCOBI 1994, Tab. 2): Brustbein 0,45 kg, Rippenkorb 26,3 kN/m, **ab 31,8 mm zusätzlich 78,8 kN/m**, Dämpfung **525 N·s/m beim Eindrücken, 1230 N·s/m beim Entlasten**, viskoelastisches Maxwell-Glied 13,2 kN/m in Reihe mit 180 N·s/m. Bisher nur die erste Feder (26 kN/m) und symmetrische Dämpfung 520 N·s/m („Größenordnung, nicht validiert“) — die stimmten mit Lobdell überein, es fehlten Versteifung, Entlastungsdämpfung und Maxwell-Glied
-- [x] Zweite Feder parallel zur ersten gelesen (wie die zweite Feder in der mechanischen Umsetzung von Neathery & Lobdell 1973). Nachgerechneter Pendelversuch 23,4 kg / 6,71 m/s: **64,1 mm, 4,97 kN** — Hybrid-III-Prüffenster (49 CFR 572.34) 68,1 ± 4,6 mm, 5,53 ± 0,37 kN; die andere Lesart („ersetzt“) gäbe 67,7 mm / 4,53 kN. Lobdells Versuchsbedingungen: 19,5 kg / 4,92 m/s → 3,04 kN, 47,8 mm; 23,1 kg / 7,15 m/s → 5,34 kN, 67,2 mm. Hysterese 90 % (Dummy 69–85 %; Leichen dämpfen stärker, Patrick 1981)
-- [x] Im Ragdoll (`Crash/ThoraxDriver.cs`): Unity hält die erste Feder und die Dämpfung im Gelenkantrieb (implizit, stabil auch beim 1-ms-Schritt des Vorlaufs); der Treiber setzt vor jedem Schritt die Dämpfung nach der Richtung und gibt zweite Feder und Maxwell-Kraft zwischen Brustbein und Thorax — in allen vier Rechenschleifen (Crash, Vorlauf, Gewalt, Szenario)
-- [x] Test „Brustkorb nach Lobdell 1973 …“; 98 Tests grün, Parität identisch, Platzhalterprüfung ohne Fehler
-- [x] **Gurtanteil am Brustbein 50 % statt 20 %** (`ThoraxModel.BeltSternumShare`, `CrashRig.SternumBeltShare`): Kent, Lessley & Sherwood 2004 (Stapp, 15 Leichen, gurtähnliche Belastungsrate wie im 48-km/h-Schlittenversuch) brauchten für 4,6 cm Brustbein-Eindrückung am selben Brustkorb 2,28 kN mit dem Schräggurt und 1,14 kN mit dem Stempel. Lobdells Modell beschreibt den Stempel → die halbe Gurtkraft drückt das Brustbein ein, der Rest geht über Schlüsselbein, Schulter und Rippen in den Thorax. Gegenprobe: Kents Stempel (Sekante 25 kN/m) ≈ erste Lobdell-Feder 26,3 kN/m. Kent et al. 2003 (2 Leichen) fanden den Gurt etwa dreimal so steif wie den Stempel (≈ 33 %) — Spanne 0,33–0,5. Die 20 % waren gewählt, damit 5 kN Gurtkraft ≈ 40 mm wie am Hybrid III ergeben (Dummy statt Mensch)
-- [ ] In Unity prüfen: PKW frontal 50 km/h mit Gurt/Airbag — Deflexion gegenüber vorher (44 mm): mehr Gurtlast am Brustbein (×2,5), aber steifer ab 32 mm; Szenario mit angegurteten Insassen; kein Zittern am Brustbein, Viscous Criterion
-- [ ] Offen: Kents Stempelversuche zeigen bis 46 mm keine Versteifung — Lobdells zweite Feder ab 31,8 mm stammt aus Stoßversuchen (4,9–7,2 m/s) und bildet vermutlich auch die Geschwindigkeitsabhängigkeit ab. Bei Gurtgeschwindigkeit ergibt das Modell für Kents Gurtkraft ≈ 35 statt 46 mm (eher zu steif). Ratenabhängige Kennlinie (Kent 2003: quasilinear-viskoelastisch) wäre der nächste Schritt
-- [ ] Offen: Weichteilfeder vor dem Brustbein (281 kN/m) übernimmt im Ragdoll der Kontakt (`impact_model.json`), nicht abgeglichen; harter Anschlag 9 cm weiter Annahme; Modell gilt für mittigen Stoß von vorn (Gurtlast schräg, seitlich nicht abgebildet); Kroells Leichenversuche bei höherer Geschwindigkeit (Kroell 1974, bis 9,8 m/s) nicht nachgerechnet
+- [x] **Brustkorb mit einem Parametersatz für Gurt und Stoß** (`Crash/ThoraxModel.cs`, `ThoraxDriver.cs`). Lobdells Originalparameter (1973; Thunnissen 1994, Tab. 2) passen nur zu Stößen mit 5–7 m/s: Bei Gurttempo (≈ 1 m/s) bräuchten sie 3,0 kN für 46 mm, gemessen sind mit dem Stempel 1,14 kN (Kent 2004, 15 Leichen, Reaktionskraft hinter dem Rücken). Aufbau und Massen bleiben von Lobdell, **Federn und Dämpfung sind an beide Datensätze angepasst** (keine Messwerte einzelner Bauteile): 6,2 kN/m, ab 42,6 mm zusätzlich 115 kN/m, Dämpfungskraft 315·v^1,72 N, Entlasten × 2,34, Maxwell-Glied 13,2 kN/m / 180 N·s/m
+  | Versuch | Modell | Vergleich |
+  |---|---|---|
+  | Stempel 1 m/s, 46 mm | 1,17 kN | 1,14 kN (Kent 2004) |
+  | Pendel 23,4 kg / 6,71 m/s | 4,97 kN, 64,8 mm | 5,53 ± 0,37 kN, 68,1 ± 4,6 mm (Hybrid III, 49 CFR 572.34) — Kraft etwas zu klein |
+  | 19,5 kg / 4,92 m/s | 3,20 kN, 53,0 mm | 3,04 kN, 47,8 mm (Lobdells Modell) |
+  | 23,1 kg / 7,15 m/s | 5,40 kN, 66,9 mm | 5,34 kN, 67,2 mm (Lobdells Modell) |
+
+  Unabhängige Gegenprobe: Restkraft nach Relaxation bei 23 mm ≈ 24 % (Kent 2003: 10–30 %)
+- [x] **Schultergurt als ein Band** (`Crash/ShoulderBelt.cs`): eine Bandkraft, davon **50 % der Kraft** am Brustbein (Kent 2004: Gurt 2,28 kN, Stempel 1,14 kN für 4,6 cm; Kent 2003 mit 2 Leichen eher 33 %). **Fehler behoben**: Vorher waren die 50 % (und die alten 20 %) ein Anteil der Gurt*steifigkeit* — weil das Brustbein nachgibt, kamen dort statisch nur 21–27 % (bzw. 11 %) der Kraft an
+- [x] **Risikokurve Brustkorbeindrückung** aus Kent & Patrie 2005 (93 Leichenversuche, unabhängig von der Belastungsart): 50 % schwere Verletzung (> 6 Rippenfrakturen) bei 95 mm mit 35 J. statt didaktisch 55 mm. Neuer Kurventyp „logistic“. Nötig, weil das Modell jetzt menschliche Eindrückung liefert (Gurtspitze 5 kN ≈ 60 mm), nicht die des steiferen Dummys. Harter Anschlag 12 statt 9 cm (Annahme)
+- [x] 98 Tests, Parität, Platzhalterprüfung ohne Fehler
+- [ ] In Unity prüfen: PKW frontal 50 km/h mit Gurt/Airbag — Eindrückung vorher 44 mm, erwartet je nach Gurtkraft 55–70 mm (Protokoll „Gurt S … N, Brust … mm“), kein Zittern am Brustbein, Gurt hält auch im Szenario, Gurtmarken vorhanden, VC (steigt mit der weicheren Brust, Kurve unverändert)
+- [ ] **Offen, wichtig bei stumpfem Brustanprall**: Die Brustbeinplatte ragt nur 22 mm vor die starre Thorax-Box. Breite Gegenstände (Lenkrad, Armaturenbrett, Schläger) treffen danach die Box — Eindrückung zu klein, Kraft zu groß. Gurt und Airbag nicht betroffen. Lösung: vordere Brustwand als eigener Kollider mit ≈ 12 cm Weg; nur mit Unity-Test
+- [ ] Offen: Bereiche ohne Messdaten — Gurttempo über 46 mm (dort greift die steife zweite Feder, an Stößen bestimmt), Stöße über 7,2 m/s (Kroell 1974, bis 9,8 m/s); Gurtband ohne Kraftbegrenzer (140 kN/m, Annahme); Rippenserienfraktur (≥ 3 Rippen) wird mit der Kurve für > 6 Frakturen eher unterschätzt; Brusttiefe fest 229 mm
 
 ## Gelenkanschläge mit Messdaten (23.12.2026, nur offline)
 
@@ -285,10 +292,10 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 - [x] Differenzialdiagnosen ohne Physiologie ergänzen (differentials.json)
 - [ ] Review-Tabelle aller Befundtexte durch Nutzer und Arzt abarbeiten, Ergebnisse in die Daten übernehmen
 - [ ] Sandbox in Unity testen: Stabilität, Kniebeugung, Größenordnung der Messwerte — *9.11.2026: alle sieben Modi in Unity durchgeklickt, laufen stabil; Größenordnung der Messwerte weiter offen (siehe „Unplausible Messwerte“ unten)*
-- [ ] Risikokurven Thorax (Deflexion, Laituri 2005), Femur (AIS2+) und Nij aus 73 FR 40016 (NCAP 2008, Anhang C) übernehmen
+- [ ] Risikokurven (Thorax-Eindrückung erledigt 23.12. mit Kent & Patrie 2005) Femur (AIS2+) und Nij aus 73 FR 40016 (NCAP 2008, Anhang C) übernehmen
 - [ ] HIC-Kurve: Zuordnung der Parameter (7,45231/0,73998) zu HIC15 vs. HIC36 im NHTSA-Original prüfen
 - [ ] Sandbox gegen NHTSA-Crashtestdaten kalibrieren (Kalibrierlauf in Unity ausführen, weitere Referenzen ergänzen)
-- [x] Thoraxmodell: Parameter von Lobdell 1973 übernommen (23.12., Abschnitt „Brustkorb nach Lobdell 1973“); Kroell 1974 bei hoher Geschwindigkeit offen
+- [x] Thoraxmodell: Parameter von Lobdell 1973 übernommen (23.12., Abschnitt „Brustkorb, Gurt und Rippenrisiko“); Kroell 1974 bei hoher Geschwindigkeit offen
 - [ ] Gewalt-Sandbox in Unity: Vorzeichen der Kontaktnormale, Faustschlag 3–4 kN, Ziegel auf den Kopf, Messer stoppt an Rippe — *9.11.2026: Faustschlag 9 m/s gegen Becken 2,4 kN; Messerstich 6 m/s in den Thorax 15 cm tief „durch den Knochen“ (Messer stoppt also nicht an der Rippe — prüfen); Ziegel auf den Kopf offen*
 - [ ] Körperbau: Brustwand-Streuung bei gleichem BMI, Fettdicke am Unterschenkel, Fett-Modul bei niedrigen Dehnraten belegen
 - [ ] Schädel- und Organwiderstand im Stichkanal, Kantenbreite und Schnitttiefe je N mit Messungen belegen; Steifigkeit von Becken und Extremitäten
