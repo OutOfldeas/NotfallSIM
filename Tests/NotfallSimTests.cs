@@ -71,6 +71,7 @@ static class Tests
         Run("Hand und Fuß: eigene Segmente am Hand- und Sprunggelenk, Massen nach de Leva, Haut und Knochen zugeordnet", HandFootSegmentChecks);
         Run("Nachträgliche Verletzungen: Kriterien und präklinischer Blutverlust für die Rettungszeit", LateInjuryChecks);
         Run("Bänder und Gelenke: Hüftluxation (Rupp), Supinationstrauma, HWS-Distorsion (NIC)", LigamentInjuryChecks);
+        Run("Gelenkanschläge: gemessene Steifigkeit jenseits des Bewegungsumfangs (Knie seitlich, Sprunggelenk)", MeasuredJointStopChecks);
         Run("Trägheit: Schwerpunkt und Trägheitsmomente der Segmente nach de Leva 1996", SegmentInertiaChecks);
         Run("Bandkraft: Kennlinie, Bruchlast je Band mit Quelle, Geometrie um die Epikondylenachse, Kniewinkel nur als Ersatz", LigamentForceChecks);
         Run("Gelenke: Bewegungsumfang mit Quellen, Grenzen ab Neutral-0, passive Momente (Silder 2007, McGill 1994)", JointRangeChecks);
@@ -1376,6 +1377,35 @@ static class Tests
         Check(!hipAfter.Any(x => x.Contains("verkürzt")) && hipAfter.Any(x => x.StartsWith("Nach Reposition")), "Hüfte nach Reposition: " + string.Join(" | ", hipAfter));
         Check(!shAfter.Any(x => x.Contains("Epaulette")) && shAfter.Any(x => x.StartsWith("Nach Reposition")), "Schulter nach Reposition: " + string.Join(" | ", shAfter));
         Check(defs["hueftluxation_hinten_rechts"].criteria.Any(c => c.tags.Contains(log[0].Tag)), "Kriterium Reposition Hüfte passt zum Tag der Maßnahme");
+    }
+
+    static void JointStopChecks()
+    {
+        var f = Load<JointRangeFile>("joint_ranges.json");
+        var knee = f.joints.First(e => e.name == "Knie"); var ankle = f.joints.First(e => e.name == "Sprunggelenk");
+        Check(knee.stops != null && ankle.stops != null, "Anschlagsdaten für Knie und Sprunggelenk");
+        foreach (var e in f.joints.Where(x => x.stops != null))
+            Check(f.sources.Any(s => s.id == e.stops.sourceId) && !string.IsNullOrEmpty(e.stops.note), e.name + ": Quelle der Anschlagsteifigkeit");
+        // Zahlen aus den Versuchen nachrechnen: Knie 112 Nm bei 10° Biegung, Rand 5°; Inversion 21 Nm bei 38°, Rand 20,5° (4 Nm)
+        Check(Math.Abs(knee.stops.abd - 112 / (5 * Math.PI / 180)) < 1, $"Knie seitlich {knee.stops.abd} Nm/rad");
+        Check(Math.Abs(ankle.stops.abd - 17 / (17.5 * Math.PI / 180)) < 0.2, $"Inversion {ankle.stops.abd} Nm/rad");
+        Check(ankle.stops.add > ankle.stops.abd && ankle.stops.ext > ankle.stops.flex, "Eversion steifer als Inversion, Plantarflexion steifer als Dorsalextension");
+        // Moment am Versagenspunkt aus der Steifigkeit: Inversion 4 Nm + k·(38° − 20,5°) ≈ 21 Nm
+        Check(Math.Abs(4 + ankle.stops.abd * 17.5 * Math.PI / 180 - 21) < 0.2, "Inversion: 21 Nm bei 38°");
+
+        // Aufteilung Unity/Treiber: Unity die weichere Seite, Standard dort, wo nichts gemessen ist
+        var st = JointRange.StopSet(ankle, 100, 0.01);
+        Check(st.Measured && Math.Abs(st.KUnityX - ankle.stops.flex) < 1e-9 && Math.Abs(st.KUnityYZ - ankle.stops.abd) < 1e-9, "Unity: weichere Seite je Achse");
+        var hip = JointRange.StopSet(f.joints.First(e => e.name == "Hüfte"), 500, 0.3);
+        Check(!hip.Measured && hip.KFlex == 500 && hip.KUnityYZ == 500, "Hüfte ohne Messung: Standard");
+        Check(Math.Abs(st.C(100) - Math.Sqrt(100 * 0.01)) < 1e-12, "Dämpfung bei Dämpfungsgrad 0,5");
+        // Treibermoment: steifere Seite ergänzt Unity genau auf ihre Steifigkeit; ohne Überschreitung nichts
+        double over = 5;   // Grad jenseits der Grenze, Unity-Grenze = anatomische Grenze
+        double extra = JointRange.ExtraStopMoment(st.KAdd, st.KUnityYZ, 0, 0, over, over, 0);
+        Check(Math.Abs(extra + st.KUnityYZ * over * Math.PI / 180 - st.KAdd * over * Math.PI / 180) < 1e-9, "Eversion: Unity + Treiber = gemessene Steifigkeit");
+        Check(JointRange.ExtraStopMoment(st.KAbd, st.KUnityYZ, 1, 1, 0, 0, 3) == 0, "im Umfang kein Anschlagmoment");
+        // engere Seite vor der Unity-Grenze: volle Steifigkeit der Seite
+        Check(Math.Abs(JointRange.ExtraStopMoment(200, 100, 0, 0, 2, 0, 0) - 200 * 2 * Math.PI / 180) < 1e-9, "engere Seite vor der Unity-Grenze");
     }
 
     static void SegmentInertiaChecks()
@@ -3160,7 +3190,7 @@ static class Tests
         }
     }
 
-    static void JointStopChecks()
+    static void MeasuredJointStopChecks()
     {
         // 20° um die zweite Achse (Knie: seitliche Biegung), Gelenkrahmen X = (1,0,0), Y = (0,0,1)
         double h = 10 * Math.PI / 180;   // halber Winkel

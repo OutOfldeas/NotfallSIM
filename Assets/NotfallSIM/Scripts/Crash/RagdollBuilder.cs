@@ -716,10 +716,15 @@ namespace NotfallSIM.Crash
             // 11 500 ohne jeden Kopfkontakt). Steifigkeit aus der Trägheit des Segments um die Beugeachse durch das Gelenk
             // (de Leva + Steiner; vorher Näherung m·(d² + 0,01 m²)): Eigenfrequenz des Anschlags 100 rad/s (16 Hz),
             // Dämpfungsgrad 0,5 — Annahme, nicht gemessen.
+            // Wo Messungen vorliegen (joint_ranges.json › stops: Knie seitlich, Sprunggelenk), gilt die gemessene Steifigkeit; Unity
+            // bekommt je Achse die weichere Seite, die steifere ergänzt der PassiveJointDriver.
             float inertia = InertiaAbout(child, axisW, worldAnchor);
             float kStop = Mathf.Max(30f, inertia * StopFrequency_rad_s * StopFrequency_rad_s), cStop = inertia * StopFrequency_rad_s;
-            j.angularXLimitSpring = new SoftJointLimitSpring { spring = kStop, damper = cStop };
-            j.angularYZLimitSpring = new SoftJointLimitSpring { spring = kStop, damper = cStop };
+            var stops = JointRange.StopSet(range, kStop, inertia);
+            float kX = (float)stops.KUnityX, kYZ = (float)stops.KUnityYZ;
+            float cX = stops.Measured ? (float)stops.C(kX) : cStop, cYZ = stops.Measured ? (float)stops.C(kYZ) : cStop;
+            j.angularXLimitSpring = new SoftJointLimitSpring { spring = kX, damper = cX };
+            j.angularYZLimitSpring = new SoftJointLimitSpring { spring = kYZ, damper = cYZ };
             j.rotationDriveMode = RotationDriveMode.Slerp;
             j.slerpDrive = new JointDrive { positionSpring = tone, positionDamper = tone * 0.1f, maximumForce = float.MaxValue };
             j.projectionMode = JointProjectionMode.PositionAndRotation;
@@ -733,7 +738,7 @@ namespace NotfallSIM.Crash
             if (range != null)
             {
                 jr.Range = range; jr.Male = male; jr.Segment = segment; jr.Side = abdSign != 0 ? abdSign : JointRange.Side(segment); jr.Invert = kneeInvert;
-                jr.RestAngles = rest; jr.UnityY = swingY; jr.StopK = kStop; jr.StopC = cStop;
+                jr.RestAngles = rest; jr.UnityY = swingY; jr.StopK = kYZ; jr.StopC = cYZ; jr.Stops = stops;
             }
             return j;
         }

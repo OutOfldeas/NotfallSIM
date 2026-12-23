@@ -21,6 +21,7 @@ namespace NotfallSIM.Crash
             public JointRest Rest;
             public Vector3 A, B, C;   // Gelenkachsen im Kindrahmen: Beugung, seitwärts, Drehung (wie JointStops.Components)
             public bool CheckAbd, CheckAdd;
+            public double AbdEdge, AddEdge;   // Grenzen des symmetrischen Unity-Anschlags (anatomisch, Grad)
         }
 
         readonly List<J> _joints = new List<J>();
@@ -51,7 +52,7 @@ namespace NotfallSIM.Crash
                 _joints.Add(new J
                 {
                     Joint = j, Child = kv.Value, Parent = j.connectedBody, Rest = r, A = a, B = b, C = Vector3.Cross(a, b),
-                    CheckAbd = e.abd < abdEdge - 0.5, CheckAdd = -e.add > addEdge + 0.5
+                    CheckAbd = e.abd < abdEdge - 0.5, CheckAdd = -e.add > addEdge + 0.5, AbdEdge = abdEdge, AddEdge = addEdge
                 });
                 names.Add(kv.Key);
             }
@@ -84,15 +85,33 @@ namespace NotfallSIM.Crash
                 var tr = j.Child.transform;
                 Vector3 aW = tr.TransformDirection(j.A), bW = tr.TransformDirection(j.B), cW = tr.TransformDirection(j.C);
                 int side = JointRange.AbdSign(r.Range, r.Side);
-                if (j.CheckAbd || j.CheckAdd)
-                {
-                    // Seitwärtsanschlag: Feder + Dämpfer wie der weiche Anschlag in Unity (Annahme, RagdollBuilder.StopFrequency_rad_s)
-                    double abd = _angles[i].Abd;
-                    double rate = side * Vector3.Dot(j.Child.angularVelocity - j.Parent.angularVelocity, bW);   // rad/s, positiv = abduzierend
-                    double over = j.CheckAbd && abd > r.Range.abd ? abd - r.Range.abd : j.CheckAdd && abd < -r.Range.add ? abd + r.Range.add : 0;
-                    if (over != 0) mAbd -= r.StopK * over * Mathf.Deg2Rad + r.StopC * rate;
-                }
                 int sense = JointRange.Sense(r.Range, r.Invert);
+                var st = r.Stops;
+                Vector3 wRel = j.Child.angularVelocity - j.Parent.angularVelocity;
+                if (j.CheckAbd || j.CheckAdd || st.Measured)
+                {
+                    // Seitwärtsanschlag ab der anatomischen Grenze mit der Steifigkeit der Seite (gemessen oder Standard), abzüglich
+                    // dessen, was der symmetrische Anschlag in Unity ab seiner Grenze schon gibt
+                    double abd = _angles[i].Abd;
+                    double rate = side * Vector3.Dot(wRel, bW);   // rad/s, positiv = abduzierend
+                    double overA = abd > r.Range.abd ? abd - r.Range.abd : abd < -r.Range.add ? abd + r.Range.add : 0;
+                    double overU = abd > j.AbdEdge ? abd - j.AbdEdge : abd < j.AddEdge ? abd - j.AddEdge : 0;
+                    double kSide = overA > 0 ? st.KAbd : st.KAdd;
+                    if (overA != 0 || overU != 0)
+                        mAbd -= JointRange.ExtraStopMoment(kSide, st.KUnityYZ, st.C(kSide), st.C(st.KUnityYZ), overA, overU, rate);
+                }
+                if (st.Measured && st.KFlex != st.KExt)
+                {
+                    // Beugeachse: Unity hat die weichere Seite, hier der Rest der steiferen (Grenzen in Unity = anatomische Grenzen)
+                    double flex = _angles[i].Flex, fMax = JointRange.Flex(r.Range, r.Male), eMax = JointRange.Ext(r.Range, r.Male);
+                    double over = flex > fMax ? flex - fMax : flex < -eMax ? flex + eMax : 0;
+                    if (over != 0)
+                    {
+                        double kSide = over > 0 ? st.KFlex : st.KExt;
+                        double rate = sense * Vector3.Dot(wRel, aW);   // rad/s, positiv = beugend
+                        mFlex -= JointRange.ExtraStopMoment(kSide, st.KUnityX, st.C(kSide), st.C(st.KUnityX), over, over, rate);
+                    }
+                }
                 Vector3 t = (float)(sense * mFlex) * aW + (float)(side * mAbd) * bW + (float)mRot * cW;
                 if (t.sqrMagnitude < 1e-12f) continue;
                 if (!j.Child.isKinematic) j.Child.AddTorque(t);

@@ -19,6 +19,8 @@ namespace NotfallSIM.Crash
         public JointAngles RestAngles;
         /// <summary>Symmetrische Seitwärtsgrenze in Unity (Grad) und Steifigkeit/Dämpfung des weichen Anschlags.</summary>
         public float UnityY, StopK, StopC;
+        /// <summary>Anschlagsteifigkeit je Seite (gemessen oder Standard) und die Werte in Unity.</summary>
+        public JointStopSet Stops;
 
         /// <summary>Anatomische Stellung aus den Winkeln gegenüber der Bezugslage (JointStops.Components).</summary>
         public JointAngles Anatomical(double twist, double swingY, double swingZ) =>

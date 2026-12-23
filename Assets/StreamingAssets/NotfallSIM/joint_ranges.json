@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "note": "Bewegungsumfang (Neutral-0-Methode, Grad je Richtung) und passive Gelenkmomente des Ragdolls. Beugung = flex, Streckung = ext, Abduktion/Seitneigung = abd/add, Drehung = rot (je Richtung). flexionSense: Drehsinn der Beugung um die Querachse des Körpers (rechte Hand, Achse nach rechts): +1 = das Kindsegment kippt nach vorn, wenn es nach oben zeigt bzw. nach hinten, wenn es nach unten zeigt (Knie, Wirbelsäule, Kopf), −1 = Hüfte, Schulter, Ellbogen. kind: kugel (Winkel des Kindsegments gegenüber der Längsachse des Elternsegments), scharnier (Winkel zwischen den beiden Segmentachsen), wirbelsaeule bzw. ruhelage (Winkel aus der Drehung gegenüber der Ruhelage des Modells: aufrecht, Arme hängend, Handflächen nach vorn, Fuß rechtwinklig; ruhelage mit Seite). Handgelenk: eigene Achsen aus body.bin (Beugung = zur Handfläche, Seitwärts = Radialabduktion positiv).",
-  "stopNote": "Jenseits des Bewegungsumfangs bremst weiter der weiche Anschlag (RagdollBuilder: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — Annahme). Unity kennt für die Seitwärtsachse nur symmetrische Grenzen; die engere Seite übernimmt der PassiveJointDriver mit derselben Steifigkeit.",
+  "stopNote": "Jenseits des Bewegungsumfangs bremst weiter der weiche Anschlag (RagdollBuilder: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — Annahme). Unity kennt für die Seitwärtsachse nur symmetrische Grenzen; die engere Seite übernimmt der PassiveJointDriver mit derselben Steifigkeit. Gemessene Anschlagsteifigkeit (stops, Nm/rad) ersetzt die Eigenfrequenz für Knie seitlich (Kajzer 1993) und das Sprunggelenk (Funk 2002, Parenteau 1998); Unity bekommt je Achse die weichere Seite, die steifere ergänzt der PassiveJointDriver.",
   "passiveNote": "Passive Momente wirken zusätzlich zum Haltetonus und werden gegenüber der Ausgangshaltung gerechnet (Moment(Winkel) − Moment(Ausgangshaltung)): die Ausgangshaltung hält weiter der Tonusantrieb, die gemessenen Kurven liefern, wie viel stärker das Gewebe bei Auslenkung zurückzieht. Jeder Exponentialterm wird oberhalb von maxTerm_Nm linear fortgesetzt (jenseits der Messung; danach übernimmt der Anschlag).",
   "maxTerm_Nm": 100,
   "joints": [
@@ -45,7 +45,15 @@
       "abdSourceId": "",
       "rot": 5,
       "rotSourceId": "",
-      "note": "Streckung = Überstreckung über die gerade Stellung. Seitliche Biegung und Drehung je 5° sind eine Annahme (wie bisher); die Biegung wertet JointStops gegen den EEVC-Grenzwert 15° aus."
+      "note": "Streckung = Überstreckung über die gerade Stellung. Seitliche Biegung und Drehung je 5° sind eine Annahme (wie bisher); die Biegung wertet JointStops gegen den EEVC-Grenzwert 15° aus.",
+      "stops": {
+        "flex": 0,
+        "ext": 0,
+        "abd": 1283,
+        "add": 1283,
+        "sourceId": "kajzer1993",
+        "note": "Seitliche Biegung des gestreckten Knies (dynamisch, 17 Versuche): erster Schaden (Innenband gedehnt/gerissen) bei etwa 10° Biegung, Moment 101 ± 21 Nm (16 km/h) bzw. 123 ± 35 Nm (20 km/h). Linear von 0 Nm am Rand des Modell-Umfangs (5°, Annahme) bis 112 Nm (Mittel) bei 10°: 1283 Nm/rad. Varus ohne eigene Daten mit demselben Wert (Annahme). Kajzers Momentberechnung wird angezweifelt (Soni et al.); muskelaktive Knie bis 40 % steifer."
+      }
     },
     {
       "name": "Sprunggelenk",
@@ -66,7 +74,15 @@
       "abdSourceId": "schwarz2011",
       "rot": 10,
       "rotSourceId": "",
-      "note": "Beugung = Dorsalextension, Streckung = Plantarflexion (Soucie 2011, 20–44 J.). Seitwärts = Inversion 20,5° / Eversion 13,6° bei 4 Nm (Männer; Frauen 25,5° / 16,6°; Schwarz 2011, 100 Probanden 19–25 J., Arthrometer). Abduktion/Adduktion des Fußes ±10° Annahme. Achse = Querachse des Körpers (die Knöchelachse ist rund 20° nach außen gedreht — Vereinfachung). Passive Momente: Plantarflexoren und Gastrocnemius (Silder 2007)."
+      "note": "Beugung = Dorsalextension, Streckung = Plantarflexion (Soucie 2011, 20–44 J.). Seitwärts = Inversion 20,5° / Eversion 13,6° bei 4 Nm (Männer; Frauen 25,5° / 16,6°; Schwarz 2011, 100 Probanden 19–25 J., Arthrometer). Abduktion/Adduktion des Fußes ±10° Annahme. Achse = Querachse des Körpers (die Knöchelachse ist rund 20° nach außen gedreht — Vereinfachung). Passive Momente: Plantarflexoren und Gastrocnemius (Silder 2007).",
+      "stops": {
+        "flex": 60.6,
+        "ext": 135.2,
+        "abd": 55.7,
+        "add": 171.1,
+        "sourceId": "funk2002",
+        "note": "Inversion/Eversion: dynamisch ohne Axiallast (Funk 2002): Verletzung bei 21 ± 5 Nm / 38 ± 8° (Inversion) und 47 ± 21 Nm / 28 ± 4° (Eversion); vom Rand des Umfangs (20,5°/13,6° bei 4 Nm, Schwarz 2011) linear: 55.7 bzw. 171.1 Nm/rad. Mit 2 kN Axiallast hält das Gelenk deutlich mehr (Inversion 77 ± 27 Nm bei 40°) — nicht berücksichtigt, also eher zu weich. Dorsalextension/Plantarflexion quasistatisch (Parenteau 1998): Versagen bei 33,1 ± 16,5 Nm / 44,0° bzw. 40,1 ± 9,2 Nm / 71,6°, ab dem Rand des Umfangs (12,7°/54,6°, Soucie 2011) mit 0 Nm angenommen: 60.6 bzw. 135.2 Nm/rad (Präparate ohne Muskeln; die Muskeln kommen über die passiven Momente nach Silder 2007 dazu). Drehung des Fußes folgt in Unity der weicheren Seitwärtsseite (Annahme)."
+      }
     },
     {
       "name": "Schulter",
@@ -479,6 +495,21 @@
       "id": "schwarz2011",
       "citation": "Schwarz NA, Kovaleski JE, Heitman RJ, Gurchiek LR, Gubler-Hanna C. Arthrometric measurement of ankle-complex motion: normative values. J Athl Train 2011;46(2):126–132",
       "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3070499"
+    },
+    {
+      "id": "kajzer1993",
+      "citation": "Kajzer J, Cavallero C, Bonnoit J, Morjane A, Ghanouchi S. Response of the knee joint in lateral impact: effect of bending moment. Proceedings of the 1993 International IRCOBI Conference on the Biomechanics of Impacts.",
+      "url": "https://swov.nl/en/publicatie/response-knee-joint-lateral-impact-effect-bending-moment"
+    },
+    {
+      "id": "funk2002",
+      "citation": "Funk JR, Srinivasan SCM, Crandall JR, Khaewpong N, Eppinger RH, Jaffredo AS, Potier P, Petit PY. The effects of axial preload and dorsiflexion on the tolerance of the ankle/subtalar joint to dynamic inversion and eversion. Stapp Car Crash Journal 46 (2002), SAE 2002-22-0013.",
+      "url": "https://doi.org/10.4271/2002-22-0013"
+    },
+    {
+      "id": "parenteau1998",
+      "citation": "Parenteau CS, Viano DC, Petit PY. Biomechanical properties of human cadaveric ankle-subtalar joints in quasi-static loading. J Biomech Eng. 1998;120(1):105–111.",
+      "url": "https://wbldb.lievers.net/10151459.html"
     }
   ]
 }

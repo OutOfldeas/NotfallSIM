@@ -1,4 +1,4 @@
-# Annahmen im Modell (Stand 22.12.2026)
+# Annahmen im Modell (Stand 23.12.2026)
 
 Durchsicht von Daten (`StreamingAssets/NotfallSIM/*.json`), Werkzeugen (`tools/anatomy/`) und Code nach allem, was nicht mit
 einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „Annahme“, „angenommen“, „didaktisch“,
@@ -25,7 +25,7 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 
 | # | Annahme | Wo | Einfluss |
 |---|---|---|---|
-| 1 | Weicher Gelenkanschlag jenseits des Bewegungsumfangs: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — bestimmt alle Überdehnungswinkel, damit auch die Bandkraft der Kollateralbänder/ATFL/CFL | `RagdollBuilder.StopFrequency_rad_s`, `PassiveJointDriver` | hoch |
+| 1 | Weicher Gelenkanschlag jenseits des Bewegungsumfangs: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — seit 23.12. **gemessen** für Knie seitlich (Kajzer 1993) und Sprunggelenk (Funk 2002, Parenteau 1998); weiter Annahme für Hüfte, Schulter, Ellbogen, Handgelenk, Wirbelsäule, Knie-Überstreckung und -Drehung, Fußdrehung | `RagdollBuilder.StopFrequency_rad_s`, `joint_ranges.json › stops` | hoch (teilweise erledigt) |
 | 2 | ~~Trägheit der Segmente aus den Kollidern~~ — seit 23.12. nach de Leva 1996 (Schwerpunkt und Trägheitsradien); offen nur noch Hals (Kollider) und die Lage vorn/hinten der Rumpfschwerpunkte | `segment_inertia.json` | erledigt |
 | 3 | Brustkorb als Feder 26 kN/m, Dämpfung 520 Ns/m, Brustbein 0,45 kg, harter Anschlag 9 cm („Größenordnung, nicht validiert“) | `RagdollBuilder.ChestStiffness_N_per_m` | hoch |
 | 4 | 20 % der Schultergurtkraft drücken das Brustbein ein, Rest der Brustkorb | `CrashRig` | hoch |
@@ -78,7 +78,9 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 | BWS: Lesart der Übersicht je Richtung | `joint_ranges.json` | gering |
 | HWS: Aufteilung Beugung/Streckung je zur Hälfte | Zhou 2019 gibt nur den Gesamtumfang | gering |
 | Unity: seitlich nur symmetrische Grenzen, engere Seite per Feder | technisch | gering |
-| Anschlagsteifigkeit jenseits des Umfangs | siehe oben Nr. 1 | **hoch** |
+| Anschlagsteifigkeit jenseits des Umfangs | Knie seitlich 1283 Nm/rad (Kajzer 1993: ≈ 112 Nm bei 10°), Sprunggelenk Inversion 56 / Eversion 171 Nm/rad (Funk 2002, dynamisch ohne Axiallast), Dorsal-/Plantarflexion 61 / 135 Nm/rad (Parenteau 1998) — **belegt**; übrige Gelenke Annahme (Nr. 1) | **hoch** für die übrigen |
+| Knie: Anschlag beginnt am Rand des Modell-Umfangs ±5° mit 0 Nm; Varus wie Valgus | Annahme (Kajzers Momentberechnung zudem angezweifelt, Muskelspannung bis +40 %) | mittel |
+| Sprunggelenk: Werte ohne Axiallast (mit 2 kN deutlich steifer); Moment am Rand der Dorsal-/Plantarflexion 0 Nm; Fußdrehung folgt der Inversionsseite | Annahme | mittel |
 | Keine passiven Kurven für Schulter, Ellbogen, Handgelenk, BWS, Hals (nur Anschlag) | Bishop 1994 (Hals) noch nicht erschlossen | mittel |
 | Hüftstreckmoment isometrisch aus isokinetischen Werten umgerechnet (214/159 Nm) | Harbo 2012 + Verhältnis der Hüftbeugung | mittel (Landung) |
 | Oberes Halsgelenk mit demselben Streckmoment wie das untere | de Bruijn 2016 (nur −3 %) | gering |
@@ -156,8 +158,8 @@ Fast alles hier ist **Darstellung** bzw. Wundgeometrie; die Reißschwellen selbs
 ## Nächste Schritte (Vorschlag)
 
 1. ~~Trägheit der Segmente nach de Leva~~ — erledigt 23.12.
-2. **Anschlagsteifigkeit**: Gelenksteifigkeit jenseits des Umfangs aus Leichenversuchen (z. B. Knie-Valgus-Moment–Winkel,
-   Sprunggelenk-Inversionsmoment) — oder die Bänder als Kräfte wirken lassen und den Anschlag entschärfen.
+2. **Anschlagsteifigkeit**: Knie seitlich und Sprunggelenk erledigt 23.12.; offen Knie-Überstreckung, Ellbogen, Schulter, Hüfte,
+   Wirbelsäule — oder die Bänder als Kräfte wirken lassen und den Anschlag entschärfen.
 3. **Brustkorb**: Lobdell 1973 / Kroell 1974 im Original übernehmen (Feder, Dämpfer, Massen).
 4. **Risikokurven** mit Originalparametern (Laituri 2005, NCAP 2008 Anhang C, Eppinger 1999).
 5. Sprunggelenkachse nach Inman (durch die Malleolenspitzen) und Drehzentren der Wirbelsäule aus Bildgebungsstudien.

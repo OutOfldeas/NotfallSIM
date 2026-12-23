@@ -26,6 +26,25 @@ namespace NotfallSIM.Crash
         public double abd, add, rot;
         public string abdSourceId, rotSourceId, note;
         [System.Runtime.Serialization.OptionalField] public JointRangeStiffness[] passive;   // nur wo gemessen
+        /// <summary>Gemessene Steifigkeit jenseits des Bewegungsumfangs je Richtung (Nm/rad), nur wo Daten vorliegen.</summary>
+        [System.Runtime.Serialization.OptionalField] public JointRangeStops stops;
+    }
+
+    /// <summary>Steifigkeit des Anschlags jenseits des Bewegungsumfangs (Nm/rad) je Richtung; 0 = Standard (Eigenfrequenz).</summary>
+    [Serializable]
+    public class JointRangeStops
+    {
+        public double flex, ext, abd, add;
+        public string sourceId, note;
+    }
+
+    /// <summary>Anschlagsteifigkeit je Seite und die beiden Werte, die Unity selbst bekommt (Beugeachse, seitwärts/Drehung).</summary>
+    public struct JointStopSet
+    {
+        public double KFlex, KExt, KAbd, KAdd, KUnityX, KUnityYZ, Inertia;
+        public bool Measured;
+        /// <summary>Dämpfung zur Steifigkeit k bei Dämpfungsgrad 0,5: c = 2·0,5·√(k·I).</summary>
+        public double C(double k) => Math.Sqrt(Math.Max(0, k * Inertia));
     }
 
     [Serializable]
@@ -102,6 +121,39 @@ namespace NotfallSIM.Crash
             l.Y = Clamp(Math.Max(e.abd - rest.Abd, e.add + rest.Abd), 1, 175);
             l.Z = Clamp(e.rot + Math.Abs(rest.Rot), 1, 175);
             return l;
+        }
+
+        /// <summary>
+        /// Anschlagsteifigkeit je Seite: gemessen (stops) oder Standard kDefault (aus der Eigenfrequenz). Unity kennt nur eine
+        /// Feder je Achse — es bekommt die kleinere Steifigkeit der beiden Seiten, die steifere Seite ergänzt der
+        /// PassiveJointDriver (ExtraStopMoment). Seitwärts und Drehung teilen sich in Unity eine Feder: die Drehung folgt der
+        /// Seitwärtsachse, wenn diese gemessen ist (Annahme, keine Daten zur Drehung).
+        /// </summary>
+        public static JointStopSet StopSet(JointRangeEntry e, double kDefault, double inertia)
+        {
+            var s = e?.stops;
+            Func<double, double> k = v => v > 0 ? v : kDefault;
+            var r = new JointStopSet
+            {
+                KFlex = k(s?.flex ?? 0), KExt = k(s?.ext ?? 0), KAbd = k(s?.abd ?? 0), KAdd = k(s?.add ?? 0),
+                Inertia = inertia, Measured = s != null && (s.flex > 0 || s.ext > 0 || s.abd > 0 || s.add > 0)
+            };
+            r.KUnityX = Math.Min(r.KFlex, r.KExt);
+            r.KUnityYZ = s != null && (s.abd > 0 || s.add > 0) ? Math.Min(r.KAbd, r.KAdd) : kDefault;
+            return r;
+        }
+
+        /// <summary>
+        /// Moment (Nm, in Richtung des Winkels — vom Moment abzuziehen), das der Treiber zusätzlich zum weichen Anschlag in Unity
+        /// gibt: Seite mit Steifigkeit kSide ab der anatomischen Grenze (overAnat, Grad, mit Vorzeichen), abzüglich dessen, was
+        /// Unity ab seiner Grenze schon gibt (overUnity). rate = Winkelgeschwindigkeit in Richtung des Winkels (rad/s).
+        /// </summary>
+        public static double ExtraStopMoment(double kSide, double kUnity, double cSide, double cUnity, double overAnat_deg, double overUnity_deg, double rate)
+        {
+            double m = (kSide * overAnat_deg - kUnity * overUnity_deg) * Math.PI / 180;
+            if (overAnat_deg != 0) m += cSide * rate;
+            if (overUnity_deg != 0) m -= cUnity * rate;
+            return m;
         }
 
         /// <summary>Anatomische Stellung aus den Winkeln gegenüber der Ausgangshaltung (JointStops.Components).</summary>
