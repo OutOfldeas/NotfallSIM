@@ -30,7 +30,20 @@
       "note": "Kalkaneus, Talus und Pilon: Bruch bei 7,67 kN (50 %, Yoganandan 2015, wie die Risikokurve). Nach dem Bruch trägt der Knochen die Last nicht mehr (Funk 2002, zitiert nach Springer 2018). Steifigkeit, Restkraft 40 % und Weg 25 mm sind Annahmen."
     }
   ],
+  "flesh": [
+    {
+      "segment": "Oberschenkel", "share": 0.8, "frequency_Hz": 14.7, "damping": 0.2, "limit_m": 0.05, "sourceId": "wakeling2002",
+      "note": "Eigenfrequenz des Quadrizeps 14,7 Hz (Wakeling 2002, weißes Rauschen; Ischiokrurale 15,2 Hz; angespannt bis 50 Hz, nicht abgebildet). Weichteile sind 90 % der Masse (Clarys 1986, zitiert nach Dumas 2017); ein Teil sitzt fest am Knochen, daher 80 % (Annahme). Dämpfungsgrad 0,2 aus einem Sprungmodell mit 4,5 kN/m und 40,5 Ns/m (Annahme zur Masse). Größter Weg 5 cm = Tiefe des Femurs im Anatomiemodell; am Menschen beim Aufprall 3,2 cm gemessen (Pain & Challis)."
+    },
+    {
+      "segment": "Unterschenkel", "share": 0.675, "frequency_Hz": 15.9, "damping": 0.2, "limit_m": 0.03, "sourceId": "wakeling2002",
+      "note": "Eigenfrequenz des Triceps surae 15,9 Hz (Wakeling 2002; Tibialis anterior 14,4 Hz). Anteil 67,5 % (Pain & Challis 2006). Größter Weg 3 cm (Annahme); am Menschen 1,8 cm gemessen (Pain & Challis)."
+    }
+  ],
   "sources": [
+    { "id": "wakeling2002", "citation": "Wakeling JM, Nigg BM, Rozitis AI. Muscle activity damps the soft tissue resonance that occurs in response to pulsed and continuous vibrations. J Appl Physiol. 2002;93(3):1093-1103.", "url": "https://www.researchgate.net/publication/11202975_Muscle_activity_damps_the_soft_tissue_resonance_that_occurs_in_response_to_pulsed_and_continuous_vibrations" },
+    { "id": "pain2006", "citation": "Pain MTG, Challis JH. The influence of soft tissue movement on ground reaction forces, joint torques and joint reaction forces in drop landings. J Biomech. 2006;39(1):119-124.", "url": "https://www.researchgate.net/publication/7495761_The_influence_of_soft_tissue_movement_on_ground_reaction_forces_joint_torques_and_joint_reaction_forces_in_drop_landings" },
+    { "id": "dumas2017", "citation": "Stiffness of a wobbling mass models analysed by a smooth orthogonal decomposition of the skin movement relative to the underlying bone. J Biomech. 2017.", "url": "https://hal.science/hal-01635773v1/document" },
     { "id": "kerrigan2004", "citation": "Kerrigan JR, Drinkwater DC, Kam CY, et al. Tolerance of the human leg and thigh in dynamic latero-medial bending. Int J Crashworthiness. 2004;9(6):607-623.", "url": "https://doi.org/10.1533/ijcr.2004.0315" },
     { "id": "funk2004", "citation": "Funk JR, Kerrigan JR, Crandall JR. Dynamic bending tolerance and elastic-plastic material properties of the human femur. Annu Proc Assoc Adv Automot Med. 2004;48:215-233.", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3217417" },
     { "id": "stemper2018", "citation": "Stemper BD, Chirvi S, Doan N, et al. Biomechanical tolerance of whole lumbar spines in straightened posture subjected to axial acceleration. J Orthop Res. 2018;36(6):1747–1756.", "url": "https://doi.org/10.1002/jor.23826" },

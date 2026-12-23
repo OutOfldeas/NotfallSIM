@@ -32,6 +32,8 @@ namespace NotfallSIM.Crash
         /// <summary>Röhrenknochen, die brechen können (bone_model.json), und längs nachgebende Gelenke.</summary>
         public readonly List<BoneShaft> Shafts = new List<BoneShaft>();
         public readonly List<BoneColumn> Columns = new List<BoneColumn>();
+        /// <summary>Weichteile der Beine als eigene Massen.</summary>
+        public readonly List<FleshMass> Flesh = new List<FleshMass>();
         public BoneShaft Shaft(string segment) => Shafts.Find(s => s.Segment == segment);
         public BoneColumn Column(ConfigurableJoint j) => j == null ? null : Columns.Find(c => c.Joint == j);
         /// <summary>Alle Körper: Segmente und die distalen Teile der Röhrenknochen.</summary>
@@ -367,7 +369,7 @@ namespace NotfallSIM.Crash
                 if (s.name == "Oberarm links") rd.ShoulderJointLeft = j;
             }
 
-            FinishShafts(rd);
+            FinishShafts(rd, boneModel);
             if (boneModel != null)
                 for (int i = 0; i < n; i++)
                 {
@@ -517,7 +519,7 @@ namespace NotfallSIM.Crash
         }
 
         /// <summary>Masse, Schwerpunkt und Trägheit auf beide Teile verteilen und sie starr verbinden.</summary>
-        static void FinishShafts(Ragdoll rd)
+        static void FinishShafts(Ragdoll rd, BoneModelFile model)
         {
             foreach (var s in rd.Shafts)
             {
@@ -537,6 +539,8 @@ namespace NotfallSIM.Crash
                 j.projectionMode = JointProjectionMode.PositionAndRotation; j.projectionDistance = 0.02f; j.projectionAngle = 5;
                 j.enablePreprocessing = false;
                 s.Joint = j;
+                var flesh = model.Flesh(s.Segment);
+                if (flesh != null) { rd.Flesh.Add(new FleshMass(s.Near, flesh, s.Dir)); rd.Flesh.Add(new FleshMass(s.Far, flesh, s.Dir)); }
             }
         }
 

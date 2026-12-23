@@ -30,6 +30,31 @@ namespace NotfallSIM.Crash
         public string sourceId, note;
     }
 
+    /// <summary>
+    /// Muskeln, Fett und Haut als eigene Masse, die gedämpft federnd am Knochen hängt. Bei einem schnellen Stoß wird zuerst nur der Knochen
+    /// gebremst, die Weichteile folgen verzögert.
+    /// </summary>
+    [Serializable]
+    public class FleshSpec
+    {
+        public string segment;
+        public double share, frequency_Hz, damping, limit_m;   // Anteil an der Segmentmasse, Eigenfrequenz am Knochen, Dämpfungsgrad, größter Weg
+        public string sourceId, note;
+        const double Edge = 0.95;    // ab hier linear weiter (Rechenschritt bleibt stabil)
+
+        public double Stiffness_N_m(double mass_kg) => mass_kg * 4 * Math.PI * Math.PI * frequency_Hz * frequency_Hz;
+        public double Damping_Ns_m(double mass_kg) => 2 * damping * mass_kg * 2 * Math.PI * frequency_Hz;
+
+        /// <summary>Federkraft (N) beim Weg r (m): anfangs linear, zum größten Weg hin immer steifer (die Weichteile sind dann zusammengedrückt).</summary>
+        public double Spring_N(double r_m, double mass_kg)
+        {
+            double k = Stiffness_N_m(mass_kg), s = Math.Abs(r_m) / limit_m;
+            if (s <= Edge) return k * r_m / (1 - s * s);
+            double q = 1 - Edge * Edge, tangent = k * (1 + Edge * Edge) / (q * q);
+            return Math.Sign(r_m) * (k * Edge * limit_m / q + tangent * (s - Edge) * limit_m);
+        }
+    }
+
     [Serializable] public class BoneSource { public string id, citation, url; }
 
     [Serializable]
@@ -38,8 +63,10 @@ namespace NotfallSIM.Crash
         public string version, note;
         public ShaftSpec[] shafts;
         public ColumnSpec[] columns;
+        [System.Runtime.Serialization.OptionalField] public FleshSpec[] flesh;
         public BoneSource[] sources;
         public ShaftSpec Shaft(string segment) => shafts?.FirstOrDefault(s => segment != null && segment.StartsWith(s.segment + " "));
+        public FleshSpec Flesh(string segment) => flesh?.FirstOrDefault(s => segment != null && segment.StartsWith(s.segment + " "));
         public ColumnSpec Column(string segment) => columns?.FirstOrDefault(s => segment == s.segment || segment != null && segment.StartsWith(s.segment + " "));
     }
 

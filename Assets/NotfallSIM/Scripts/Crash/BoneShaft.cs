@@ -126,6 +126,83 @@ namespace NotfallSIM.Crash
         }
     }
 
+    /// <summary>
+    /// Weichteile eines Knochens (<see cref="FleshSpec"/>): zwei Massenpunkte auf der Knochenachse, zusammen mit dem Knochen dieselbe Masse,
+    /// derselbe Schwerpunkt und dieselbe Trägheit wie das Segment nach de Leva. Nur bei feinen Schritten im Unfall eigenständig, sonst sitzt
+    /// die ganze Masse wieder am Körper. Beim Wechsel bleiben Impuls und Drehimpuls erhalten.
+    /// </summary>
+    public class FleshMass
+    {
+        readonly Rigidbody _rb;
+        readonly FleshSpec _spec;
+        readonly float _mass, _point, _damping;                   // ganze Masse, Masse je Punkt
+        readonly Vector3 _tensor, _boneTensor;
+        readonly Vector3[] _local = new Vector3[2], _p = new Vector3[2], _v = new Vector3[2];
+        bool _free;
+        /// <summary>Größter Weg der Weichteile gegen den Knochen (m) und größte Kraft auf ihn (N) in dieser Einwirkung.</summary>
+        public float PeakTravel_m { get; private set; }
+        public float PeakForce_N { get; private set; }
+
+        /// <param name="dir">Knochenachse im Körper; die Hauptachse längs des Knochens ist y (RagdollBuilder.ApplyInertia).</param>
+        public FleshMass(Rigidbody rb, FleshSpec spec, Vector3 dir)
+        {
+            _rb = rb; _spec = spec; _mass = rb.mass; _tensor = rb.inertiaTensor;
+            float share = (float)spec.share, across = (_tensor.x + _tensor.z) / 2, reach = Mathf.Sqrt(across / _mass);
+            _point = _mass * share / 2;
+            _damping = (float)spec.Damping_Ns_m(_point);
+            // Punkte im Abstand des Trägheitsradius: quer behält der Knochen den Anteil (1 − share), längs alles
+            float taken = _mass * share * reach * reach;
+            _boneTensor = new Vector3(Mathf.Max(0.02f * _tensor.x, _tensor.x - taken), _tensor.y, Mathf.Max(0.02f * _tensor.z, _tensor.z - taken));
+            _local[0] = rb.centerOfMass + reach * dir; _local[1] = rb.centerOfMass - reach * dir;
+        }
+
+        public void Begin(bool crash) { if (crash) { PeakTravel_m = 0; PeakForce_N = 0; } else SetFree(false); }
+
+        void SetFree(bool free)
+        {
+            if (_free == free) return;
+            _free = free;
+            if (free)
+            {
+                for (int i = 0; i < 2; i++) { _p[i] = _rb.transform.TransformPoint(_local[i]); _v[i] = _rb.GetPointVelocity(_p[i]); }
+                _rb.mass = _mass - 2 * _point; _rb.inertiaTensor = _boneTensor;
+                return;
+            }
+            Vector3 com = _rb.worldCenterOfMass, v = CrashPhysics.Velocity(_rb), push = Vector3.zero, spin = Vector3.zero;
+            for (int i = 0; i < 2; i++)
+            {
+                Vector3 a = _rb.transform.TransformPoint(_local[i]), dp = _point * (_v[i] - _rb.GetPointVelocity(a));
+                push += dp; spin += Vector3.Cross(a - com, dp);
+            }
+            _rb.mass = _mass; _rb.inertiaTensor = _tensor;
+            if (_rb.isKinematic) return;
+            CrashPhysics.SetVelocity(_rb, v + push / _mass);
+            var q = _rb.rotation * _rb.inertiaTensorRotation;
+            Vector3 l = Quaternion.Inverse(q) * spin;
+            _rb.angularVelocity += q * new Vector3(l.x / _tensor.x, l.y / _tensor.y, l.z / _tensor.z);
+        }
+
+        /// <summary>Vor jedem Rechenschritt: Kraft zwischen Weichteilen und Knochen, Weichteile einen Schritt weiter.</summary>
+        public void Step(float dt)
+        {
+            SetFree(dt <= BoneColumn.FineStep_s && !_rb.isKinematic);
+            if (!_free) return;
+            float force = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                Vector3 a = _rb.transform.TransformPoint(_local[i]), u = _p[i] - a;
+                float r = u.magnitude;
+                Vector3 f = _damping * (_v[i] - _rb.GetPointVelocity(a));
+                if (r > 1e-6f) f += (float)_spec.Spring_N(r, _point) / r * u;
+                _rb.AddForceAtPosition(f, a);
+                _v[i] += dt * (Physics.gravity - f / _point);
+                _p[i] += dt * _v[i];
+                force += f.magnitude; PeakTravel_m = Mathf.Max(PeakTravel_m, r);
+            }
+            PeakForce_N = Mathf.Max(PeakForce_N, force);
+        }
+    }
+
     /// <summary>Kontakte des distalen Teils eines Knochens an den Messaufnehmer des Segments weitergeben.</summary>
     public class SensorRelay : MonoBehaviour
     {

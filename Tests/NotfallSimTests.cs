@@ -4082,6 +4082,21 @@ static class Tests
             Check(p.Mass1 > 0 && p.Mass2 > 0 && p.Across1 > 0 && p.Across2 > 0, "positive Teile");
         }
 
+        // Weichteile: Eigenfrequenz am festgehaltenen Knochen, Impuls bleibt erhalten, der Knochen wird zuerst gebremst
+        Check(f.flesh.Length == 2 && f.flesh.All(x => src.Contains(x.sourceId) && x.share > 0.5 && x.share < 0.95 && !string.IsNullOrEmpty(x.note)) && f.Flesh("Oberschenkel links") != null && f.Flesh("Fuß links") == null, "Weichteile: Daten");
+        foreach (var fl in f.flesh)
+        {
+            const double m = 4, dt = 1e-4; double x = 0.002, v = 0, t = 0; var cross = new List<double>();
+            for (; t < 0.4; t += dt) { double old = x; v -= dt * (fl.Spring_N(x, m) + fl.Damping_Ns_m(m) * v) / m; x += dt * v; if (old > 0 && x <= 0) cross.Add(t); }
+            Near(1 / (cross[1] - cross[0]), fl.frequency_Hz * Math.Sqrt(1 - fl.damping * fl.damping), 0.3, fl.segment + ": Eigenfrequenz (Hz)");
+            double prev = 0; bool grows = true;
+            for (double r = 0.0005; r < 1.3 * fl.limit_m; r += 0.0005) { double s = fl.Spring_N(r, m); if (s <= prev) grows = false; prev = s; }
+            Check(grows && fl.Spring_N(0.01, m) == -fl.Spring_N(-0.01, m), "Kraft wächst stetig");
+            // 11 m/s, Knochen plötzlich gehalten: Weichteile werden vor dem größten Weg gestoppt (bis auf wenige mm), kein Aufschaukeln
+            x = 0; v = 11; double far = 0; for (t = 0; t < 0.5; t += dt) { v -= dt * (fl.Spring_N(x, m) + fl.Damping_Ns_m(m) * v) / m; x += dt * v; far = Math.Max(far, Math.Abs(x)); }
+            Check(far < 1.15 * fl.limit_m && Math.Abs(v) < 0.6, fl.segment + ": größter Weg " + (far * 1000).ToString("0") + " mm");
+        }
+
         // Wirbelsäule bricht bei der Kraft, bei der auch die Risikokurve 50 % hat
         Near(spec.strength_N / 1000, Risk.metrics.First(m => m.id == "LWS.Fz").curve.x50, 1e-9, "LWS: Bruchkraft = 50-%-Wert");
         Near(f.Column("Fuß rechts").strength_N / 1000, Risk.metrics.First(m => m.id == "Unterschenkel rechts.Fax").curve.x50, 1e-9, "Rückfuß: Bruchkraft = 50-%-Wert");
