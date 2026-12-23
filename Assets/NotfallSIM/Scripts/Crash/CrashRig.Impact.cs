@@ -262,7 +262,15 @@ namespace NotfallSIM.Crash
                         fineUntil = t + 0.03f;
                     }
                     bool fine = t < fineUntil;
-                    float dt = fine ? crashStep_s : impactCoarseStep_s;
+                    float dt = crashStep_s;
+                    if (!fine)
+                    {
+                        // Kontakte melden sich ab 2 cm Abstand: höchstens 8 mm je Schritt, sonst begänne ein schneller Schlag (25 m/s) schon
+                        // eingedrückt in einem groben Schritt
+                        float fastest = 0;
+                        foreach (var rb in bodies) if (rb) fastest = Mathf.Max(fastest, CrashPhysics.Velocity(rb).magnitude);
+                        dt = Mathf.Clamp(0.008f / Mathf.Max(0.1f, fastest), crashStep_s, impactCoarseStep_s);
+                    }
                     if (fine) record.FineSteps++; else record.CoarseSteps++;
                     SoftContact.BeforeStep(dt);
                     _simTime = t;

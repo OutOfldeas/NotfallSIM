@@ -222,14 +222,19 @@ namespace NotfallSIM.EditorTools
                     Crash.CrashGauges.Sampled -= Sample; Crash.CrashGauges.Sampled += Sample;
                     break;
                 }
-                case "paare": _pairOf = arg; _pairStep = 0; _pairLog.Clear(); _pairIds.Clear();       // paare SEGMENT — alle Kontaktpaare dieses Segments im nächsten Unfall
-                    Crash.CrashGauges.Sampled -= PairStep; Crash.CrashGauges.Sampled += PairStep; break;
+                case "paare": _pairOf = arg; _pairStep = 0; _pairTime = 0; _pairLog.Clear(); _pairIds.Clear();       // paare SEGMENT — alle Kontaktpaare dieses Segments im nächsten Unfall bzw. Schlag
+                {
+                    Crash.CrashGauges.Sampled -= PairStep; Crash.SoftContact.Stepping -= PairStep;
+                    var blows = Object.FindAnyObjectByType<Crash.ImpactSandbox>();
+                    if (blows != null && blows.Active) Crash.SoftContact.Stepping += PairStep; else Crash.CrashGauges.Sampled += PairStep;
+                    break;
+                }
                 case "paarende":
                 {
-                    Crash.CrashGauges.Sampled -= PairStep; Physics.ContactModifyEvent -= PairSee; Physics.ContactModifyEventCCD -= PairSeeCcd;
+                    Crash.CrashGauges.Sampled -= PairStep; Crash.SoftContact.Stepping -= PairStep; Physics.ContactModifyEvent -= PairSee; Physics.ContactModifyEventCCD -= PairSeeCcd;
                     var names = new Dictionary<EntityId, string>(); foreach (var c in Resources.FindObjectsOfTypeAll<Collider>()) names[c.GetEntityId()] = c.name + "/" + (c.attachedRigidbody ? c.attachedRigidbody.name : "fest");
-                    var sb = new StringBuilder("Schritt;CCD;Partner;Punkte;Grenze_N;nx;ny;nz;Tiefe_mm\n");
-                    foreach (var l in _pairLog.OrderBy(x => x.step)) sb.Append(FormattableString.Invariant($"{l.step};{(l.ccd ? 1 : 0)};{(names.TryGetValue(l.other, out var nm) ? nm : "?")};{l.n};{l.limit / Crash.SoftContact.StepDt:0};{l.normal.x:0.00};{l.normal.y:0.00};{l.normal.z:0.00};{-l.sep * 1000:0.0}\n"));
+                    var sb = new StringBuilder("Schritt;CCD;Partner;Punkte;Grenze_N;nx;ny;nz;Tiefe_mm;Zeit_ms\n");
+                    foreach (var l in _pairLog.OrderBy(x => x.step)) sb.Append(FormattableString.Invariant($"{l.step};{(l.ccd ? 1 : 0)};{(names.TryGetValue(l.other, out var nm) ? nm : "?")};{l.n};{l.limit / l.dt:0};{l.normal.x:0.00};{l.normal.y:0.00};{l.normal.z:0.00};{-l.sep * 1000:0.0};{l.t * 1000:0.00}\n"));
                     File.WriteAllText(Path.Combine(Dir, arg + ".csv"), sb.ToString()); Say($"Kontaktpaare {arg}.csv: {_pairLog.Count}");
                     break;
                 }
@@ -447,12 +452,14 @@ namespace NotfallSIM.EditorTools
             return t.x * ax.x * ax.x + t.y * ax.y * ax.y + t.z * ax.z * ax.z + rb.mass * r.sqrMagnitude;
         }
 
-        struct PairInfo { public int step, n; public bool ccd; public EntityId other; public float limit, sep; public Vector3 normal; }
-        static string _pairOf; static int _pairStep; static readonly System.Collections.Concurrent.ConcurrentBag<PairInfo> _pairLog = new System.Collections.Concurrent.ConcurrentBag<PairInfo>();
+        struct PairInfo { public int step, n; public bool ccd; public EntityId other; public float limit, sep, dt, t; public Vector3 normal; }
+        static string _pairOf; static int _pairStep; static float _pairTime; static readonly System.Collections.Concurrent.ConcurrentBag<PairInfo> _pairLog = new System.Collections.Concurrent.ConcurrentBag<PairInfo>();
         static readonly HashSet<EntityId> _pairIds = new HashSet<EntityId>();
 
-        static void PairStep(Crash.CrashGauges g)
+        static void PairStep(Crash.CrashGauges g) => PairStep(0f);
+        static void PairStep(float dt)
         {
+            _pairTime += dt;   // nur in der Gewalt-Sandbox: Ende dieses Schritts
             if (_pairStep++ == 0)
             {
                 var rig = Object.FindAnyObjectByType<Crash.CrashRig>(); var rd = rig.Humans.Count > 0 ? rig.Humans[0].Rd : rig.Ragdoll;
@@ -468,7 +475,7 @@ namespace NotfallSIM.EditorTools
             foreach (var p in pairs)
             {
                 bool a = _pairIds.Contains(p.colliderEntityId); if (!a && !_pairIds.Contains(p.otherColliderEntityId)) continue;
-                var i = new PairInfo { step = _pairStep, n = p.contactCount, ccd = ccd, other = a ? p.otherColliderEntityId : p.colliderEntityId };
+                var i = new PairInfo { step = _pairStep, dt = Crash.SoftContact.StepDt, t = _pairTime, n = p.contactCount, ccd = ccd, other = a ? p.otherColliderEntityId : p.colliderEntityId };
                 for (int k = 0; k < p.contactCount; k++) { i.limit += p.GetMaxImpulse(k); i.sep = Mathf.Min(i.sep, p.GetSeparation(k)); i.normal = p.GetNormal(k); }
                 _pairLog.Add(i);
             }

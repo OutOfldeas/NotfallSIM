@@ -93,6 +93,7 @@ namespace NotfallSIM.Crash
         /// <param name="dt">Physikschritt (CrashRig rechnet die Physik selbst, siehe <see cref="CrashRig.Run"/>).</param>
         /// <param name="expectedSteps">Erwartete Schrittzahl, damit die Listen nicht wachsen müssen.</param>
         double _elapsed;
+        float _lastDt;   // Länge des vorigen Physikschritts
 
         /// <summary>Größte Drehgeschwindigkeit des Segments (rad/s) während der Aufzeichnung.</summary>
         public float PeakSpin_rad_s { get; private set; }
@@ -104,16 +105,21 @@ namespace NotfallSIM.Crash
             if (expectedSteps > Accel_g.Capacity) { Accel_g.Capacity = expectedSteps; Force_kN.Capacity = expectedSteps; }
             _prevV = CrashPhysics.Velocity(_rb);
             _stepImpulse = 0;
-            Dt_s = dt;
+            Dt_s = _lastDt = dt;
             _recording = true;
         }
 
         public void StopRecording() => _recording = false;
 
-        /// <summary>Ein Messschritt vor jedem Physikschritt (früher FixedUpdate): Beschleunigung und Kontaktkraft des letzten Schritts.</summary>
+        /// <summary>
+        /// Ein Messschritt vor jedem Physikschritt der Länge <paramref name="dt"/>: Beschleunigung und Kontaktkraft des vorigen Schritts, geteilt
+        /// durch dessen Länge. In der Gewalt-Sandbox wechselt sie zwischen 1 und 0,1 ms; mit der neuen Länge geteilt zählte ein Treffer am Ende
+        /// eines groben Schritts zehnfach (Schläger auf den Oberarm 21,9 kN, in Unity gemessen 23.12.2026).
+        /// </summary>
         public void Step(float dt)
         {
             if (!_recording) return;
+            float next = dt; dt = _lastDt; _lastDt = next;
             Vector3 v = CrashPhysics.Velocity(_rb);
             Accel_g.Add(((v - _prevV) / dt).magnitude / 9.81);
             PeakSpin_rad_s = Mathf.Max(PeakSpin_rad_s, _rb.angularVelocity.magnitude);

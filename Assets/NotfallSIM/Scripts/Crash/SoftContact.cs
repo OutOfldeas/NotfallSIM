@@ -83,7 +83,7 @@ namespace NotfallSIM.Crash
         /// <summary>Vor jedem Physics.Simulate: Schrittweite und Lage aller beteiligten Körper merken (Hauptthread).</summary>
         public static void BeforeStep(float dt)
         {
-            StepDt = dt;
+            StepDt = dt; Stepping?.Invoke(dt);
             foreach (var b in BodyFrames)
                 if (b.Body != null) { b.Com = b.Body.worldCenterOfMass; b.Pos = b.Body.position; b.Rot = b.Body.rotation; }
         }
@@ -132,6 +132,9 @@ namespace NotfallSIM.Crash
         static readonly ConcurrentDictionary<PairId, PeakContact> Peaks = new ConcurrentDictionary<PairId, PeakContact>();
         static readonly Dictionary<PairId, CutTrack> Cuts = new Dictionary<PairId, CutTrack>();   // Zugriff nur unter lock(Cuts)
         public static readonly ConcurrentQueue<PenetrationRequest> PenetrationRequests = new ConcurrentQueue<PenetrationRequest>();
+
+        /// <summary>Vor jedem Rechenschritt, mit seiner Länge (für Messungen im Testlauf).</summary>
+        public static event Action<float> Stepping;
 
         /// <summary>Physikschritt (s), siehe <see cref="BeforeStep"/>.</summary>
         public static volatile float StepDt = 0.02f;
