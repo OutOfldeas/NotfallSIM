@@ -23,6 +23,18 @@ namespace NotfallSIM.Crash
         public const double DampingCompression_Ns_per_m = 525, DampingDecompression_Ns_per_m = 1230;
         public const double MaxwellStiffness_N_per_m = 13.2e3, MaxwellDamping_Ns_per_m = 180;
 
+        /// <summary>
+        /// Kent, Lessley &amp; Sherwood 2004 (Stapp Car Crash J 48, 15 Leichen, gurtähnliche Belastungsrate): Kraft für 4,6 cm
+        /// Brustbein-Eindrückung — Stempel (Ø 15,2 cm) 1,14 kN, einzelner Schräggurt 2,28 kN.
+        /// </summary>
+        public const double KentHubForce_N = 1140, KentBeltForce_N = 2280, KentDeflection_m = 0.046;
+
+        /// <summary>
+        /// Anteil der Schultergurtkraft, der das Brustbein des Stempel-Modells eindrückt: gleiche Eindrückung wie der Stempel bei
+        /// doppelter Kraft → 0,5. Der Rest geht über Schlüsselbein, Schulter und Rippen in den Thorax.
+        /// </summary>
+        public const double BeltSternumShare = KentHubForce_N / KentBeltForce_N;
+
         /// <summary>Federkraft des Rippenkorbs (N) bei Eindrückung d (m), ohne Dämpfung.</summary>
         public static double Elastic(double d) =>
             PrimaryStiffness_N_per_m * d + (d > SecondaryOnset_m ? SecondaryStiffness_N_per_m * (d - SecondaryOnset_m) : 0);

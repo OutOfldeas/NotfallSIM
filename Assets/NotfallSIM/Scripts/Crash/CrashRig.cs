@@ -656,15 +656,21 @@ namespace NotfallSIM.Crash
             foreach (var kv in BeltFor(Ragdoll, car)) BeltJoints[kv.Key] = kv.Value;
         }
 
-        /// <summary>Gurt für ein beliebiges Ragdoll (auch mehrere Insassen im Szenario).</summary>
-        /// <summary>Anteil der Schultergurtkraft, der das Brustbein eindrückt (Rest: Schlüsselbein, Rippen) — Annahme.</summary>
-        public const float SternumBeltShare = 0.2f;
+        /// <summary>
+        /// Anteil der Schultergurtsteifigkeit am Brustbein (Rest: Schlüsselbein, Schulter, Rippen am Thorax). Aus Kent, Lessley &amp;
+        /// Sherwood 2004 (Stapp 48, 15 Leichen, gleicher Brustkorb, gurtähnliche Belastungsrate): für 4,6 cm Brustbein-Eindrückung
+        /// braucht der Schräggurt 2,28 kN, ein Stempel 1,14 kN. Das Brustkorbmodell (Lobdell) beschreibt die Stempelbelastung,
+        /// also drückt die Hälfte der Gurtkraft das Brustbein ein. Kent et al. 2003 (2 Leichen) fanden den Gurt etwa dreimal so
+        /// steif wie den Stempel (→ ≈ 0,33). Vorher 0,2 (Annahme).
+        /// </summary>
+        public const float SternumBeltShare = (float)ThoraxModel.BeltSternumShare;
 
+        /// <summary>Gurt für ein beliebiges Ragdoll (auch mehrere Insassen im Szenario).</summary>
         static Dictionary<string, ConfigurableJoint> BeltFor(Ragdoll rd, Rigidbody car)
         {
             var joints = new Dictionary<string, ConfigurableJoint>();
             // Schultergurt: liegt über Schlüsselbein, Rippen und Brustbein. Nur ein Teil der Gurtkraft drückt das Brustbein
-            // ein (hier 20 %, Annahme: 5 kN Gurtkraft → ca. 40 mm Deflexion wie am Hybrid III), der Rest trägt der Brustkorb.
+            // ein (SternumBeltShare, Kent 2004), der Rest trägt der Brustkorb über Schulter und Rippen.
             // Vorher hing der ganze Gurt am 0,45 kg leichten Sternum: Deflexion immer am Anschlag (90 mm).
             foreach (var name in new[] { "Sternum", "Thorax", "Becken" })
             {

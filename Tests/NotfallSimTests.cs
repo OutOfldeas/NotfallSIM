@@ -1449,6 +1449,11 @@ static class Tests
         ThoraxModel.SimulateImpact(23.1, 7.15, out double fH, out double dH, out _);
         Console.WriteLine($"        19,5 kg / 4,92 m/s: {fL / 1000:0.00} kN, {dL * 1000:0.0} mm · 23,1 kg / 7,15 m/s: {fH / 1000:0.00} kN, {dH * 1000:0.0} mm");
         Check(fH > fL && dH > dL && dH < RagdollBuilder_MaxChest, "schnellerer Stoß: mehr Kraft und Eindrückung, unter dem harten Anschlag 9 cm");
+        // Gurt: Kent 2004 am selben Brustkorb — Stempel 1,14 kN, Schräggurt 2,28 kN für 4,6 cm → halbe Gurtkraft am Brustbein.
+        // Gegenprobe: Kents Stempel (25 kN/m Sekante) passt zur ersten Lobdell-Feder 26,3 kN/m
+        Check(Math.Abs(ThoraxModel.BeltSternumShare - 0.5) < 1e-12, $"Gurtanteil am Brustbein {ThoraxModel.BeltSternumShare:0.00}");
+        double kHub = ThoraxModel.KentHubForce_N / ThoraxModel.KentDeflection_m;
+        Check(Math.Abs(kHub / ThoraxModel.PrimaryStiffness_N_per_m - 1) < 0.1, $"Kents Stempel {kHub / 1000:0.0} kN/m ≈ Lobdell 26,3 kN/m");
     }
     const double RagdollBuilder_MaxChest = 0.09;   // RagdollBuilder.MaxChestDeflection_m (Unity-Code, hier nicht kompiliert)
 
