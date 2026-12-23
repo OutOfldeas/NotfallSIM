@@ -653,11 +653,21 @@ namespace NotfallSIM.Crash
         /// </summary>
         public const float ShoulderStiffness_N_m = 60000, ShoulderDamping_Ns_m = 300, ShoulderTravel_m = 0.12f, ShoulderStop_N_m = 400000, ShoulderZone_m = 0.12f;
 
+        /// <summary>Alle Kollider des Kindes mit allen des Elternteils (sie hängen teils als Kindobjekte am Segment).</summary>
+        public static IEnumerable<(Collider, Collider)> ColliderPairs(ConfigurableJoint j)
+        {
+            var own = j.GetComponent<Rigidbody>();
+            foreach (var a in j.GetComponentsInChildren<Collider>())
+                if (a.attachedRigidbody == own && !a.isTrigger)
+                    foreach (var b in j.connectedBody.GetComponentsInChildren<Collider>())
+                        if (b.attachedRigidbody == j.connectedBody && !b.isTrigger) yield return (a, b);
+        }
+
         static void SoftShoulder(ConfigurableJoint j)
         {
             if (j == null) return;
             // Kontakt zwischen Oberarm und Brustkorb erst mit SoftContact, bis dahin abgeschaltet
-            foreach (var a in j.GetComponents<Collider>()) foreach (var b in j.connectedBody.GetComponents<Collider>()) Physics.IgnoreCollision(a, b);
+            foreach (var (a, b) in ColliderPairs(j)) Physics.IgnoreCollision(a, b);
             j.enableCollision = true;
             j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Limited;
             j.linearLimit = new SoftJointLimit { limit = 0 };

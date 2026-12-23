@@ -317,18 +317,64 @@ namespace NotfallSIM.Crash
             return -l / Math.Sqrt(Math.PI * Math.PI + l * l);
         }
 
+        /// <summary>Zeitkonstante c/k des Feder-Dämpfer-Kontakts (s): So weit eilt die Kraft der Eindrückung voraus.</summary>
+        public static double Relaxation_s(RegionContact r) => r == null || r.k1_N_m <= 0 ? 0 : 2 * DampingRatio(r.restitution) * Math.Sqrt(r.effectiveMass_kg / r.k1_N_m);
+
         /// <summary>
         /// Kontaktkraft (nur Druck): F = k·δ + c·δ̇, k = Körper in Reihe mit dem Gegenstand (0 = starr), c = 2ζ√(k·m).
         /// m = reduzierte Masse aus Region und Gegenstand (0 = unendlich schwer, z. B. Boden).
         /// </summary>
-        public static double Force(RegionContact r, double delta_m, double closing_m_s, double area_cm2, double objectStiffness_N_m, double objectMass_kg)
+        public static double Force(RegionContact r, double delta_m, double closing_m_s, double area_cm2, double objectStiffness_N_m, double objectMass_kg) =>
+            Contact(null, r, delta_m, closing_m_s, 0, area_cm2, objectStiffness_N_m, objectMass_kg, 0, out _);
+
+        /// <summary>
+        /// Größte Stauchung der Fettschicht (Anteil der Dicke): Dann ist das Fett verdrängt, weiter geben nur Gewebe und Gegenstand nach
+        /// (Annahme). Ohne diese Grenze nahm eine 11 mm dicke Fettschicht am Oberarm 50 mm Weg auf.
+        /// </summary>
+        public const double FatMaxStrain = 0.7;
+
+        /// <summary>
+        /// Eindrückung x des Gewebes, wenn vor ihm Fett und Gegenstand mit der Nachgiebigkeit κ (m/N) in Reihe liegen und alles zusammen um δ
+        /// eingedrückt ist: x + κ·k(x)·x = δ. k(x) ist stückweise linear (<see cref="Stiffness"/>), je Abschnitt eine quadratische Gleichung.
+        /// </summary>
+        static double TissueDelta(RegionContact r, double area_cm2, double kappa, double delta_m)
         {
+            if (delta_m <= 0) return 0;
+            if (kappa <= 0) return delta_m;
+            double k1 = Stiffness(r, 0, area_cm2), k2 = Stiffness(r, 1, area_cm2), x = delta_m / (1 + kappa * k1);
+            if (x <= r.knee1_m) return x;
+            double b = r.knee2_m > r.knee1_m ? (k2 - k1) / (r.knee2_m - r.knee1_m) : 0;   // k = a + b·x zwischen den Knicken
+            if (b > 0)
+            {
+                double q = kappa * b, h = 1 + kappa * (k1 - b * r.knee1_m);
+                x = (-h + Math.Sqrt(h * h + 4 * q * delta_m)) / (2 * q);
+                if (x <= r.knee2_m) return x;
+            }
+            return delta_m / (1 + kappa * k2);
+        }
+
+        /// <summary>
+        /// Das Kontaktgesetz: Gewebe, Fett (k = E·A/Dicke) und Gegenstand in Reihe, dazu Dämpfung c = 2ζ√(k·m). E des Fetts gilt für die
+        /// Dehnrate des Aufpralls (<paramref name="impact_m_s"/> / Dicke), so wie es gemessen ist (Fallwerk, Seifert 2022). Mit der
+        /// augenblicklichen Geschwindigkeit wurde das Fett am Ende der Eindrückung 200-mal weicher und die Kraft brach ein.
+        /// </summary>
+        static double Contact(ImpactModelFile m, RegionContact r, double delta_m, double closing_m_s, double impact_m_s, double area_cm2,
+                              double objectStiffness_N_m, double objectMass_kg, double fat_m, out double tissue_m)
+        {
+            tissue_m = 0;
             if (delta_m <= 0 && closing_m_s <= 0) return 0;
-            double kb = Stiffness(r, Math.Max(0, delta_m), area_cm2);
-            double k = objectStiffness_N_m > 0 ? 1 / (1 / kb + 1 / objectStiffness_N_m) : kb;
-            double mb = r.effectiveMass_kg, m = objectMass_kg > 0 ? mb * objectMass_kg / (mb + objectMass_kg) : mb;
-            double c = 2 * DampingRatio(r.restitution) * Math.Sqrt(k * m);
-            return Math.Max(0, k * Math.Max(0, delta_m) + c * closing_m_s);
+            double d = Math.Max(0, delta_m), obj = objectStiffness_N_m > 0 ? 1 / objectStiffness_N_m : 0;
+            double kFat = fat_m > 0 && m?.fat != null ? FatModulus_Pa(m, impact_m_s / fat_m) * area_cm2 * 1e-4 / fat_m : 0, kappa = obj + (kFat > 0 ? 1 / kFat : 0);
+            double x = TissueDelta(r, area_cm2, kappa, d), f = Stiffness(r, x, area_cm2) * x;
+            if (kFat > 0 && f > FatMaxStrain * fat_m * kFat)
+            {
+                x = TissueDelta(r, area_cm2, obj, d - FatMaxStrain * fat_m);
+                f = Stiffness(r, x, area_cm2) * x;
+            }
+            tissue_m = x;
+            double k = d > 1e-9 ? f / d : 1 / (1 / Stiffness(r, 0, area_cm2) + kappa);
+            double mb = r.effectiveMass_kg, mm = objectMass_kg > 0 ? mb * objectMass_kg / (mb + objectMass_kg) : mb;
+            return Math.Max(0, f + 2 * DampingRatio(r.restitution) * Math.Sqrt(k * mm) * closing_m_s);
         }
 
         /// <summary>
@@ -440,52 +486,29 @@ namespace NotfallSIM.Crash
         }
 
         /// <summary>
-        /// Kontaktkraft mit Fettschicht: Fett (k = E·A/Dicke, E nach Dehnrate) liegt in Reihe vor dem Gewebe und dem
-        /// Gegenstand. <paramref name="tissueDelta_m"/>: Anteil der Eindrückung, der auf das Gewebe darunter entfällt
-        /// (für Thoraxkompression und Rippen). Ohne Fett wie <see cref="Force(RegionContact,double,double,double,double,double)"/>.
+        /// Kontaktkraft mit Fettschicht (<see cref="Contact"/>). <paramref name="tissueDelta_m"/>: Anteil der Eindrückung, der auf das Gewebe
+        /// unter dem Fett entfällt (für Thoraxkompression und Rippen). <paramref name="impact_m_s"/>: Geschwindigkeit, mit der dieser Kontakt
+        /// begann; ohne Angabe die augenblickliche.
         /// </summary>
+        public static double Force(ImpactModelFile m, RegionContact r, double delta_m, double closing_m_s, double area_cm2,
+                                   double objectStiffness_N_m, double objectMass_kg, double fat_m, out double tissueDelta_m, double impact_m_s = -1) =>
+            Contact(m, r, delta_m, closing_m_s, Math.Max(impact_m_s, Math.Abs(closing_m_s)), area_cm2, objectStiffness_N_m, objectMass_kg, fat_m, out tissueDelta_m);
+
         /// <summary>
-        /// Wie unten, dazu ein Gegenstand mit begrenztem Federweg (<paramref name="objectClearance_m"/>, z. B. Motorhaube bis
+        /// Wie oben, dazu ein Gegenstand mit begrenztem Federweg (<paramref name="objectClearance_m"/>, z. B. Motorhaube bis
         /// zum Motorblock): Ist der Federweg aufgebraucht, wirkt der Gegenstand starr, die Kraft steigt dann mit dem Gewebe.
         /// </summary>
         public static double Force(ImpactModelFile m, RegionContact r, double delta_m, double closing_m_s, double area_cm2,
-                                   double objectStiffness_N_m, double objectMass_kg, double fat_m, double objectClearance_m, out double tissueDelta_m)
+                                   double objectStiffness_N_m, double objectMass_kg, double fat_m, double objectClearance_m, out double tissueDelta_m, double impact_m_s = -1)
         {
-            double f = Force(m, r, delta_m, closing_m_s, area_cm2, objectStiffness_N_m, objectMass_kg, fat_m, out tissueDelta_m);
+            double f = Force(m, r, delta_m, closing_m_s, area_cm2, objectStiffness_N_m, objectMass_kg, fat_m, out tissueDelta_m, impact_m_s);
             if (objectClearance_m <= 0 || objectStiffness_N_m <= 0) return f;
-            double objectDefl = Math.Max(0, delta_m) - tissueDelta_m;
-            // Anteil des Gegenstands an der Eindrückung: Gesamt minus Gewebe (ohne Fett-Anteil genau genug, Fett ist meist steif beim Stoß)
-            if (objectDefl <= objectClearance_m) return f;
+            // Weg des Gegenstands = Kraft der Federn / seine Steifigkeit
             double fStop = objectStiffness_N_m * objectClearance_m;
-            double fRigid = Force(m, r, delta_m - objectClearance_m, closing_m_s, area_cm2, 0, objectMass_kg, fat_m, out double td);
+            if (Stiffness(r, tissueDelta_m, area_cm2) * tissueDelta_m <= fStop) return f;
+            double fRigid = Force(m, r, delta_m - objectClearance_m, closing_m_s, area_cm2, 0, objectMass_kg, fat_m, out double td, impact_m_s);
             tissueDelta_m = td;
             return Math.Max(fStop, fRigid);
-        }
-
-        public static double Force(ImpactModelFile m, RegionContact r, double delta_m, double closing_m_s, double area_cm2,
-                                   double objectStiffness_N_m, double objectMass_kg, double fat_m, out double tissueDelta_m)
-        {
-            tissueDelta_m = Math.Max(0, delta_m);
-            if (fat_m <= 0 || m?.fat == null)
-            {
-                double kb0 = Stiffness(r, Math.Max(0, delta_m), area_cm2);
-                if (objectStiffness_N_m > 0) tissueDelta_m = Math.Max(0, delta_m) * (1 / (1 / kb0 + 1 / objectStiffness_N_m)) / kb0;
-                return Force(r, delta_m, closing_m_s, area_cm2, objectStiffness_N_m, objectMass_kg);
-            }
-            if (delta_m <= 0 && closing_m_s <= 0) return 0;
-            double kFat = FatModulus_Pa(m, Math.Abs(closing_m_s) / fat_m) * area_cm2 * 1e-4 / fat_m;
-            // Gewebesteifigkeit bei der Gewebe-Eindrückung (eine Fixpunkt-Iteration genügt: k ändert sich stückweise linear)
-            double kb = Stiffness(r, Math.Max(0, delta_m), area_cm2), kSeries = 0;
-            for (int i = 0; i < 2; i++)
-            {
-                double inv = 1 / kb + 1 / kFat + (objectStiffness_N_m > 0 ? 1 / objectStiffness_N_m : 0);
-                kSeries = 1 / inv;
-                tissueDelta_m = Math.Max(0, delta_m) * kSeries / kb;
-                kb = Stiffness(r, tissueDelta_m, area_cm2);
-            }
-            double mb = r.effectiveMass_kg, mm = objectMass_kg > 0 ? mb * objectMass_kg / (mb + objectMass_kg) : mb;
-            double c = 2 * DampingRatio(r.restitution) * Math.Sqrt(kSeries * mm);
-            return Math.Max(0, kSeries * Math.Max(0, delta_m) + c * closing_m_s);
         }
 
         /// <summary>
@@ -495,16 +518,17 @@ namespace NotfallSIM.Crash
         /// wie Schädel auf Schädel (12 kN und 227 g beim Fußgänger, in Unity gemessen).
         /// </summary>
         public static double ForcePair(ImpactModelFile m, RegionContact a, double fatA_m, RegionContact b, double fatB_m,
-                                       double delta_m, double closing_m_s, double area_cm2, out double tissueA_m, out double tissueB_m)
+                                       double delta_m, double closing_m_s, double area_cm2, out double tissueA_m, out double tissueB_m, double impact_m_s = -1)
         {
             double lo = 0, hi = 1, fa = 0, fb = 0;
             tissueA_m = tissueB_m = 0;
             if (delta_m <= 0 && closing_m_s <= 0) return 0;
+            double v0 = Math.Max(impact_m_s, Math.Abs(closing_m_s));
             for (int i = 0; i < 16; i++)
             {
                 double s = 0.5 * (lo + hi);
-                fa = Force(m, a, s * delta_m, s * closing_m_s, area_cm2, 0, b.effectiveMass_kg, fatA_m, out tissueA_m);
-                fb = Force(m, b, (1 - s) * delta_m, (1 - s) * closing_m_s, area_cm2, 0, a.effectiveMass_kg, fatB_m, out tissueB_m);
+                fa = Force(m, a, s * delta_m, s * closing_m_s, area_cm2, 0, b.effectiveMass_kg, fatA_m, out tissueA_m, s * v0);
+                fb = Force(m, b, (1 - s) * delta_m, (1 - s) * closing_m_s, area_cm2, 0, a.effectiveMass_kg, fatB_m, out tissueB_m, (1 - s) * v0);
                 if (fa < fb) lo = s; else hi = s;
             }
             return 0.5 * (fa + fb);

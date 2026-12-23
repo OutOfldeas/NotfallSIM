@@ -104,15 +104,24 @@ namespace NotfallSIM.Crash
         /// 9,2 m/s — mit der statischen Steifigkeit (27 kN/m) aus der Kraft gerechnet war der Bauch beim schnellen
         /// Seitenaufprall um 47 % eingedrückt, im Kontaktmodell (Verhärtung mit der Tiefe, Dämpfung) deutlich weniger.
         /// <paramref name="indentation_m"/> ≤ 0: wie <see cref="Evaluate(OrganModelFile, TissueDatabase, IList{double}, double, double, double)"/>.
+        /// <paramref name="relaxation_s"/> = c/k des Kontakts (<see cref="ImpactModel.Relaxation_s"/>): Die Kraft eilt der Eindrückung um die
+        /// Dämpfung voraus (F = k·x + c·ẋ). Ohne Korrektur lag ihre Spitze beim ersten Berühren, und die Dehnrate kam 20-fach zu hoch heraus
+        /// (Seitenaufprall: 639/s statt rund 25/s).
         /// </summary>
         public static AbdomenLoad Evaluate(OrganModelFile model, TissueDatabase tissues, IList<double> force_N, double dt_s,
-                                           double lateral, double height_m, double indentation_m)
+                                           double lateral, double height_m, double indentation_m, double relaxation_s = 0)
         {
             if (indentation_m <= 0) return Evaluate(model, tissues, force_N, dt_s, lateral, height_m);
             var a = model.abdomen;
             double scale = height_m > 0 && a.modelHeight_m > 0 ? height_m / a.modelHeight_m : 1;
             bool side = Math.Abs(lateral) > a.lateralThreshold;
             double length = (side ? a.widthLateral_m : a.depthFrontal_m) * scale;
+            if (relaxation_s > 0)
+            {
+                var shape = new List<double>(force_N.Count); double x = 0, w = 1 - Math.Exp(-dt_s / relaxation_s);
+                foreach (double f in force_N) { x += (Math.Max(0, f) - x) * w; shape.Add(x); }
+                force_N = shape;
+            }
             double fMax = force_N.Count > 0 ? force_N.Max() : 0;
             double cPeak = Math.Min(a.maxCompression, indentation_m / length);
             var compression = force_N.Select(f => fMax > 0 ? Math.Max(0, f) / fMax * cPeak : 0).ToList();

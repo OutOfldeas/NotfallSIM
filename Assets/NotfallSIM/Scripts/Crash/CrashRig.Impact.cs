@@ -111,9 +111,7 @@ namespace NotfallSIM.Crash
             foreach (var j in new[] { rd.ShoulderJointRight, rd.ShoulderJointLeft })
             {
                 if (j == null || j.connectedBody == null) continue;
-                foreach (var arm in j.GetComponents<Collider>())
-                foreach (var trunk in j.connectedBody.GetComponents<Collider>())
-                    SoftContact.RegisterNeighbour(arm, trunk, j.transform.TransformPoint(j.anchor), RagdollBuilder.ShoulderZone_m);
+                foreach (var (arm, trunk) in RagdollBuilder.ColliderPairs(j)) SoftContact.RegisterNeighbour(arm, trunk, j.transform.TransformPoint(j.anchor), RagdollBuilder.ShoulderZone_m);
             }
             return true;
         }
@@ -319,7 +317,9 @@ namespace NotfallSIM.Crash
                     double lat = 0, tot = 0;
                     foreach (var s in Ragdoll.Sensors) if (s.Region == "Thorax" || s.Region == "Abdomen" || s.Region == "Becken") { lat += s.LateralImpulse; tot += s.TotalImpulse; }
                     double lateral = tot > 0 ? lat / tot : 0;
-                    record.Abdomen = OrganMechanics.Evaluate(organs, tissues, force, crashStep_s, lateral, _gewaltHeight_m);
+                    float indent = 0;
+                    foreach (var s in Ragdoll.Sensors) if (s.Region == "Abdomen") foreach (var c in s.GetComponentsInChildren<Collider>()) indent = Mathf.Max(indent, SoftContact.MaxIndentation(c));
+                    record.Abdomen = OrganMechanics.Evaluate(organs, tissues, force, crashStep_s, lateral, _gewaltHeight_m, indent, ImpactModel.Relaxation_s(ImpactModel.Region(SoftContact.Model, "Abdomen")));
                     record.Measurements.AddRange(OrganMechanics.Measurements(record.Abdomen));
                     record.Measurements.Add(new CrashMeasurement { metric = "Abdomen.lateral", value = lateral });
                 }

@@ -201,6 +201,7 @@ namespace NotfallSIM.EditorTools
                 case "knopf": Say("Knopf „" + arg + "“: " + (Press(arg) ? "gedrückt" : "NICHT gefunden")); yield return null; break;
                 case "texte": Say("Texte:\n" + Texts()); break;
                 case "gelenkprobe": Say(JointProbe()); break;
+                case "lageprobe": Say(PoseProbe()); break;
                 case "kontaktprobe": Say(LimitProbe()); Say(ContactProbe(false)); Say(ContactProbe(true)); break;
                 case "halsprobe": Say(NeckProbe(false)); Say(NeckProbe(true)); break;
                 case "csv":
@@ -213,10 +214,11 @@ namespace NotfallSIM.EditorTools
                     Say($"Tabelle {arg.Substring(0, cut)}.csv: {cols.Length} Spalten, {cols.Max(c => c.Length)} Zeilen");
                     break;
                 }
-                case "mess":      // mess NAME AUSDRUCK; AUSDRUCK; … — wertet die Ausdrücke in jedem Rechenschritt des nächsten Unfalls aus
+                case "mess":      // mess NAME[@von-bis] AUSDRUCK; … — wertet die Ausdrücke in jedem Rechenschritt des nächsten Unfalls aus (bzw. von … bis)
                 {
-                    int cut = arg.IndexOf(' ');
-                    _probe = new Probe { Name = arg.Substring(0, cut), Expr = arg.Substring(cut + 1).Split(';').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray() };
+                    int cut = arg.IndexOf(' '), win = arg.IndexOf('@');
+                    var w = win > 0 && win < cut ? arg.Substring(win + 1, cut - win - 1).Split('-').Select(int.Parse).ToArray() : new[] { 0, int.MaxValue };
+                    _probe = new Probe { Name = arg.Substring(0, win > 0 && win < cut ? win : cut), From = w[0], To = w[1], Expr = arg.Substring(cut + 1).Split(';').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray() };
                     Crash.CrashGauges.Sampled -= Sample; Crash.CrashGauges.Sampled += Sample;
                     break;
                 }
@@ -325,6 +327,30 @@ namespace NotfallSIM.EditorTools
             var val = new[] { am, at, mm, mt, m0, a0 }; var n = new[] { "Winkel °", "bei ms", "Moment Nm", "bei ms", "Moment 0 bei ms", "Winkel 0 bei ms" };
             return $"Halsprüfung {(extension ? "Streckung" : "Beugung")}: " + string.Join(" | ", n.Select((x, i) => $"{x} {val[i]:0.0} [{lo[i]:0.#}–{hi[i]:0.#}]{(val[i] >= lo[i] && val[i] <= hi[i] ? "" : " !")}"))
                  + $" | Zug {fz:0} N | Hals {neck.mass:0.00} kg {inn:0.0000}, Kopf {head.mass:0.00} kg {ih:0.0000} kg·m² um das Gelenk, Schwerpunkt Kopf {Show(head.transform.InverseTransformPoint(head.worldCenterOfMass) - rd.NeckJoint.anchor)}, Halsachse {Mathf.Asin(up.z) * Mathf.Rad2Deg:0.0}° nach vorn";
+        }
+
+        /// <summary>
+        /// Worauf beziehen sich Lage, Drehung und Geschwindigkeit eines <see cref="ModifiableContactPair"/>: Rigidbody, Kollider oder
+        /// Schwerpunkt? Eine Kapsel (Längsachse z) hängt als Kind versetzt und gedreht an einem Körper mit verschobenem Schwerpunkt, der sich dreht.
+        /// </summary>
+        static string PoseProbe()
+        {
+            const float dt = 0.0001f; bool on = Crash.SoftContact.Enabled; Crash.SoftContact.Enabled = false;
+            var scene = SceneManager.CreateScene("Lageprobe " + Time.frameCount, new CreateSceneParameters(LocalPhysicsMode.Physics3D)); var ps = scene.GetPhysicsScene();
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube); floor.transform.position = new Vector3(0, -0.1f, 0); floor.transform.localScale = new Vector3(4, 0.2f, 4); floor.GetComponent<Collider>().hasModifiableContacts = true;
+            var root = new GameObject("Körper"); root.transform.SetPositionAndRotation(new Vector3(0.3f, 0.25f, 0.1f), Quaternion.Euler(0, 30, 0));
+            var child = new GameObject("Kollider"); child.transform.SetParent(root.transform, false); child.transform.localPosition = new Vector3(0.05f, -0.2f, 0.02f); child.transform.localRotation = Quaternion.Euler(0, 40, 0);
+            var cap = child.AddComponent<CapsuleCollider>(); cap.direction = 2; cap.radius = 0.05f; cap.height = 0.4f; cap.center = new Vector3(0, 0, 0.03f); cap.hasModifiableContacts = true;
+            foreach (var o in new[] { floor, root }) SceneManager.MoveGameObjectToScene(o, scene);
+            var rb = root.AddComponent<Rigidbody>(); rb.useGravity = false; rb.mass = 5; rb.centerOfMass = new Vector3(0, 0.1f, -0.08f); rb.linearVelocity = new Vector3(0, -1, 0); rb.angularVelocity = new Vector3(0, 5, 0);
+            string seen = "kein Kontakt"; var id = cap.GetEntityId(); Vector3 pos = root.transform.position, com = rb.worldCenterOfMass; Vector3 c = cap.transform.TransformPoint(cap.center); var qc = child.transform.rotation; var vO = rb.GetPointVelocity(pos); var vC = rb.linearVelocity;
+            Vector3 gp = Vector3.zero, gv = Vector3.zero; Quaternion gq = Quaternion.identity; bool got = false;
+            Action<PhysicsScene, Unity.Collections.NativeArray<ModifiableContactPair>> look = (s, pairs) => { foreach (var p in pairs) { bool a = p.colliderEntityId.Equals(id); if (!a && !p.otherColliderEntityId.Equals(id)) continue; gp = a ? p.position : p.otherPosition; gq = a ? p.rotation : p.otherRotation; gv = a ? p.bodyVelocity : p.otherBodyVelocity; got = true; } };
+            Physics.ContactModifyEvent += look; ps.Simulate(dt); Physics.ContactModifyEvent -= look; Crash.SoftContact.Enabled = on;
+            if (got) seen = $"Lage {Show(gp)} (Körper {Show(pos)}, Kollider {Show(child.transform.position)}, Kapselmitte {Show(c)}, Schwerpunkt {Show(com)}); Längsachse der Kapsel in Kontaktachsen {Show(Quaternion.Inverse(gq) * (qc * Vector3.forward))}, "
+                          + $"Drehung gegenüber dem Kollider {Quaternion.Angle(gq, qc):0.0}°, gegenüber dem Körper {Quaternion.Angle(gq, root.transform.rotation):0.0}°; Geschwindigkeit {Show(gv)} (Schwerpunkt {Show(vC)}, Ursprung {Show(vO)})";
+            SceneManager.UnloadSceneAsync(scene);
+            return "Lageprobe: " + seen;
         }
 
         /// <summary>
@@ -448,13 +474,14 @@ namespace NotfallSIM.EditorTools
             }
         }
 
-        class Probe { public string Name; public string[] Expr; public bool[] Vec; public int Count; public Crash.CrashGauges Of; public readonly StringBuilder Rows = new StringBuilder(); }
+        class Probe { public int From, To, Step; public string Name; public string[] Expr; public bool[] Vec; public int Count; public Crash.CrashGauges Of; public readonly StringBuilder Rows = new StringBuilder(); }
         static Probe _probe;
 
         static void Sample(Crash.CrashGauges g)
         {
             var p = _probe; if (p == null) return;
             if (p.Of == null) p.Of = g; if (p.Of != g) return;      // Szenario: nur die erste Person
+            int step = p.Step++; if (step < p.From || step > p.To) return;
             var vals = p.Expr.Select(e => new Parser(e).Expr()).ToArray();
             if (p.Vec == null) p.Vec = vals.Select(v => v is Vector3).ToArray();
             p.Rows.Append(string.Join(";", vals.SelectMany(v => v is Vector3 ? new[] { ((Vector3)v).x, ((Vector3)v).y, ((Vector3)v).z }.Select(f => (object)f) : new[] { v })

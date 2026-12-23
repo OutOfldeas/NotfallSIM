@@ -1147,7 +1147,8 @@ namespace NotfallSIM.Crash
                 double fLocal = force_N.Count > 0 ? force_N.Max() : 0, fAll = 0;
                 for (int i = 0; i < abd[0].Force_kN.Count; i++) fAll = Math.Max(fAll, abd.Sum(s => i < s.Force_kN.Count ? s.Force_kN[i] : 0) * 1000);
                 double share = fAll > 0 ? fLocal / fAll : 0;   // Airbaganteil zählt nicht als örtliche Eindrückung
-                abdomenLoad = OrganMechanics.Evaluate(organs, tissues, Biomechanics.Cfc(force_N, dt, 600), dt, lateral, p.Height_m, indent * share);
+                abdomenLoad = OrganMechanics.Evaluate(organs, tissues, Biomechanics.Cfc(force_N, dt, 600), dt, lateral, p.Height_m, indent * share,
+                                                       SoftContact.Model != null ? ImpactModel.Relaxation_s(ImpactModel.Region(SoftContact.Model, "Abdomen")) : 0);
                 result.AddRange(OrganMechanics.Measurements(abdomenLoad));
             }
             return result;

@@ -4051,6 +4051,22 @@ static class Tests
         double slowFat = NotfallSIM.Crash.ImpactModel.Force(m, thx, 0.03, 0.05, 100, 0, 20, 0.04, out double td2);
         Check(withFat < noFat && withFat > 0.8 * noFat && td1 < td0, $"Fett 4 cm beim Schlag (6 m/s): Kraft {withFat:0} statt {noFat:0} N, Thorax eingedrückt {td1 * 1000:0} statt {td0 * 1000:0} mm");
         Check(td2 < 0.5 * td0, $"langsames Drücken: Fett weich, Gewebe nur {td2 * 1000:0} mm eingedrückt");
+        // Kontaktgesetz: Fett höchstens zu 70 % gestaucht, Kraft wächst mit der Tiefe und bricht am Umkehrpunkt nicht ein, Reihe im Gleichgewicht
+        var arm = NotfallSIM.Crash.ImpactModel.Region(m, "Oberarm links");
+        double fatArm = NotfallSIM.Crash.ImpactModel.FatThickness_m(m, "Oberarm links", 24, true), last = 0, jump = 0; bool rising = true, series = true;
+        for (double d = 0.0005; d < 0.08; d += 0.0005)
+        {
+            double f = NotfallSIM.Crash.ImpactModel.Force(m, arm, d, 0, 60, 0, 0, fatArm, out double x, 8);
+            if (f < last) rising = false;
+            if (x < d - 0.7 * fatArm - 1e-9 || Math.Abs(f - NotfallSIM.Crash.ImpactModel.Stiffness(arm, x, 60) * x) > 1) series = false;
+            jump = Math.Max(jump, f - last); last = f;
+        }
+        Check(rising && series && jump < 900, $"Arm mit {fatArm * 1000:0.0} mm Fett: Kraft steigt stetig (größter Schritt je 0,5 mm {jump:0} N), Fett höchstens zu 70 % gestaucht");
+        double atTurn = NotfallSIM.Crash.ImpactModel.Force(m, arm, 0.03, 0, 60, 0, 0, fatArm, out _, 8), before = NotfallSIM.Crash.ImpactModel.Force(m, arm, 0.03, 0.2, 60, 0, 0, fatArm, out _, 8);
+        Check(atTurn > 0.9 * before, $"Umkehrpunkt: {atTurn:0} N nach {before:0} N kurz davor");
+        double pad = NotfallSIM.Crash.ImpactModel.Force(m, arm, 0.05, 0, 60, 150000, 0, fatArm, out double xp, 8);
+        double eFat = NotfallSIM.Crash.ImpactModel.FatModulus_Pa(m, 8 / fatArm) * 60e-4 / fatArm;
+        Check(Math.Abs(xp + Math.Min(pad / eFat, 0.7 * fatArm) + pad / 150000 - 0.05) < 1e-6, $"Gewebe {xp * 1000:0.0} mm + Fett + Polster = 50 mm bei {pad:0} N");
         Func<double, int> stabFat = bmi => NotfallSIM.Crash.ImpactModel.Evaluate(m, null, new[] { new NotfallSIM.Crash.PenetrationResult { Region = "Abdomen", Side = 1, Depth_m = 0.04,
             FatExtra_m = NotfallSIM.Crash.ImpactModel.FatExtra_m(m, "Abdomen", bmi, true) } }, zero).Count;
         Check(stabFat(24) == 1 && stabFat(42) == 0, "Bauchstich 4 cm: bei BMI 24 Leber getroffen, bei BMI 42 im Fett geblieben");

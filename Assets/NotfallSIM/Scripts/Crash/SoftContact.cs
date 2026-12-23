@@ -112,6 +112,8 @@ namespace NotfallSIM.Crash
         /// </summary>
         const float ShearStiffness_N_m = 30000f;
         static readonly ConcurrentDictionary<PairId, Vector3> Slip = new ConcurrentDictionary<PairId, Vector3>();
+        /// <summary>Größte Schließgeschwindigkeit seit dem Beginn eines Kontakts (m/s): bestimmt die Dehnrate des Fetts.</summary>
+        static readonly ConcurrentDictionary<PairId, float> Impact = new ConcurrentDictionary<PairId, float>();
         static bool _hooked;
         static int _activity;
 
@@ -130,7 +132,7 @@ namespace NotfallSIM.Crash
         public static void Clear()
         {
             foreach (var n in Neighbours.Values) if (n.Arm != null && n.Trunk != null) Physics.IgnoreCollision(n.Arm, n.Trunk, true);   // starr sprengte es die Schulter
-            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear(); Neighbours.Clear();
+            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear(); Impact.Clear(); Neighbours.Clear();
             lock (Cuts) Cuts.Clear();
             while (PenetrationRequests.TryDequeue(out _)) { }
         }
@@ -296,6 +298,16 @@ namespace NotfallSIM.Crash
                 for (int i = 0; i < n; i++) if ((near != null ? near.Separation(pair, i, joint) : pair.GetSeparation(i)) < 0) touching++;
                 if (near != null && touching == 0) { for (int i = 0; i < n; i++) pair.IgnoreContact(i); continue; }
                 int carriers = touching > 0 ? touching : n, keep = -1;
+                float impact = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    if (touching > 0 && (near != null ? near.Separation(pair, i, joint) : pair.GetSeparation(i)) >= 0) continue;
+                    Vector3 at = pair.GetPoint(i);
+                    float c = Vector3.Dot(vO + Vector3.Cross(wO, at - pO) - vB - Vector3.Cross(wB, at - pB), pair.GetNormal(i));
+                    impact = Mathf.Max(impact, bodyFirst ? c : -c);
+                }
+                if (touching > 0 && Impact.TryGetValue(key, out float before)) impact = Mathf.Max(impact, before);
+                Impact[key] = impact;
                 Vector3 sumPoint = Vector3.zero, sumForce = Vector3.zero; float sumF = 0;   // Resultierende aller tragenden Punkte
                 for (int i = 0; i < n; i++)
                 {
@@ -318,9 +330,9 @@ namespace NotfallSIM.Crash
                     area = System.Math.Min(area, region.maxArea_cm2);
                     double f, tissueDelta, mateTissue = 0;
                     if (tissuePair)
-                        f = ImpactModel.ForcePair(Model, region, body.Fat_m, mate.Region, mate.Fat_m, delta, closing, System.Math.Min(area, mate.Region.maxArea_cm2), out tissueDelta, out mateTissue);
+                        f = ImpactModel.ForcePair(Model, region, body.Fat_m, mate.Region, mate.Fat_m, delta, closing, System.Math.Min(area, mate.Region.maxArea_cm2), out tissueDelta, out mateTissue, impact);
                     else
-                        f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out tissueDelta);
+                        f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out tissueDelta, impact);
                     // Schädel bricht: Kraft bleibt auf der Bruchkraft. Für die Auswertung zählt die geforderte Kraft (Peaks, unten)
                     double fAct = ImpactModel.SkullPlateau(Model, region.region, f, area, out bool skullBroken);
                     if (skullBroken) SkullFractures.TryAdd(key, true);
