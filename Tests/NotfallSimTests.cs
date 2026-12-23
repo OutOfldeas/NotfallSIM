@@ -67,6 +67,7 @@ static class Tests
         Run("Dynamische Befunde: Bedingungen gültig, Tags erreichbar", DynamicFindingsValid);
         Run("Differenzialdiagnosen: eindeutige IDs, Argumente gültig, spezifisches Argument bevorzugt", Differentials);
         Run("Anatomie: body.bin vollständig lesbar, Skelett plausibel", AnatomyFileReads);
+        Run("Feine Haut: Merkmale, wasserdicht, Lidschluss, Übergabe beim Schnitt", SkinDetailData);
         Run("Hals: eigenes Segment zwischen Thorax und Kopf, Gelenke C7/T1 und C0/C1, Halshaut am Hals", NeckSegmentChecks);
         Run("Hand und Fuß: eigene Segmente am Hand- und Sprunggelenk, Massen nach de Leva, Haut und Knochen zugeordnet", HandFootSegmentChecks);
         Run("Nachträgliche Verletzungen: Kriterien und präklinischer Blutverlust für die Rettungszeit", LateInjuryChecks);
@@ -1712,6 +1713,55 @@ static class Tests
         Check(SkinMarks.ExamRegion("Hals") == "Kopf", "Hals wird mit dem Kopf untersucht");
     }
 
+    /// <summary>Feine Haut (tools/anatomy/detail_skin.py): Merkmale je Ecke, Lidschluss, Übergabe an geschnittene Haut.</summary>
+    static void SkinDetailData()
+    {
+        var data = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+        {
+            var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+            using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+        });
+        var skin = data.Meshes[0]; int n = skin.Info.vertexCount; var d = skin.Detail; var p = skin.Positions;
+        Check(data.Header.version == 2 && d != null && d.Length == 8 * n, "Merkmale fehlen");
+        Func<int, string> seg = i => data.Header.segments[SkinMarks.DominantSegment(skin.Bones, skin.Weight0, i)].name;
+        // Merkmale liegen, wo sie hingehören
+        int lips = 0, hair = 0, nails = 0;
+        for (int i = 0; i < n; i++)
+        {
+            if (d[8 * i] > 128) { lips++; Check(seg(i) == "Kopf" || seg(i) == "Thorax", "Lippen/Warzenhof an " + seg(i)); }
+            if (d[8 * i + 1] > 128) { hair++; Check(seg(i) == "Kopf" || seg(i) == "Hals", "Kopfhaar an " + seg(i)); }
+            if (d[8 * i + 3] > 128) { nails++; Check(seg(i).StartsWith("Hand") || seg(i).StartsWith("Fuß"), "Nagel an " + seg(i)); }
+        }
+        Check(lips > 300 && hair > 2000 && nails > 200, $"Merkmale: Lippen {lips}, Haar {hair}, Nägel {nails}");
+        // Wasserdicht: jede Kante gehört zu genau zwei Dreiecken
+        var edges = new Dictionary<long, int>();
+        for (int t = 0; t < skin.Indices.Length; t += 3)
+            for (int k = 0; k < 3; k++)
+            {
+                int a = skin.Indices[t + k], b = skin.Indices[t + (k + 1) % 3]; long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+                edges.TryGetValue(key, out int c); edges[key] = c + 1;
+            }
+        Check(edges.Values.All(c => c == 2), $"{edges.Values.Count(c => c != 2)} offene oder mehrfache Hautkanten");
+        // Lidschluss: Oberlid senkt sich 5–16 mm, sonst bewegt sich nichts
+        for (int k = 3; k < 5; k++)
+        {
+            var s = skin.BlendShapes[k]; float down = 0; int moved = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (Math.Abs(s[3 * i]) + Math.Abs(s[3 * i + 1]) + Math.Abs(s[3 * i + 2]) < 1e-6f) continue;
+                moved++; down = Math.Min(down, s[3 * i + 1]);
+                Check(p[3 * i + 1] > 0.69f && p[3 * i + 1] < 0.735f && (p[3 * i] > 0) == (k == 3), "Lidschluss bewegt Haut außerhalb des Auges");
+            }
+            Check(down < -0.005f && down > -0.016f && moved > 150, $"Lidschluss {down * 1000:0.0} mm, {moved} Ecken");
+        }
+        // Schnitt übernimmt die Merkmale von der Herkunftsecke
+        var spec = Incisions.Laparotomy(data)[0];
+        var cut = SkinCut.Apply(skin, spec, null, null, null, SkinCut.TissueFromModel(data));
+        Check(cut.Mesh.Detail != null && cut.Mesh.Detail.Length == 8 * (cut.Mesh.Positions.Length / 3), "Merkmale nach dem Schnitt");
+        for (int i = 0; i < cut.Source.Length; i += 97) Check(cut.Mesh.Detail[8 * i + 5] == d[8 * cut.Source[i] + 5], "Merkmal der Schnittecke");
+        Console.WriteLine($"        {n} Ecken, wasserdicht; Lippen/Warzenhof {lips}, Kopfhaar {hair}, Nägel {nails} Ecken");
+    }
+
     static void AnatomyFileReads()
     {
         var bytes = File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin"));
@@ -1722,7 +1772,7 @@ static class Tests
         });
         Check(data.Meshes.Count > 300, $"{data.Meshes.Count} Meshes");
         var skin = data.Meshes[0];
-        Check(skin.Info.layer == "skin" && skin.Bones != null && skin.BlendShapes.Count == 3, "Haut ohne Gewichte/Blendshapes");
+        Check(skin.Info.layer == "skin" && skin.Bones != null && skin.BlendShapes.Count == 5, "Haut ohne Gewichte/Blendshapes (3 Atmung, 2 Lidschluss)");
         Check(skin.Info.submeshes.Sum() == skin.Indices.Length, "Teilmeshes passen nicht");
         foreach (var m in data.Meshes)
         {

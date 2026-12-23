@@ -538,6 +538,12 @@ namespace NotfallSIM.Anatomy
             for (int i = 0; i < nCross; i++) src[n0 + i] = crossSrc[i];
             foreach (var kv in copyOf) src[kv.Value] = src[kv.Key];
             for (int i = 0; i < wallSrc.Count; i++) src[nAll + i] = src[wallSrc[i]];
+            byte[] detail = null;
+            if (md.Detail != null)
+            {
+                detail = new byte[8 * total];
+                for (int i = 0; i < total; i++) Array.Copy(md.Detail, 8 * src[i], detail, 8 * i, 8);
+            }
             var geo = new CutGeometry
             {
                 A = new[] { A.X, A.Y, A.Z }, B = new[] { B.X, B.Y, B.Z }, U = new[] { u.X, u.Y, u.Z }, M = new[] { m.X, m.Y, m.Z }, N = new[] { n.X, n.Y, n.Z },
@@ -547,7 +553,7 @@ namespace NotfallSIM.Anatomy
             return new SkinCutResult
             {
                 Source = src, Geometry = geo, Closed = closed,
-                Mesh = new AnatomyMeshData { Info = info, Positions = outPos, Indices = outIdx, Bones = bones, Weight0 = w0, BlendShapes = outShapes },
+                Mesh = new AnatomyMeshData { Info = info, Positions = outPos, Indices = outIdx, Bones = bones, Weight0 = w0, Detail = detail, BlendShapes = outShapes },
                 WallDepth = depthArr, Subcutis = subArr, Tissue = kindArr, TissueColor = colArr, MaxRetraction_m = maxRetract, CutVertices = copyOf.Count, WallTriangles = wallTris.Count / 3, Length_m = L,
             };
         }

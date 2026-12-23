@@ -31,7 +31,7 @@ namespace NotfallSIM.Anatomy
             var info = SkinCut.Clone(md.Info);
             info.submeshes = subs.Select(x => x.Length).ToArray();
             info.indexCount = info.submeshes.Sum();
-            var cur = new AnatomyMeshData { Info = info, Positions = md.Positions, Indices = subs.SelectMany(x => x).ToArray(), Bones = md.Bones, Weight0 = md.Weight0, BlendShapes = md.BlendShapes };
+            var cur = new AnatomyMeshData { Info = info, Positions = md.Positions, Indices = subs.SelectMany(x => x).ToArray(), Bones = md.Bones, Weight0 = md.Weight0, Detail = md.Detail, BlendShapes = md.BlendShapes };
             var cut = rig.Cut;
             var r = SkinCut.Apply(cur, spec, null, cut?.Depth, cut?.Sub, SkinCut.TissueFromModel(rig.Data), cut?.Kind, cut?.Color, cut?.Closed);
             if (r == null) return null;
@@ -69,6 +69,7 @@ namespace NotfallSIM.Anatomy
             mesh.vertices = v;
             mesh.SetUVs(0, Enumerable.Range(0, n).Select(i => new Vector3(r.Mesh.Positions[3 * i], r.Mesh.Positions[3 * i + 1], r.Mesh.Positions[3 * i + 2])).ToList());
             if (uv2Old.Count == n0) mesh.SetUVs(2, Enumerable.Range(0, n).Select(i => uv2Old[src[i]]).ToList());
+            AnatomyBuilder.SkinDetail(mesh, r.Mesh);
             var w = new BoneWeight[n];
             for (int i = 0; i < n; i++)
             {

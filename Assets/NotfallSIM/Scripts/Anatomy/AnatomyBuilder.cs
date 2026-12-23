@@ -198,6 +198,7 @@ namespace NotfallSIM.Anatomy
             }
             mesh.SetUVs(0, new List<Vector3>(mesh.vertices)); // Ruhelage für den Haut-Shader (Poren, Marmorierung)
             mesh.SetUVs(2, new List<Vector3>(mesh.normals));  // Normale der Ruhelage (Hautschäden: nur zugewandte Haut)
+            SkinDetail(mesh, md);
 
             var go = new GameObject("Haut");
             go.transform.SetParent(rig.Root.transform, false);
@@ -258,7 +259,25 @@ namespace NotfallSIM.Anatomy
             mesh.RecalculateBounds();
             mesh.SetUVs(2, new List<Vector3>(mesh.normals));  // Normale der Ruhelage (Hautschäden: nur zugewandte Haut)
             WoundUVs(mesh, n, wallDepth, subcutis, tissue, tissueColor);
+            SkinDetail(mesh, md);
             return mesh;
+        }
+
+        /// <summary>Merkmale der Haut (Lippen, Haar, Nägel, Dicke, Öffnung, Rötung, Handfläche) als Eckenfarbe und UV4 für den Haut-Shader.</summary>
+        internal static void SkinDetail(Mesh mesh, AnatomyMeshData md)
+        {
+            int n = mesh.vertexCount;
+            var c = new Color[n]; var u = new List<Vector4>(n);
+            bool has = md.Detail != null && md.Detail.Length >= 8 * n;
+            for (int i = 0; i < n; i++)
+            {
+                if (!has) { c[i] = new Color(0, 0, 0, 0); u.Add(new Vector4(1, 1, 0, 0)); continue; }
+                int o = 8 * i; var d = md.Detail; const float k = 1f / 255;
+                c[i] = new Color(d[o] * k, d[o + 1] * k, d[o + 2] * k, d[o + 3] * k);
+                u.Add(new Vector4(d[o + 4] * k, d[o + 5] * k, d[o + 6] * k, d[o + 7] * k));
+            }
+            mesh.colors = c;
+            mesh.SetUVs(4, u);
         }
 
         /// <summary>UV1 = (Tiefe unter der Haut, Dicke Haut+Fett), UV3 = (Gewebeart, Farbe der Struktur) für den Wundwand-Shader.</summary>
