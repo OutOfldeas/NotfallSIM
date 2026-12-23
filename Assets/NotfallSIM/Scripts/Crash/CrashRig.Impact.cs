@@ -227,6 +227,7 @@ namespace NotfallSIM.Crash
             SoftContact.ResetIndentation();
             SoftContact.TakeActivity();
             SoftContact.Enabled = true;
+            SoftContact.WatchAll(_spawned.Where(g => g != null).SelectMany(g => g.GetComponentsInChildren<Collider>(true)));
             Ragdoll.LimitSpin(Ragdoll.MaxSpin_rad_s);
             foreach (var s in Ragdoll.Sensors) s.StartRecording(crashStep_s);
             var bodies = _trackedBodies.Where(rb => rb != null && !rb.isKinematic).ToList();

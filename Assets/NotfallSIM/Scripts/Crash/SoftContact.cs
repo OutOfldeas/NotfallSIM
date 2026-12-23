@@ -13,6 +13,11 @@ namespace NotfallSIM.Crash
     /// Steifigkeit und Masse des Gegenstands). So dringen Gegenstand und Körper so weit ineinander ein, wie es das
     /// Gewebe tut, und die Kraft hängt vom Gewebe ab statt von der Schrittweite des Lösers.
     ///
+    /// Jedes Paar bekommt genau einen Kontaktpunkt: die Resultierende aller Punkte (Angriffspunkt, Richtung, Betrag). Grund: PhysX löst je
+    /// vier Paare gemeinsam und füllt Paare mit weniger Punkten durch Wiederholen auf. Bei starren Kontakten ist das egal, mit Impulsgrenze
+    /// wirkte die Kraft dadurch bis zu viermal (in Unity gemessen, 23.12.2026: Tür auf Oberschenkel 14,3 statt 3,6 kN; der Sensor zeigte 3,6).
+    /// Damit die Regel für alle gilt, sind im Unfall alle Kollider angemeldet (<see cref="WatchAll"/>); fremde Paare behalten den tiefsten Punkt.
+    ///
     /// Spitze Gegenstände: Trifft die Spitze (Kontaktnormale längs der Klinge) mit mehr als der Durchstichkraft der Haut,
     /// wird ein Durchstich gemeldet (<see cref="PenetrationRequests"/>); <see cref="PenetrationSystem"/> übernimmt.
     ///
@@ -71,6 +76,8 @@ namespace NotfallSIM.Crash
         /// <summary>Physikschritt (s), vor jedem Physics.Simulate bzw. beim Wechsel der festen Schrittweite setzen.</summary>
         public static volatile float StepDt = 0.02f;
         public static bool Enabled = true;
+        /// <summary>Angestrebte Trenngeschwindigkeit im Kontakt (m/s): nur so groß, dass die Kraftgrenze immer erreicht wird.</summary>
+        const float PushApart_m_s = 50f;
         static bool _hooked;
         static int _activity;
 
@@ -122,6 +129,21 @@ namespace NotfallSIM.Crash
         {
             foreach (var o in Objects.Values) if (o.Def != null && o.Def.id == id) return o.Def;
             return null;
+        }
+
+        /// <summary>Kollider ohne eigenes Kontaktgesetz nur beobachten: Ihre Kontakte gehen durch <see cref="Modify"/> und behalten einen Punkt.</summary>
+        public static void WatchAll(IEnumerable<Collider> cols)
+        {
+            Hook();
+            foreach (var c in cols) if (c != null && !c.isTrigger) c.hasModifiableContacts = true;
+        }
+
+        /// <summary>Nur den tiefsten Punkt behalten (Paare ohne Körperteil, z. B. Motorrad auf der Fahrbahn): starr, ohne Grenze.</summary>
+        static void KeepDeepest(ModifiableContactPair pair)
+        {
+            int n = pair.contactCount, best = 0;
+            for (int i = 1; i < n; i++) if (pair.GetSeparation(i) < pair.GetSeparation(best)) best = i;
+            for (int i = 0; i < n; i++) if (i != best) pair.IgnoreContact(i);
         }
 
         public static BodyInfo Body(EntityId colliderId) => Bodies.TryGetValue(colliderId, out var b) ? b : null;
@@ -183,7 +205,7 @@ namespace NotfallSIM.Crash
                 BodyInfo body; bool bodyFirst;
                 if (Bodies.TryGetValue(pair.colliderEntityId, out body)) bodyFirst = true;
                 else if (Bodies.TryGetValue(pair.otherColliderEntityId, out body)) bodyFirst = false;
-                else continue;
+                else { KeepDeepest(pair); continue; }
                 var otherId = bodyFirst ? pair.otherColliderEntityId : pair.colliderEntityId;
                 // Körperteil auf Körperteil (Arm zwischen Tür und Brustkorb, Bein an Bein, Kopf auf Schulter): beide Gewebe geben
                 // nach, das weichere mehr (ImpactModel.ForcePair). Starr gerechnet entstanden hier 70–240 kN.
@@ -207,9 +229,16 @@ namespace NotfallSIM.Crash
                 double kObj = obj != null ? obj.Stiffness_N_m : 0, mObj = obj != null ? obj.Mass_kg : 0;
                 int n = pair.contactCount;
                 float maxDelta = 0, mateDelta = 0;
+                // Punkte mit Eindrückung tragen die Kraft; Punkte in der Nähe, die noch nicht berühren, tragen nichts (sonst fiel ihr Anteil
+                // weg: ein Quader auf der Kante bekam nur die halbe Kraft). Berührt noch keiner, tragen alle.
+                int touching = 0;
+                for (int i = 0; i < n; i++) if (pair.GetSeparation(i) < 0) touching++;
+                int carriers = touching > 0 ? touching : n, keep = -1;
+                Vector3 sumPoint = Vector3.zero, sumForce = Vector3.zero; float sumF = 0;   // Resultierende aller tragenden Punkte
                 for (int i = 0; i < n; i++)
                 {
                     float sep = pair.GetSeparation(i);
+                    if (touching > 0 && sep >= 0) continue;
                     float delta = Mathf.Max(0, -sep);
                     Vector3 point = pair.GetPoint(i), normal = pair.GetNormal(i);
                     // VERIFY in Unity: Normale zeigt vom zweiten zum ersten Kollider; Schließgeschwindigkeit positiv, wenn sie sich nähern
@@ -233,7 +262,12 @@ namespace NotfallSIM.Crash
                     // Schädel bricht: Kraft bleibt auf der Bruchkraft. Für die Auswertung zählt die geforderte Kraft (Peaks, unten)
                     double fAct = ImpactModel.SkullPlateau(Model, region.region, f, area, out bool skullBroken);
                     if (skullBroken) SkullFractures.TryAdd(key, true);
-                    pair.SetMaxImpulse(i, (float)(fAct * dt / n));
+                    float share = (float)(fAct / carriers);
+                    if (share > 0)
+                    {
+                        sumPoint += share * point; sumForce += share * normal; sumF += share;
+                        if (keep < 0 || sep < pair.GetSeparation(keep)) keep = i;
+                    }
                     maxDelta = Mathf.Max(maxDelta, (float)tissueDelta);   // Gewebe unter dem Fett (Thoraxkompression)
                     mateDelta = Mathf.Max(mateDelta, (float)mateTissue);
                     if (obj != null)
@@ -256,7 +290,7 @@ namespace NotfallSIM.Crash
                                 Quaternion rotB = bodyFirst ? pair.rotation : pair.otherRotation;
                                 Vector3 local = Quaternion.Inverse(rotB) * (point - pB);   // Körper bewegt sich weiter: im Segment merken
                                 if (!Cuts.TryGetValue(key, out var ct)) Cuts[key] = ct = new CutTrack { BodyCollider = bodyId, ObjectCollider = otherId, Start = local };
-                                ct.Length_m += slide * dt / n;
+                                ct.Length_m += slide * dt / carriers;
                                 ct.PeakLoad_N = System.Math.Max(ct.PeakLoad_N, f);
                                 ct.End = local;
                             }
@@ -270,6 +304,17 @@ namespace NotfallSIM.Crash
                         if (Mathf.Abs(Vector3.Dot(axis, normal)) > 0.7f)   // Spitze voran (bis ca. 45° schräg)
                             PenetrationRequests.Enqueue(new PenetrationRequest { BodyCollider = bodyId, ObjectCollider = otherId, Point = point, Normal = normal, Force_N = (float)f });
                     }
+                }
+                for (int i = 0; i < n; i++) if (i != keep) pair.IgnoreContact(i);
+                float total = sumForce.magnitude;
+                if (keep >= 0 && total > 0)
+                {
+                    Vector3 dir = sumForce / total;
+                    pair.SetPoint(keep, sumPoint / sumF); pair.SetNormal(keep, dir);
+                    pair.SetMaxImpulse(keep, total * dt);
+                    // Der Löser hält sonst nur an (kein Rückprall): Er soll die Körper trennen und stößt dabei an die Grenze — so wirkt in
+                    // Belastung wie Entlastung genau die gerechnete Kraft
+                    if (touching > 0) pair.SetTargetVelocity(keep, dir * PushApart_m_s);
                 }
                 if (maxDelta > 0) MaxIndent.AddOrUpdate(bodyId, maxDelta, (_, old) => Mathf.Max(old, maxDelta));
                 if (mateDelta > 0) MaxIndent.AddOrUpdate(otherId, mateDelta, (_, old) => Mathf.Max(old, mateDelta));

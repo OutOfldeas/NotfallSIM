@@ -148,6 +148,7 @@ namespace NotfallSIM.Crash
                     }
                 }
             }
+            SoftContact.WatchAll(_spawned.Where(g => g != null).SelectMany(g => g.GetComponentsInChildren<Collider>(true)));
             return n;
         }
 
