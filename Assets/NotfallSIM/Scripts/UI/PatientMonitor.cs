@@ -85,6 +85,7 @@ namespace NotfallSIM.UI
             var head = Row(panel, 24);
             var title = Text(head, "PATIENTENMONITOR · Schockraum 1", 15, Dim, TextAlignmentOptions.Left); Flex(title);
             _clock = Text(head, "00:00", 18, Dim, TextAlignmentOptions.Right); Fixed(_clock, 70);
+            Fixed(Text(head, "", 10, Dim, TextAlignmentOptions.Left), 14);   // Platz für das „×“ (ViewSettings)
 
             var alarmRow = Row(panel, 30);
             _alarmBar = alarmRow.gameObject.AddComponent<Image>();
@@ -107,7 +108,7 @@ namespace NotfallSIM.UI
             var ecg = WaveRow(panel, "II", HrC, out var hrCol);
             ValueBlock(hrCol, "HF", "/min", HrC, out _hr, out _hrLim, 44);
 
-            var pleth = WaveRow(panel, "Pleth", SpC, out var spCol);
+            var pleth = WaveRow(panel, "Pleth", SpC, out var spCol, 78);   // Wert und PR/PI untereinander
             ValueBlock(spCol, "SpO2", "%", SpC, out _spo2, out _spo2Lim, 44);
             _pr = Text(spCol, "", 13, SpC, TextAlignmentOptions.Right); Height(_pr, 16);
 
@@ -126,7 +127,7 @@ namespace NotfallSIM.UI
             var interval = RuntimeUi.Button(nibpButtons, "Intervall", new Color(0.2f, 0.22f, 0.26f), CycleInterval, 32, 13);
             _intervalLabel = interval.GetComponentInChildren<TMP_Text>();
 
-            var capno = WaveRow(panel, "CO2", Co2C, out var co2Col);
+            var capno = WaveRow(panel, "CO2", Co2C, out var co2Col, 72);
             ValueBlock(co2Col, "etCO2", "mmHg", Co2C, out _co2, out _co2Lim, 36);
             _rr = Text(co2Col, "AF --", 15, Co2C, TextAlignmentOptions.Right); Height(_rr, 18);
 
@@ -319,9 +320,9 @@ namespace NotfallSIM.UI
         static void Height(Component c, float h) { var le = Le(c); le.preferredHeight = h; le.minHeight = h; }
 
         /// <summary>Kurve links (mit Kanalname), Wertespalte rechts.</summary>
-        static RawImage WaveRow(Transform parent, string name, Color c, out RectTransform valueColumn)
+        static RawImage WaveRow(Transform parent, string name, Color c, out RectTransform valueColumn, float height = 66)
         {
-            var row = Row(parent, 66);
+            var row = Row(parent, height);
             var waveCol = Column(row); Flex(waveCol);
             Height(Text(waveCol, name, 12, c, TextAlignmentOptions.Left), 14);
             var go = new GameObject(name, typeof(RectTransform));

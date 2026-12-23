@@ -168,7 +168,7 @@ namespace NotfallSIM.Crash
             foreach (var h in Humans) if (h.Rd != null && h.Rd.Root) { h.Rd.Root.SetActive(false); Destroy(h.Rd.Root); }
             Humans.Clear();
             _trafficVehicles.Clear();
-            Shoulder = null; BeltJoints.Clear();   // Gurt des vorigen Laufs: seine Körper gibt es nicht mehr
+            Shoulder = null; Lap = null;   // Gurt des vorigen Laufs: seine Körper gibt es nicht mehr
             Ragdoll = null;
         }
 
@@ -367,16 +367,18 @@ namespace NotfallSIM.Crash
                     bool frontal = p.MechanismId == "pkw_frontal", rear = p.MechanismId == "pkw_heck";
                     var car = Vehicle("Fahrzeug", Vector3.zero);
                     var t = car.transform;
-                    Part(t, "Fußraum Boden", new Vector3(0, -0.025f, 0.2f), new Vector3(1.5f, 0.05f, 2f), new Color(0.2f, 0.2f, 0.22f));
+                    // Innenraum von der linken Seitenwand (x = −0,45, Fahrerplatz bei x = 0) bis zur rechten (x = 1,35)
+                    Part(t, "Fußraum Boden", new Vector3(0.45f, -0.025f, 0.2f), new Vector3(1.7f, 0.05f, 2f), new Color(0.2f, 0.2f, 0.22f));
                     Part(t, "Sitzpolster", new Vector3(0, seatTop - 0.06f, -0.02f), new Vector3(0.52f, 0.12f, 0.52f), new Color(0.15f, 0.15f, 0.17f), counts: false);
                     Part(t, "Lehne", new Vector3(0, hipY + 0.3f, -0.08f * H - 0.06f), new Vector3(0.52f, 0.75f, 0.1f), new Color(0.15f, 0.15f, 0.17f), counts: false);
                     // Armaturenbrett, Lenkrad und Fahrertür sind eigene (kinematische) Körper: sie können eindrücken
                     var dash = Vehicle("Armaturenbrett", Vector3.zero);
-                    Part(dash.transform, "Armaturenbrett", new Vector3(0, hipY + 0.08f, d.HipToKnee + 0.2f), new Vector3(1.3f, 0.3f, 0.16f), new Color(0.25f, 0.25f, 0.28f));
+                    Part(dash.transform, "Armaturenbrett", new Vector3(0.45f, hipY + 0.08f, d.HipToKnee + 0.2f), new Vector3(1.68f, 0.3f, 0.16f), new Color(0.25f, 0.25f, 0.28f));
                     Part(t, "Windschutzscheibe", new Vector3(0, hipY + 0.82f, 0.62f), new Vector3(1.4f, 0.04f, 0.9f), Color.clear, visible: false, tiltX: -55);
                     Part(t, "Dach", new Vector3(0, hipY + 1.0f, -0.1f), new Vector3(1.4f, 0.05f, 1.4f), Color.clear, visible: false);
                     var door = Vehicle("Fahrertür", Vector3.zero);
-                    Part(door.transform, "Fahrertür", new Vector3(-0.42f, hipY + 0.15f, 0.1f), new Vector3(0.06f, 0.9f, 1.3f), new Color(0.55f, 0.1f, 0.1f), visible: false);
+                    // bis zum Schweller hinunter, sonst rutscht der Fuß unter der Tür aus dem Wagen
+                    Part(door.transform, "Fahrertür", new Vector3(-0.42f, hipY + 0.05f, 0.1f), new Vector3(0.06f, 1.1f, 1.3f), new Color(0.55f, 0.1f, 0.1f), visible: false);
                     // Karosserie um den Innenraum (Front bei z = 2,1 wie bisher, linke Seite an der Fahrertür); Verformung siehe unten
                     const float sledL = 4.6f, sledW = 1.8f, sledCenterZ = 2.1f - sledL / 2, sledCenterX = -0.45f + sledW / 2;
                     var sledProfile = CabinProfile(sledL, sledW, 2.75f, 0f, hipY, 0f, d.HipToKnee + 0.2f, sledCenterZ, false, false);
@@ -650,6 +652,9 @@ namespace NotfallSIM.Crash
             Part(body, "Fußraum", new Vector3(x, floorY + rise / 2 - n, toeZ + rise / 2 + n), new Vector3(width, thick, rise * 1.4142f), c, tiltX: -45);
             float h = Mathf.Max(0.05f, topY - floorY - rise);
             Part(body, "Fußraum", new Vector3(x, floorY + rise + h / 2 - 0.01f, toeZ + rise + thick / 2), new Vector3(width, h, thick), c);
+            // Seitenwand und Mitteltunnel neben den Füßen
+            foreach (int side in new[] { -1, 1 })
+                Part(body, "Fußraum Seite", new Vector3(x + side * width / 2, floorY + 0.22f, toeZ), new Vector3(0.03f, 0.44f, 0.7f), c);
         }
 
         /// <summary>Vorderste Stelle der Füße (z) im Rahmen des Fahrzeugs.</summary>
@@ -681,17 +686,16 @@ namespace NotfallSIM.Crash
             return bag;
         }
 
-        /// <summary>Dreipunktgurt vereinfacht: Beckengurt als Gelenk am Fahrzeug, Schultergurt als Band (<see cref="ShoulderBelt"/>).</summary>
-        public readonly Dictionary<string, ConfigurableJoint> BeltJoints = new Dictionary<string, ConfigurableJoint>();
-        [System.NonSerialized] public ShoulderBelt Shoulder;
+        /// <summary>Dreipunktgurt vereinfacht: Schulter- und Beckengurt als zwei Bänder am Fahrzeug (<see cref="BeltStrap"/>).</summary>
+        [System.NonSerialized] public BeltStrap Shoulder;
+        [System.NonSerialized] public BeltStrap Lap;
         /// <summary>Gurtkraft über die Zeit (Schulter- und Beckengurt) für Gurtmarken.</summary>
         public double ShoulderBeltImpulse_Ns, LapBeltImpulse_Ns;
 
         void Belt(Rigidbody car, float H)
         {
-            BeltJoints.Clear();
-            foreach (var kv in BeltFor(Ragdoll, car)) BeltJoints[kv.Key] = kv.Value;
-            Shoulder = ShoulderBelt.Create(Ragdoll, car);
+            Shoulder = BeltStrap.Shoulder(Ragdoll, car);
+            Lap = BeltStrap.Lap(Ragdoll, car);
             ShowBelt(Ragdoll, car.transform, _beltFat);
         }
 
@@ -702,29 +706,6 @@ namespace NotfallSIM.Crash
             Rigidbody pelvis; if (rd?.Skin == null || !rd.Segments.TryGetValue("Becken", out pelvis) || !Anatomy.AnatomyBuilder.Available) return;
             var state = rd.Skin.GetComponent<Anatomy.SkinCutState>(); if (state == null) return;
             BeltVisual.Add(rd.Skin, Anatomy.AnatomyBuilder.Load(), state.Scale, pelvis.transform, car, rd.Root.transform, fat_m);
-        }
-
-        /// <summary>Beckengurt für ein beliebiges Ragdoll (auch mehrere Insassen im Szenario); Schultergurt: ShoulderBelt.Create.</summary>
-        static Dictionary<string, ConfigurableJoint> BeltFor(Ragdoll rd, Rigidbody car)
-        {
-            var joints = new Dictionary<string, ConfigurableJoint>();
-            foreach (var name in new[] { "Becken" })
-            {
-                var seg = rd.Segments[name];
-                var j = seg.gameObject.AddComponent<ConfigurableJoint>();
-                joints[name] = j;
-                j.connectedBody = car;
-                j.autoConfigureConnectedAnchor = true;
-                j.anchor = Vector3.zero;
-                // Der Gurt hält nach vorn und oben, kaum zur Seite.
-                j.xMotion = ConfigurableJointMotion.Free;
-                j.yMotion = j.zMotion = ConfigurableJointMotion.Limited;
-                j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Free;
-                j.linearLimit = new SoftJointLimit { limit = 0.04f }; // Gurtlose und Dehnung
-                // Gurtband: ca. 140 kN/m (Dehnung ~7 % bei 10 kN auf 1 m) — didaktische Größenordnung
-                j.linearLimitSpring = new SoftJointLimitSpring { spring = ShoulderBelt.Stiffness_N_per_m, damper = ShoulderBelt.Damping_Ns_per_m };
-            }
-            return joints;
         }
 
         // ------------------------------------------------------------------ Ablauf
@@ -822,8 +803,6 @@ namespace NotfallSIM.Crash
             ShoulderBeltImpulse_Ns = LapBeltImpulse_Ns = 0;
             var gauges = gameObject.AddComponent<CrashGauges>();
             gauges.Begin(Ragdoll);
-            ConfigurableJoint beltLap;
-            BeltJoints.TryGetValue("Becken", out beltLap);
 
             // ---- Phase 2: Aufprall mit 0,1 ms und Messung (Zeit t ab Ende des Vorlaufs, wie früher ab Start)
             int step = 0, everyFrame = Mathf.Max(1, Mathf.RoundToInt(recordInterval_s / dt));
@@ -841,9 +820,10 @@ namespace NotfallSIM.Crash
                     Ragdoll.Passive?.Apply();
                     Ragdoll.Chest?.Apply(dt);
                     Shoulder?.Apply(dt);
+                    Lap?.Apply(dt);
                     foreach (var s in Ragdoll.Sensors) s.Step(dt);
                     if (Shoulder != null) ShoulderBeltImpulse_Ns += Shoulder.Force_N * dt;
-                    if (beltLap) LapBeltImpulse_Ns += beltLap.currentForce.magnitude * dt;
+                    if (Lap != null) LapBeltImpulse_Ns += Lap.Force_N * dt;
                     gauges.Step();
                     SoftContact.StepDt = dt;
                     Physics.Simulate(dt);
@@ -853,7 +833,7 @@ namespace NotfallSIM.Crash
                         var sbt = new System.Text.StringBuilder($"{t * 1000:0.0} ms Kopf v=({hv.x:0.00},{hv.y:0.00},{hv.z:0.00}) p=({Ragdoll.Head.position.x:0.000},{Ragdoll.Head.position.y:0.000},{Ragdoll.Head.position.z:0.000}) Thorax v=({tv.x:0.00},{tv.y:0.00},{tv.z:0.00})");
                         foreach (var go in _spawned) if (go) { var rbk = go.GetComponent<Rigidbody>(); if (rbk) sbt.Append($" {go.name} x={rbk.position.x:0.000} z={rbk.position.z:0.000}"); }
                         if (Shoulder != null) sbt.Append($" Gurt S {Shoulder.Force_N:0} N, Brust {Ragdoll.Chest?.Deflection_m * 1000:0.0} mm");
-                        if (beltLap) sbt.Append($" B {beltLap.currentForce.magnitude:0} N");
+                        if (Lap != null) sbt.Append($" B {Lap.Force_N:0} N");
                         if (Ragdoll.NeckJoint) sbt.Append($" Hals oben {Ragdoll.NeckJoint.currentForce.magnitude:0} N {Ragdoll.NeckJoint.currentTorque.magnitude:0} Nm");
                         if (Ragdoll.LowerNeckJoint) sbt.Append($" unten {Ragdoll.LowerNeckJoint.currentForce.magnitude:0} N {Ragdoll.LowerNeckJoint.currentTorque.magnitude:0} Nm");
                         DebugTrace.Add(sbt.ToString());
@@ -867,6 +847,7 @@ namespace NotfallSIM.Crash
             foreach (var s in Ragdoll.Sensors) s.StopRecording();
             SoftContact.Enabled = false;
             gauges.Stop();
+            LastGauges = gauges;
             AbdomenLoad abdomen;
             var measured = Measure(p, gauges, Ragdoll, out abdomen);
             LastAbdomenLoad = abdomen;
@@ -996,6 +977,9 @@ namespace NotfallSIM.Crash
         public Func<string> VehicleReport;
         /// <summary>Diagnose: je Physikschritt eine Zeile (Kopf, Thorax, Fahrzeugteile, Gurt, Hals); null = aus.</summary>
         public List<string> DebugTrace;
+
+        /// <summary>Messreihen des letzten Einzelunfalls (Hals, Femur, Tibia, LWS, Brustkorb) zur Auswertung im Testlauf.</summary>
+        public CrashGauges LastGauges { get; private set; }
 
         bool _stopPlayback;
 

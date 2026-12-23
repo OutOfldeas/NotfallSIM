@@ -16,8 +16,7 @@ namespace NotfallSIM.Crash
         public bool Rider;
         public Ragdoll Rd;
         public int Vehicle = -1, Walker = -1;           // Index in TrafficSim.Bodies bzw. Walkers
-        public Dictionary<string, ConfigurableJoint> Belts = new Dictionary<string, ConfigurableJoint>();
-        public ShoulderBelt Shoulder;
+        public BeltStrap Shoulder, Lap;
         public double ShoulderBeltImpulse_Ns, LapBeltImpulse_Ns;
         public CrashGauges Gauges;
         public MuscleToneDriver Muscles;
@@ -93,9 +92,7 @@ namespace NotfallSIM.Crash
             LastAbdomenLoad = h.Abdomen;
             ShoulderBeltImpulse_Ns = h.ShoulderBeltImpulse_Ns;
             LapBeltImpulse_Ns = h.LapBeltImpulse_Ns;
-            BeltJoints.Clear();
-            foreach (var kv in h.Belts) BeltJoints[kv.Key] = kv.Value;
-            Shoulder = h.Shoulder;
+            Shoulder = h.Shoulder; Lap = h.Lap;
         }
 
         static Vector3 V3(double x, double z, float y = 0) => new Vector3((float)x, y, (float)z);
@@ -213,7 +210,7 @@ namespace NotfallSIM.Crash
             Part(dashL.transform, "Armaturenbrett", new Vector3(-dashW / 2, hipY + 0.08f, dashZ), new Vector3(dashW, 0.3f, 0.16f), new Color(0.25f, 0.25f, 0.28f));
             var dashR = MovingBody(vr, "Armaturenbrett rechts", pos, rot, TrafficSim.Front, dashW / 2);
             Part(dashR.transform, "Armaturenbrett", new Vector3(dashW / 2, hipY + 0.08f, dashZ), new Vector3(dashW, 0.3f, 0.16f), new Color(0.25f, 0.25f, 0.28f));
-            float doorX = W / 2 - 0.08f, doorY = hipY + 0.15f;
+            float doorX = W / 2 - 0.08f, doorY = hipY + 0.05f;   // bis zum Schweller hinunter
             var doors = new[]
             {
                 (name: "Tür vorn links", face: TrafficSim.Left, x: -doorX, z: zFront + 0.1f, len: 1.1f),
@@ -224,7 +221,7 @@ namespace NotfallSIM.Crash
             foreach (var dd in doors)
             {
                 var door = MovingBody(vr, dd.name, pos, rot, dd.face, dd.z);
-                Part(door.transform, dd.name, new Vector3(dd.x, doorY, dd.z), new Vector3(0.06f, 0.9f, dd.len), color, visible: false);   // Delle zeigt das Modell
+                Part(door.transform, dd.name, new Vector3(dd.x, doorY, dd.z), new Vector3(0.06f, 1.1f, dd.len), color, visible: false);   // Delle zeigt das Modell
             }
 
             // Sitze: alle vier, auch die leeren (hinter einem leeren Beifahrersitz trifft der hintere Insasse dessen Lehne)
@@ -254,7 +251,7 @@ namespace NotfallSIM.Crash
                 };
                 if (o.belted)
                 {
-                    h.Belts = BeltFor(rd, vr.Root); h.Shoulder = ShoulderBelt.Create(rd, vr.Root);
+                    h.Lap = BeltStrap.Lap(rd, vr.Root); h.Shoulder = BeltStrap.Shoulder(rd, vr.Root);
                     ShowBelt(rd, vr.Root.transform, (float)Anatomy.BodyFatShape.Extra_m("Abdomen", Core.BodyComposition.Bmi(p.Mass_kg, H * 100), p.Male));
                 }
                 Hold(h, pos, rot);
@@ -549,12 +546,11 @@ namespace NotfallSIM.Crash
                         if (h.Released) h.Muscles?.Apply(fine ? t - CrashStart : 0);
                         if (h.Released) h.Rd?.Passive?.Apply();
                         if (h.Released) h.Rd?.Chest?.Apply(dt);
-                        if (h.Released) h.Shoulder?.Apply(dt);
+                        if (h.Released) { h.Shoulder?.Apply(dt); h.Lap?.Apply(dt); }
                         if (!fine) continue;
                         foreach (var s in h.Rd.Sensors) s.Step(dt);
-                        ConfigurableJoint j;
                         if (h.Shoulder != null) h.ShoulderBeltImpulse_Ns += h.Shoulder.Force_N * dt;
-                        if (h.Belts.TryGetValue("Becken", out j) && j) h.LapBeltImpulse_Ns += j.currentForce.magnitude * dt;
+                        if (h.Lap != null) h.LapBeltImpulse_Ns += h.Lap.Force_N * dt;
                         h.Gauges.Step();
                     }
                     SoftContact.StepDt = dt;

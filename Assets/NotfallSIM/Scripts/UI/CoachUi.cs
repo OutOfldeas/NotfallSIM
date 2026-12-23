@@ -46,8 +46,8 @@ namespace NotfallSIM.UI
             gameObject.AddComponent<GraphicRaycaster>();
             var root = (RectTransform)transform;
 
-            Place(RuntimeUi.Button(root, "Tipp (T)", new Color(0.55f, 0.42f, 0.1f, 0.95f), ShowTip, 40, 16), new Vector2(24, -116), new Vector2(72, 40));
-            Place(RuntimeUi.Button(root, "Strategie (G)", new Color(0.3f, 0.25f, 0.5f, 0.95f), ShowStrategy, 40, 14), new Vector2(102, -116), new Vector2(72, 40));
+            Place(RuntimeUi.Button(root, "Tipp (T)", new Color(0.55f, 0.42f, 0.1f, 0.95f), ShowTip, 40, 15), new Vector2(24, -116), new Vector2(60, 40), 4);
+            Place(RuntimeUi.Button(root, "Strategie (G)", new Color(0.3f, 0.25f, 0.5f, 0.95f), ShowStrategy, 40, 13), new Vector2(88, -116), new Vector2(86, 40), 3);
 
             _overlay = RuntimeUi.Panel(root, "Tipp", new Color(0.06f, 0.08f, 0.1f, 0.97f)).gameObject;
             _box = (RectTransform)_overlay.transform;
@@ -82,11 +82,15 @@ namespace NotfallSIM.UI
             _overlay.SetActive(false);
         }
 
-        static void Place(Button b, Vector2 pos, Vector2 size)
+        /// <summary>Knopf an eine feste Stelle; <paramref name="pad"/> = Rand neben der Beschriftung (einzeilig, ohne Umbruch).</summary>
+        static void Place(Button b, Vector2 pos, Vector2 size, float pad)
         {
             var r = (RectTransform)b.transform;
             r.anchorMin = r.anchorMax = r.pivot = new Vector2(0, 1);
             r.anchoredPosition = pos; r.sizeDelta = size;
+            var t = b.GetComponentInChildren<TMP_Text>();
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.rectTransform.offsetMin = new Vector2(pad, 4); t.rectTransform.offsetMax = new Vector2(-pad, -4);
         }
 
         void Update()

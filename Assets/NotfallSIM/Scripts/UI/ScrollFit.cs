@@ -9,7 +9,7 @@ namespace NotfallSIM.UI
     /// </summary>
     public class ScrollFit : MonoBehaviour
     {
-        const float MinHeight = 120;
+        const float MinHeight = 120, BarWidth = 8;
         RectTransform _panel, _content, _bar;
         LayoutElement _size;
         ScrollRect _scroll;
@@ -31,7 +31,7 @@ namespace NotfallSIM.UI
             f._size.preferredHeight = MinHeight; f._size.minHeight = MinHeight;
             content.SetParent(view.transform, false);
             content.anchorMin = new Vector2(0, 1); content.anchorMax = new Vector2(1, 1); content.pivot = new Vector2(0.5f, 1);
-            content.anchoredPosition = Vector2.zero; content.sizeDelta = Vector2.zero;
+            content.anchoredPosition = new Vector2(-BarWidth / 2, 0); content.sizeDelta = new Vector2(-BarWidth, 0);   // rechts Platz für den Balken
             var fit = content.GetComponent<ContentSizeFitter>();
             if (fit == null) fit = content.gameObject.AddComponent<ContentSizeFitter>();   // kein ??: Unity-„Fake-null“
             fit.horizontalFit = ContentSizeFitter.FitMode.Unconstrained; fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;

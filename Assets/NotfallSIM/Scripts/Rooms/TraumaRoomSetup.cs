@@ -78,7 +78,7 @@ namespace NotfallSIM.Rooms
             var template = existing[0].gameObject;
             // Mehr Maßnahmen als in der ursprünglichen Szene: drei Spalten, damit das Panel auf den Bildschirm passt
             var layout = grid.GetComponent<UnityEngine.UI.GridLayoutGroup>();
-            if (layout != null && defs.Length > 26) { layout.constraintCount = 3; layout.cellSize = new Vector2(100, 40); layout.spacing = new Vector2(5, 5); }
+            if (layout != null && defs.Length > 26) { layout.constraintCount = 3; layout.cellSize = new Vector2(97, 40); layout.spacing = new Vector2(4, 5); }
             foreach (var def in defs)
             {
                 if (have.Contains(def.id)) continue;
@@ -106,9 +106,9 @@ namespace NotfallSIM.Rooms
         /// <summary>Innenraum zwischen den Wänden, Boden und Decke.</summary>
         public static Bounds InnerBounds => new Bounds(new Vector3(0, RoomH / 2, 0), new Vector3(RoomX * 2 - 0.1f, RoomH, RoomZ * 2 - 0.1f));
 
-        public const string HintText = "<b>Schockraum</b>\nLinksklick: Region untersuchen\nRechte Maus ziehen: umsehen\n"
-                                       + "Mausrad / +−: zoomen\nWASD / Pfeile: gehen, Q/E: tiefer/höher\nUmschalt: schneller · F: zurück zum Patienten\n"
-                                       + "1–7: Interfaces ein/aus · V: Ansicht & Ton\nH: alle aus/ein · M: stumm · T: Tipp · G: Strategie";
+        public const string HintText = "<b>Steuerung</b>\nLinksklick: Region untersuchen\nRechte Maus ziehen: umsehen · Rad: zoomen\n"
+                                       + "WASD / Pfeile: gehen · Q/E: tiefer/höher\nUmschalt: schneller · F: zurück zum Patienten\n"
+                                       + "1–7: Fenster ein/aus · H: alle aus/ein\nV: Ansicht & Ton · M: stumm · T: Tipp · G: Strategie";
 
         /// <summary>Steuerungshinweis oben links aktualisieren (auch in älteren Szenen).</summary>
         static void UpdateHint()
@@ -116,10 +116,20 @@ namespace NotfallSIM.Rooms
             var go = GameObject.Find("Hinweis");
             var t = go != null ? go.GetComponent<TMP_Text>() : null;
             if (t == null) return;
+            // Dunkle Fläche dahinter (der Text lag frei über dem Raum und war kaum zu lesen) und niedrig genug, um nicht unter die
+            // Maßnahmen zu laufen, die bei 188 beginnen. Das Feld heißt weiter „Hinweis“, damit ViewSettings es ein- und ausblendet
+            var old = t.rectTransform;
+            var box = RuntimeUi.Panel(old.parent, "Hinweis", new Color(0.05f, 0.07f, 0.09f, 0.72f));
+            box.SetSiblingIndex(old.GetSiblingIndex());
+            box.anchorMin = box.anchorMax = box.pivot = new Vector2(0, 1);
+            box.anchoredPosition = new Vector2(186, -20); box.sizeDelta = new Vector2(330, 156);
+            go.name = "Text";
+            old.SetParent(box, false);
+            old.anchorMin = Vector2.zero; old.anchorMax = Vector2.one; old.offsetMin = new Vector2(12, 8); old.offsetMax = new Vector2(-10, -8);
             t.text = HintText;
-            t.fontSize = 16;
-            var r = t.rectTransform;
-            r.sizeDelta = new Vector2(Mathf.Max(r.sizeDelta.x, 300), 198);
+            t.alignment = TextAlignmentOptions.TopLeft;
+            t.color = new Color(0.82f, 0.86f, 0.9f);
+            t.enableAutoSizing = true; t.fontSizeMin = 10; t.fontSizeMax = 15;
         }
 
         /// <summary>Platzhalter aus alten Szenen entfernen: Boden-Ebene, Trage-Quader, Patient aus Grundkörpern.</summary>

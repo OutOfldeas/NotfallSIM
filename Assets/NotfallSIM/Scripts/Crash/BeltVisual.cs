@@ -8,7 +8,7 @@ namespace NotfallSIM.Crash
     /// <summary>
     /// Sichtbarer Dreipunktgurt: 48 mm breites Band von der B-Säule über Schulter und Brustbein zum Schloss und vom Schweller über das Becken
     /// zum Schloss. Der Verlauf auf dem Körper ist derselbe wie bei den Gurtmarken (crash_marks.json); jeder Punkt hängt mit den Gewichten der
-    /// Haut an seinen Segmenten, die Enden am Fahrzeug. Nur Darstellung — die Kräfte rechnen <see cref="ShoulderBelt"/> und das Beckengelenk.
+    /// Haut an seinen Segmenten, die Enden am Fahrzeug. Nur Darstellung — die Kräfte rechnen <see cref="BeltStrap"/> und das Beckengelenk.
     /// </summary>
     public class BeltVisual : MonoBehaviour
     {
