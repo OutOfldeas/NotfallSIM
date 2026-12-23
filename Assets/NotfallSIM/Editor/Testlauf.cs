@@ -220,6 +220,17 @@ namespace NotfallSIM.EditorTools
                     Crash.CrashGauges.Sampled -= Sample; Crash.CrashGauges.Sampled += Sample;
                     break;
                 }
+                case "paare": _pairOf = arg; _pairStep = 0; _pairLog.Clear(); _pairIds.Clear();       // paare SEGMENT — alle Kontaktpaare dieses Segments im nächsten Unfall
+                    Crash.CrashGauges.Sampled -= PairStep; Crash.CrashGauges.Sampled += PairStep; break;
+                case "paarende":
+                {
+                    Crash.CrashGauges.Sampled -= PairStep; Physics.ContactModifyEvent -= PairSee; Physics.ContactModifyEventCCD -= PairSeeCcd;
+                    var names = new Dictionary<EntityId, string>(); foreach (var c in Resources.FindObjectsOfTypeAll<Collider>()) names[c.GetEntityId()] = c.name + "/" + (c.attachedRigidbody ? c.attachedRigidbody.name : "fest");
+                    var sb = new StringBuilder("Schritt;CCD;Partner;Punkte;Grenze_N;nx;ny;nz;Tiefe_mm\n");
+                    foreach (var l in _pairLog.OrderBy(x => x.step)) sb.Append(FormattableString.Invariant($"{l.step};{(l.ccd ? 1 : 0)};{(names.TryGetValue(l.other, out var nm) ? nm : "?")};{l.n};{l.limit / Crash.SoftContact.StepDt:0};{l.normal.x:0.00};{l.normal.y:0.00};{l.normal.z:0.00};{-l.sep * 1000:0.0}\n"));
+                    File.WriteAllText(Path.Combine(Dir, arg + ".csv"), sb.ToString()); Say($"Kontaktpaare {arg}.csv: {_pairLog.Count}");
+                    break;
+                }
                 case "messende":
                 {
                     Crash.CrashGauges.Sampled -= Sample;
@@ -364,6 +375,33 @@ namespace NotfallSIM.EditorTools
             var ax = Quaternion.Inverse(rb.rotation * rb.inertiaTensorRotation) * rb.transform.right; var t = rb.inertiaTensor;
             var r = rb.worldCenterOfMass - j.transform.TransformPoint(j.anchor); r -= Vector3.Dot(r, rb.transform.right) * rb.transform.right;
             return t.x * ax.x * ax.x + t.y * ax.y * ax.y + t.z * ax.z * ax.z + rb.mass * r.sqrMagnitude;
+        }
+
+        struct PairInfo { public int step, n; public bool ccd; public EntityId other; public float limit, sep; public Vector3 normal; }
+        static string _pairOf; static int _pairStep; static readonly System.Collections.Concurrent.ConcurrentBag<PairInfo> _pairLog = new System.Collections.Concurrent.ConcurrentBag<PairInfo>();
+        static readonly HashSet<EntityId> _pairIds = new HashSet<EntityId>();
+
+        static void PairStep(Crash.CrashGauges g)
+        {
+            if (_pairStep++ == 0)
+            {
+                var rig = Object.FindAnyObjectByType<Crash.CrashRig>(); var rd = rig.Humans.Count > 0 ? rig.Humans[0].Rd : rig.Ragdoll;
+                foreach (var c in rd.Segments[_pairOf].GetComponentsInChildren<Collider>()) { _pairIds.Add(c.GetEntityId()); Say($"  Kollider {c.GetType().Name} {c.name} an {_pairOf}: {c.bounds.size}"); }
+                Physics.ContactModifyEvent -= PairSee; Physics.ContactModifyEvent += PairSee; Physics.ContactModifyEventCCD -= PairSeeCcd; Physics.ContactModifyEventCCD += PairSeeCcd;
+            }
+        }
+
+        static void PairSee(PhysicsScene s, Unity.Collections.NativeArray<ModifiableContactPair> pairs) => PairLog(pairs, false);
+        static void PairSeeCcd(PhysicsScene s, Unity.Collections.NativeArray<ModifiableContactPair> pairs) => PairLog(pairs, true);
+        static void PairLog(Unity.Collections.NativeArray<ModifiableContactPair> pairs, bool ccd)
+        {
+            foreach (var p in pairs)
+            {
+                bool a = _pairIds.Contains(p.colliderEntityId); if (!a && !_pairIds.Contains(p.otherColliderEntityId)) continue;
+                var i = new PairInfo { step = _pairStep, n = p.contactCount, ccd = ccd, other = a ? p.otherColliderEntityId : p.colliderEntityId };
+                for (int k = 0; k < p.contactCount; k++) { i.limit += p.GetMaxImpulse(k); i.sep = Mathf.Min(i.sep, p.GetSeparation(k)); i.normal = p.GetNormal(k); }
+                _pairLog.Add(i);
+            }
         }
 
         class Probe { public string Name; public string[] Expr; public bool[] Vec; public int Count; public Crash.CrashGauges Of; public readonly StringBuilder Rows = new StringBuilder(); }
