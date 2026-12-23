@@ -345,9 +345,7 @@ namespace NotfallSIM.Crash
             var child = j.GetComponent<Rigidbody>();
             var dq = Quaternion.Inverse(r.Rest) * Quaternion.Inverse(j.connectedBody.rotation) * child.rotation;
             double rx, ry, rz; JointStops.RotationVector(dq.x, dq.y, dq.z, dq.w, out rx, out ry, out rz);
-            Vector3 drive = -d.positionSpring * Mathf.Deg2Rad * (child.rotation * new Vector3((float)rx, (float)ry, (float)rz))
-                            - d.positionDamper * (child.angularVelocity - j.connectedBody.angularVelocity);
-            return m + Vector3.ClampMagnitude(drive, d.maximumForce);
+            return m + SlerpTone.Torque(d, Mathf.Deg2Rad * (child.rotation * new Vector3((float)rx, (float)ry, (float)rz)), child.angularVelocity - j.connectedBody.angularVelocity);
         }
 
         static double Hyper(ConfigurableJoint j, double tw)

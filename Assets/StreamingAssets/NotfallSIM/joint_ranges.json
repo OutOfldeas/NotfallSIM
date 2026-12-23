@@ -256,16 +256,16 @@
       "rot": 11.6,
       "rotSourceId": "zhou2020",
       "note": "Gesamtumfang C2–T1 in vivo: Beugung+Streckung 77,3°, Seitneigung 59,1°, Drehung 23,2°; je Richtung die Hälfte (Aufteilung Beugung/Streckung Annahme).",
-      "tone": 85,
-      "toneDamping": 0.5,
+      "tone": 78,
+      "toneDamping": 0.9,
       "stops": {
-        "flex": 580,
-        "ext": 280,
-        "abd": 580,
-        "add": 580,
-        "damping": 0.2,
+        "flex": 290,
+        "ext": 290,
+        "abd": 290,
+        "add": 290,
+        "damping": 0.1,
         "sourceId": "cfr572_33",
-        "note": "C2–T1: Haltetonus, Anschlag und Dämpfung zusammen mit den Kopfgelenken so gewählt, dass der Hals die Pendelprüfung des Hybrid III besteht (49 CFR 572.33, nachgerechnet in den Tests: Beugung 64–78° bei 88–108 Nm, Streckung 81–106° bei 53–80 Nm, dazu alle Zeitfenster). Dieser Hals ist aus Freiwilligen- und Leichenversuchen abgeleitet, und auf ihn beziehen sich die Grenzwerte des Nij. Seitneigung wie Beugung (Annahme). Vorher: Tonus 60 Nm/rad mit 6 Nms/rad, Anschlag aus der Eigenfrequenz des leichten Halssegments — der Kopf neigte sich in der Prüfung nur 46° und das Moment blieb bei 40 Nm."
+        "note": "C2–T1: Haltetonus, Anschlag und Dämpfung zusammen mit den Kopfgelenken so gewählt, dass der Hals die Pendelprüfung des Hybrid III besteht (49 CFR 572.33, nachgerechnet in den Tests: Beugung 64–78° bei 88–108 Nm, Streckung 81–106° bei 53–80 Nm, dazu alle Zeitfenster). Dieser Hals ist aus Freiwilligen- und Leichenversuchen abgeleitet, und auf ihn beziehen sich die Grenzwerte des Nij. Seitneigung wie Beugung (Annahme). Unter allen passenden Sätzen der, der auch bei ±8 % Abweichung am besten besteht."
       }
     },
     {
@@ -288,13 +288,13 @@
       "rotSourceId": "zhou2020",
       "note": "Gesamtumfang C0–C2: Beugung+Streckung 20°, Seitneigung 9,5°, Drehung 76,6°; je Richtung die Hälfte.",
       "tone": 20,
-      "toneDamping": 0.75,
+      "toneDamping": 0.5,
       "stops": {
-        "flex": 300,
+        "flex": 380,
         "ext": 87.5,
-        "abd": 300,
-        "add": 300,
-        "damping": 0.2,
+        "abd": 380,
+        "add": 380,
+        "damping": 0.1,
         "sourceId": "nightingale2007",
         "note": "Streckung: O–C2 männlich versagt bei 49,5 ± 17,6 Nm und 42,4 ± 8,0° (Nightingale 2007), linear ab dem Rand des Umfangs (10°): 87,5 Nm/rad. Beugung mit Muskeln und Kinn-Brust-Kontakt steifer als die Bänder allein (39,0 Nm bei 58,7°): aus der Pendelprüfung des Hybrid III, siehe C2–T1. Seitneigung wie Beugung (Annahme)."
       }

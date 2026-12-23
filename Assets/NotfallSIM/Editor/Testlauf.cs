@@ -229,7 +229,7 @@ namespace NotfallSIM.EditorTools
         {
             var scene = SceneManager.CreateScene("Gelenkprobe " + Time.frameCount, new CreateSceneParameters(LocalPhysicsMode.Physics3D));
             var sb = new StringBuilder("Gelenkprobe (auf das Kind nötig: Kraft (0, 19.62, 0) N, Moment (0, 0, 1.96) Nm, nachgiebig 1.87 Nm):");
-            var js = new List<ConfigurableJoint>(); var names = new[] { "gesperrt", "Antrieb (Slerp)", "weicher Anschlag" };
+            var js = new List<ConfigurableJoint>(); var names = new[] { "gesperrt", "Antrieb 200 Nm/rad (Soll −0,54°)", "weicher Anschlag", "Antrieb höchstens 1 Nm (Soll −5,6°)" };
             for (int k = 0; k < names.Length; k++)
             {
                 GameObject a = new GameObject("fest"), b = new GameObject("hängt");
@@ -239,8 +239,8 @@ namespace NotfallSIM.EditorTools
                 var rb = b.AddComponent<Rigidbody>(); rb.mass = 2; rb.automaticCenterOfMass = false; rb.centerOfMass = new Vector3(0.1f, 0, 0); rb.automaticInertiaTensor = false; rb.inertiaTensor = Vector3.one * 0.05f;
                 var j = b.AddComponent<ConfigurableJoint>(); j.connectedBody = ra; j.anchor = new Vector3(0, 0.5f, 0);
                 j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Locked;
-                j.angularXMotion = j.angularYMotion = j.angularZMotion = k == 0 ? ConfigurableJointMotion.Locked : k == 1 ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Limited;
-                if (k == 1) { j.rotationDriveMode = RotationDriveMode.Slerp; j.slerpDrive = new JointDrive { positionSpring = 200, positionDamper = 20, maximumForce = float.MaxValue }; }
+                j.angularXMotion = j.angularYMotion = j.angularZMotion = k == 0 ? ConfigurableJointMotion.Locked : k % 2 == 1 ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Limited;
+                if (k % 2 == 1) { j.rotationDriveMode = RotationDriveMode.Slerp; j.slerpDrive = Crash.SlerpTone.Drive(200, 20, k == 1 ? float.MaxValue : 1); }
                 if (k == 2)
                 {
                     j.angularXLimitSpring = j.angularYZLimitSpring = new SoftJointLimitSpring { spring = 200, damper = 20 };
@@ -269,10 +269,12 @@ namespace NotfallSIM.EditorTools
             SceneManager.MoveGameObjectToScene(rd.Root, scene);
             Rigidbody th = rd.Thorax, neck = rd.Segments["Hals"], head = rd.Head;
             foreach (var rb in rd.Segments.Values) { rb.detectCollisions = false; if (rb != neck && rb != head) rb.isKinematic = true; if (rb != neck && rb != head && rb != th) rb.gameObject.SetActive(false); }
-            var pivot = rd.LowerNeckJoint.transform.TransformPoint(rd.LowerNeckJoint.anchor) - Vector3.up * R;
+            // Pendel in Richtung der Halsachse (C7/T1 → Kondylen), wie der Prüfhals eingespannt ist
+            var c7 = rd.LowerNeckJoint.transform.TransformPoint(rd.LowerNeckJoint.anchor); var up = (rd.NeckJoint.transform.TransformPoint(rd.NeckJoint.anchor) - c7).normalized;
+            var pivot = c7 - up * R;
             Vector3 p0 = th.position; var q0 = th.rotation; var rel0 = Quaternion.Inverse(th.rotation) * head.rotation;
             foreach (var rb in new[] { neck, head }) { rb.angularVelocity = new Vector3(s * v / R, 0, 0); rb.linearVelocity = Vector3.Cross(rb.angularVelocity, rb.worldCenterOfMass - pivot); }
-            var rest = rd.NeckJoint.GetComponent<Crash.JointRest>(); var ps = scene.GetPhysicsScene(); var g = Physics.gravity; Physics.gravity = -g;
+            var rest = rd.NeckJoint.GetComponent<Crash.JointRest>(); var ps = scene.GetPhysicsScene(); var g = Physics.gravity; Physics.gravity = up * g.magnitude;
             float w = s * v / R, a = 0, am = 0, at = 0, mm = 0, mt = 0, m0 = 0, a0 = 0, fz = 0; bool md = false, ad = false;
             for (int i = 0; i < 2300; i++)
             {
@@ -292,7 +294,7 @@ namespace NotfallSIM.EditorTools
             var lo = extension ? new[] { 81f, 72, 52.9f, 65, 120, 147 } : new[] { 64f, 57, 88.1f, 47, 97, 113 }; var hi = extension ? new[] { 106f, 82, 80, 79, 148, 174 } : new[] { 78f, 64, 108.5f, 58, 107, 128 };
             var val = new[] { am, at, mm, mt, m0, a0 }; var n = new[] { "Winkel °", "bei ms", "Moment Nm", "bei ms", "Moment 0 bei ms", "Winkel 0 bei ms" };
             return $"Halsprüfung {(extension ? "Streckung" : "Beugung")}: " + string.Join(" | ", n.Select((x, i) => $"{x} {val[i]:0.0} [{lo[i]:0.#}–{hi[i]:0.#}]{(val[i] >= lo[i] && val[i] <= hi[i] ? "" : " !")}"))
-                 + $" | Zug {fz:0} N | Hals {neck.mass:0.00} kg {inn:0.0000}, Kopf {head.mass:0.00} kg {ih:0.0000} kg·m² um das Gelenk, Schwerpunkt Kopf {Show(head.transform.InverseTransformPoint(head.worldCenterOfMass) - rd.NeckJoint.anchor)}";
+                 + $" | Zug {fz:0} N | Hals {neck.mass:0.00} kg {inn:0.0000}, Kopf {head.mass:0.00} kg {ih:0.0000} kg·m² um das Gelenk, Schwerpunkt Kopf {Show(head.transform.InverseTransformPoint(head.worldCenterOfMass) - rd.NeckJoint.anchor)}, Halsachse {Mathf.Asin(up.z) * Mathf.Rad2Deg:0.0}° nach vorn";
         }
 
         static float Inertia(Rigidbody rb, ConfigurableJoint j)

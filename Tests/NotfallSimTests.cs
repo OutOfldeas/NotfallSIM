@@ -1463,8 +1463,9 @@ static class Tests
     /// <summary>Ergebnis: größter Winkel (°), Zeit (ms), größtes Moment an den Kondylen (Nm), Zeit, Nulldurchgang von Moment und Winkel (ms).</summary>
     static double[] NeckPendulum(JointRangeEntry lo, JointRangeEntry hi, bool ext)
     {
-        // Maße des Ragdolls (1,80 m, 78 kg): Halslänge, Massen, Kopfschwerpunkt vor und über den Kondylen, Trägheit um die Gelenke
-        const double L = 0.109, m1 = 1.29, m2 = 4.12, I1 = 0.0022, I2 = 0.0257, hx = 0.0166, hy = 0.0565, R = 1.79, dt = 1e-4, g = 9.81;
+        // Maße des Ragdolls (1,80 m, 78 kg) in Unity ausgelesen: Halslänge, Massen, Kopfschwerpunkt vor und über den Kondylen (in
+        // Richtung der Halsachse, die am Pendel ausgerichtet ist), Trägheit um den Schwerpunkt
+        const double L = 0.109, m1 = 1.29, m2 = 4.12, I1 = 0.00327, I2 = 0.0257, hx = 0.0171, hy = 0.0461, R = 1.79, dt = 1e-4, g = 9.81;
         double[] tp = ext ? new double[] { 0, 3, 10, 20, 30, 42, 46, 999 } : new double[] { 0, 3, 10, 20, 30, 38, 42, 999 };
         double[] gp = ext ? new[] { 0, 18.5, 19.2, 16.5, 13.5, 5, 0, 0 } : new[] { 0, 24, 25, 20, 15.5, 5, 0, 0 };
         JointStopSet k1 = JointRange.StopSet(lo, 0, I1 + m1 * L * L / 4), k2 = JointRange.StopSet(hi, 0, I2 + m2 * (hx * hx + hy * hy));
@@ -1475,8 +1476,10 @@ static class Tests
             double ms = i * dt * 1000; int n = 0; while (tp[n + 1] < ms) n++;
             double a = v <= 0 ? 0 : (gp[n] + (gp[n + 1] - gp[n]) * (ms - tp[n]) / (tp[n + 1] - tp[n])) * g; v -= a * dt; wb -= s * a / R * dt; tb += wb * dt;
             double q1 = qa - tb, q2 = qb - qa, r1 = wa - wb, r2 = wc - wa;
-            double M1 = -(lo.tone * q1 + lo.toneDamping * r1 + NeckStop(k1, q1, r1, lo.flex_male, lo.ext_male));
-            double M2 = -(hi.tone * q2 + hi.toneDamping * r2 + NeckStop(k2, q2, r2, hi.flex_male, hi.ext_male));
+            // Haltetonus wie in Unity (SlerpTone): k · sin θ, c · cos²(θ/2) · ω
+            double h1 = Math.Cos(q1 / 2), h2 = Math.Cos(q2 / 2);
+            double M1 = -(lo.tone * Math.Sin(q1) + lo.toneDamping * h1 * h1 * r1 + NeckStop(k1, q1, r1, lo.flex_male, lo.ext_male));
+            double M2 = -(hi.tone * Math.Sin(q2) + hi.toneDamping * h2 * h2 * r2 + NeckStop(k2, q2, r2, hi.flex_male, hi.ext_male));
             double sa = Math.Sin(qa), ca = Math.Cos(qa), sb = Math.Sin(qb), cb = Math.Cos(qb);
             double ax = L * ca, ay = -L * sa, bx = -hx * sb + hy * cb, by = -hy * sb - hx * cb;      // Weg der Punkte je Winkel
             double A11 = I1 + m1 * L * L / 4 + m2 * L * L, A12 = m2 * (ax * bx + ay * by), A22 = I2 + m2 * (hx * hx + hy * hy);

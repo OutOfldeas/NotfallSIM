@@ -1235,7 +1235,7 @@ namespace NotfallSIM.Crash
             {
                 var j = kv.Value.GetComponent<ConfigurableJoint>();
                 if (j == null || f.joints.All(x => x.segment != kv.Key)) continue;
-                _joints.Add(new Driven { Segment = kv.Key, Joint = j, Passive = j.slerpDrive.positionSpring, PassiveDamper = j.slerpDrive.positionDamper });
+                _joints.Add(new Driven { Segment = kv.Key, Joint = j, Passive = SlerpTone.Stiffness(j.slerpDrive), PassiveDamper = SlerpTone.Damping(j.slerpDrive) });
             }
             Vector3 com = Vector3.zero; double ankleY = 0; int nAnkle = 0;
             foreach (var kv in rd.Segments) { _mass_kg += kv.Value.mass; com += kv.Value.mass * kv.Value.worldCenterOfMass; }
@@ -1262,13 +1262,8 @@ namespace NotfallSIM.Crash
                 if (Standing && d.Segment.StartsWith("Fuß"))
                     passive += (float)MuscleTone.StandingAnkleStiffness(_f.activation, _state, _mass_kg, _comAboveAnkles_m);
                 float spring = passive + (float)k;
-                d.Joint.slerpDrive = new JointDrive
-                {
-                    positionSpring = spring,
-                    positionDamper = d.PassiveDamper + 0.1f * (spring - d.Passive),
-                    // aktiv: Moment begrenzt (Muskelkraft sättigt); passiv wie bisher unbegrenzt
-                    maximumForce = a > 0 ? passive + (float)tmax : float.MaxValue
-                };
+                // aktiv: Moment begrenzt (Muskelkraft sättigt); passiv wie bisher unbegrenzt
+                d.Joint.slerpDrive = SlerpTone.Drive(spring, d.PassiveDamper + 0.1f * (spring - d.Passive), a > 0 ? passive + (float)tmax : float.MaxValue);
             }
         }
     }
