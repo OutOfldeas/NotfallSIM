@@ -47,6 +47,7 @@ mcs -nologo -warnaserror- \
     $SCRIPTS/Crash/OrganMechanics.cs \
     $SCRIPTS/Crash/MuscleTone.cs \
     $SCRIPTS/Crash/ImpactModel.cs \
+    $SCRIPTS/Crash/AirbagGas.cs \
     $SCRIPTS/Crash/TrafficSim.cs \
     $SCRIPTS/Crash/VehicleShape.cs \
     $SCRIPTS/Crash/MotorcycleSim.cs \

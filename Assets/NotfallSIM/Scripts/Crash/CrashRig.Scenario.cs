@@ -271,10 +271,10 @@ namespace NotfallSIM.Crash
                     float wheelD = Mathf.Clamp(Mathf.Abs(hr.x - hl.x) - 0.08f, 0.32f, 0.42f);
                     var wb2 = MovingBody(vr, "Lenkrad", pos, rot, TrafficSim.Front, wheel.x, 0.6f);
                     Part(wb2.transform, "Lenkrad", wheel, new Vector3(wheelD, wheelD, 0.05f), new Color(0.1f, 0.1f, 0.1f), tiltX: -20);
-                    if (p.Airbag) vr.Airbags.Add(TrafficAirbag(vr, wb2, wheel, new Vector3(0.5f, 0.5f, 0.2f), 0.25f));
+                    if (p.Airbag) vr.Airbags.Add(TrafficAirbag(vr, wb2, wheel, new Vector3(0.5f, 0.5f, 0.2f), 0.25f, AirbagGas.Driver()));
                 }
                 else if (o.seat == "beifahrer" && p.Airbag)
-                    vr.Airbags.Add(TrafficAirbag(vr, dashR, new Vector3(sx, hipY + 0.3f, dashZ - 0.05f), new Vector3(0.55f, 0.5f, 0.3f), 0.4f));
+                    vr.Airbags.Add(TrafficAirbag(vr, dashR, new Vector3(sx, hipY + 0.3f, dashZ - 0.05f), new Vector3(0.55f, 0.5f, 0.3f), 0.4f, AirbagGas.Passenger()));
             }
         }
 
@@ -350,9 +350,9 @@ namespace NotfallSIM.Crash
         }
 
         /// <summary>Airbag eines Fahrzeugs im Szenario; zündet mit <see cref="TrafficVehicleRig.AirbagAt"/>.</summary>
-        AirbagUnit TrafficAirbag(TrafficVehicleRig vr, GameObject mount, Vector3 local, Vector3 size, float travel) =>
+        AirbagUnit TrafficAirbag(TrafficVehicleRig vr, GameObject mount, Vector3 local, Vector3 size, float travel, AirbagGas gas) =>
             AddAirbag(vr.Root, mount.transform, local, size, travel,
-                      vr.Root.GetComponentsInChildren<Collider>().Concat(vr.Parts.SelectMany(x => x.Rb.GetComponentsInChildren<Collider>())));
+                      vr.Root.GetComponentsInChildren<Collider>().Concat(vr.Parts.SelectMany(x => x.Rb.GetComponentsInChildren<Collider>())), gas);
 
         void BuildPedestrian(CrashParams p, int index)
         {

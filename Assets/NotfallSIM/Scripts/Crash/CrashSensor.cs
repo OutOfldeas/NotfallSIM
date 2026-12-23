@@ -76,6 +76,14 @@ namespace NotfallSIM.Crash
         float _stepImpulse, _stepCushion;
         /// <summary>Anteil der Kontaktkraft aus flächiger Polsterung (Airbag), je Schritt (kN) — drückt den Bauch nicht örtlich ein.</summary>
         public readonly List<double> CushionForce_kN = new List<double>();
+        /// <summary>Kontaktkraft ohne den Airbag. Die Kriterien für örtliche Lasten (Stempel, Rohr, Tür, Lenkradkranz) gelten nicht für
+        /// ihn, er stützt flächig ab; Brustkorb- und Kopfbelastung durch den Airbag stehen in Deflexion und Beschleunigung.</summary>
+        public List<double> LocalForce_kN()
+        {
+            var r = new List<double>(Force_kN.Count);
+            for (int i = 0; i < Force_kN.Count; i++) r.Add(System.Math.Max(0, Force_kN[i] - (i < CushionForce_kN.Count ? CushionForce_kN[i] : 0)));
+            return r;
+        }
         bool _recording;
 
         public void Configure(string regionName, Transform bodyRoot) { region = regionName; _body = bodyRoot; }
@@ -231,6 +239,9 @@ namespace NotfallSIM.Crash
         public readonly System.Collections.Generic.List<double> HipAddR_deg = new System.Collections.Generic.List<double>(), HipAddL_deg = new System.Collections.Generic.List<double>();
         /// <summary>Relativgeschwindigkeit T1 − Kopf (Hinterhauptskondylen) nach vorn im Thoraxrahmen (m/s) — für den NIC.</summary>
         public readonly System.Collections.Generic.List<double> NeckVRel_m_s = new System.Collections.Generic.List<double>();
+        /// <summary>Geschwindigkeitsänderung von T1 seit Beginn: Anteil nach vorn (Blickrichtung zu Beginn) und Betrag (m/s) — Heckanprall?</summary>
+        public readonly System.Collections.Generic.List<double> T1Forward_m_s = new System.Collections.Generic.List<double>(), T1Change_m_s = new System.Collections.Generic.List<double>();
+        Vector3 _t1V0, _t1Forward;
         /// <summary>Größte Inversion im Sprunggelenk (Grad, anatomisch).</summary>
         public double AnkleInvR_deg, AnkleInvL_deg;
         /// <summary>Je Band (Reihenfolge wie <see cref="Ragdoll.Ligaments"/>): Kraft aus der Dehnung (N) und Scherkraft des Gelenks auf
@@ -253,7 +264,7 @@ namespace NotfallSIM.Crash
             _neckRest = _rd.NeckJoint != null ? _rd.NeckJoint.GetComponent<JointRest>() : null;
             ChestDeflection_m.Clear(); NeckFz_N.Clear(); NeckMy_Nm.Clear(); FemurAxialR_N.Clear();
             TibiaAxialR_N.Clear(); TibiaAxialL_N.Clear(); LumbarFz_N.Clear();
-            FemurAxialL_N.Clear(); HipTolR_N.Clear(); HipTolL_N.Clear(); HipAddR_deg.Clear(); HipAddL_deg.Clear(); NeckVRel_m_s.Clear();
+            FemurAxialL_N.Clear(); HipTolR_N.Clear(); HipTolL_N.Clear(); HipAddR_deg.Clear(); HipAddL_deg.Clear(); NeckVRel_m_s.Clear(); T1Forward_m_s.Clear(); T1Change_m_s.Clear();
             AnkleInvR_deg = AnkleInvL_deg = 0;
             LigamentForce_N.Clear(); LigamentShear_N.Clear(); LigamentMaxStrain.Clear();
             foreach (var _ in ragdoll.Ligaments)
@@ -316,7 +327,10 @@ namespace NotfallSIM.Crash
             // NIC: T1 = unteres Halsgelenk (am Thorax), Kopf = oberes Halsgelenk (Hinterhauptskondylen)
             var lower = _rd.LowerNeckJoint != null ? _rd.LowerNeckJoint : _rd.NeckJoint;
             Vector3 t1 = lower.transform.TransformPoint(lower.anchor), oc = _rd.NeckJoint.transform.TransformPoint(_rd.NeckJoint.anchor);
-            NeckVRel_m_s.Add(Vector3.Dot(_rd.Thorax.GetPointVelocity(t1) - _rd.Head.GetPointVelocity(oc), thorax.forward));
+            Vector3 vT1 = _rd.Thorax.GetPointVelocity(t1);
+            NeckVRel_m_s.Add(Vector3.Dot(vT1 - _rd.Head.GetPointVelocity(oc), thorax.forward));
+            if (T1Change_m_s.Count == 0) { _t1V0 = vT1; _t1Forward = thorax.forward; }
+            T1Forward_m_s.Add(Vector3.Dot(vT1 - _t1V0, _t1Forward)); T1Change_m_s.Add((vT1 - _t1V0).magnitude);
 
             // Gelenkwinkel gegenüber der Lage beim Anlegen des Gelenks (darauf beziehen sich die Grenzen) im Gelenkrahmen. VERIFY in Unity: Vorzeichen der Beugung
             // (welche Seite ist Überstreckung) — ins Protokoll gehen Minimum und Maximum am rechten Knie.

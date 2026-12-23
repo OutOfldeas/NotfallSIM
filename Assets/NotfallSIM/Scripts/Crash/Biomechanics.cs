@@ -188,6 +188,17 @@ namespace NotfallSIM.Crash
         // ---------- HWS-Distorsion: Neck Injury Criterion (Boström et al. 1996) ----------
 
         /// <summary>
+        /// Heckanprall: T1 wird im Fenster vor allem nach vorn beschleunigt (höchstens 45° neben der Blickrichtung, mindestens 1 m/s).
+        /// Eingabe: Geschwindigkeitsänderung von T1 seit Beginn, Anteil nach vorn und Betrag (m/s).
+        /// </summary>
+        public static bool RearImpact(IList<double> forward_m_s, IList<double> change_m_s, double dt_s, double window_s = 0.15)
+        {
+            int n = Math.Min(Math.Min(forward_m_s.Count, change_m_s.Count), (int)Math.Round(window_s / dt_s) + 1), best = -1;
+            for (int i = 0; i < n; i++) if (best < 0 || change_m_s[i] > change_m_s[best]) best = i;
+            return best >= 0 && change_m_s[best] >= 1 && forward_m_s[best] >= 0.707 * change_m_s[best];
+        }
+
+        /// <summary>
         /// NIC = 0,2 · a_rel + v_rel² (m²/s²), a_rel = a_x(T1) − a_x(Kopf am Hinterhauptskondylus), v_rel = Integral davon, x = vorn
         /// im Rahmen des Thorax. Gewertet in der Retraktion (v_rel ≥ 0: T1 schneller nach vorn als der Kopf, Heckanprall) bis
         /// <paramref name="window_s"/>; Beschleunigungen CFC 60 (Euro NCAP). Eingabe: Relativgeschwindigkeit v_T1 − v_Kopf (m/s).

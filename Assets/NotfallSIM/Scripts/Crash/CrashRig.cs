@@ -441,7 +441,7 @@ namespace NotfallSIM.Crash
                         // Zündung 15 ms nach dem Kontakt (Auslösezeit im Frontalaufprall 50 km/h: 10–30 ms)
                         float fireAt = t0 + 0.015f;
                         var airbag = p.Airbag ? AddAirbag(rbCar, wheelBody.transform, wheel, new Vector3(0.5f, 0.5f, 0.2f), 0.25f,
-                                                          new[] { car, wheelBody, dash, door }.SelectMany(g => g.GetComponentsInChildren<Collider>())) : null;
+                                                          new[] { car, wheelBody, dash, door }.SelectMany(g => g.GetComponentsInChildren<Collider>()), AirbagGas.Driver()) : null;
                         // Betonbarriere (ohne Kollider: der Puls ersetzt die Verformung); die Front knautscht sichtbar mit
                         Visual(null, "Barriere", new Vector3(0, 0.75f - RoadDrop_m, 2.1f + v * t0 + 1f), new Vector3(3.5f, 1.5f, 2f), new Color(0.55f, 0.55f, 0.52f));
                         Drive(approach, new Vector3(0, 0, v), true);
@@ -678,9 +678,9 @@ namespace NotfallSIM.Crash
         readonly List<AirbagUnit> _airbags = new List<AirbagUnit>();
 
         /// <summary>Airbag am Einbauort <paramref name="local"/> (Fahrzeugkoordinaten); <paramref name="mount"/> = Lenkrad bzw. Armaturenbrett.</summary>
-        AirbagUnit AddAirbag(Rigidbody car, Transform mount, Vector3 local, Vector3 size, float travel, IEnumerable<Collider> own)
+        AirbagUnit AddAirbag(Rigidbody car, Transform mount, Vector3 local, Vector3 size, float travel, IEnumerable<Collider> own, AirbagGas gas)
         {
-            var bag = new AirbagUnit(car, mount, local, size, travel, () => CrashStart + _simTime, _spawned);
+            var bag = new AirbagUnit(car, mount, local, size, travel, () => CrashStart + _simTime, _spawned, gas);
             bag.Ignore(own);
             _airbags.Add(bag);
             return bag;
@@ -1072,7 +1072,8 @@ namespace NotfallSIM.Crash
             }
             if (rd.AnkleJointRight) add("Sprunggelenk rechts.Inversion", g.AnkleInvR_deg);
             if (rd.AnkleJointLeft) add("Sprunggelenk links.Inversion", g.AnkleInvL_deg);
-            if (g.NeckVRel_m_s.Count > 10) add("HWS.NIC", Biomechanics.Nic(g.NeckVRel_m_s, dt));
+            // NIC gilt nur für den Heckanprall (dafür ist er abgeleitet): frontal drückt der Airbag den Kopf zurück, beim Motorrad kam 200 heraus
+            if (g.NeckVRel_m_s.Count > 10 && Biomechanics.RearImpact(g.T1Forward_m_s, g.T1Change_m_s, dt)) add("HWS.NIC", Biomechanics.Nic(g.NeckVRel_m_s, dt));
             // Bänder: größte Bandkraft / Bruchlast (Dehnung; Kreuzbänder auch Scherkraft im Knie). Scherkraft nicht bei Stürzen in
             // Seiten-/Rückenlage — dort sind die Gelenkkräfte vom Bodenkontakt quer verfälscht (siehe oben)
             bool kneeShear = p.MechanismId != "sturz_hoehe" || feetFirst;
@@ -1111,7 +1112,7 @@ namespace NotfallSIM.Crash
             if (rd.KneeJointRight) Debug.Log($"[Crash] Knie rechts: Beugung {g.KneeTwistMinR_deg:0}…{g.KneeTwistMaxR_deg:0}° (Grenzen {rd.KneeJointRight.lowAngularXLimit.limit:0}/{rd.KneeJointRight.highAngularXLimit.limit:0}°), seitlich {g.KneeBendR_deg:0}°, Überstreckung {g.KneeHyperR_deg:0}°, Beugung beim Anlegen {rd.KneeJointRight.GetComponent<JointRest>()?.FlexAtRest_deg:0}°");
 
             foreach (var region in new[] { "Thorax", "Abdomen", "Becken", "Oberschenkel rechts", "Unterschenkel rechts" })
-                add(region + ".F", byRegion[region].Max(s => Biomechanics.Clip(Biomechanics.Cfc(s.Force_kN, dt, 600), dt)));
+                add(region + ".F", byRegion[region].Max(s => Biomechanics.Clip(Biomechanics.Cfc(s.LocalForce_kN(), dt, 600), dt)));
 
             // Seite des Anpralls am Rumpf: −1 links … +1 rechts
             double lat = 0, tot = 0;

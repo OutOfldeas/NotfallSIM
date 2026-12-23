@@ -201,6 +201,7 @@ namespace NotfallSIM.EditorTools
                 case "knopf": Say("Knopf „" + arg + "“: " + (Press(arg) ? "gedrückt" : "NICHT gefunden")); yield return null; break;
                 case "texte": Say("Texte:\n" + Texts()); break;
                 case "gelenkprobe": Say(JointProbe()); break;
+                case "kontaktprobe": Say(ContactProbe()); break;
                 case "halsprobe": Say(NeckProbe(false)); Say(NeckProbe(true)); break;
                 case "csv":
                 {
@@ -313,6 +314,49 @@ namespace NotfallSIM.EditorTools
             var val = new[] { am, at, mm, mt, m0, a0 }; var n = new[] { "Winkel °", "bei ms", "Moment Nm", "bei ms", "Moment 0 bei ms", "Winkel 0 bei ms" };
             return $"Halsprüfung {(extension ? "Streckung" : "Beugung")}: " + string.Join(" | ", n.Select((x, i) => $"{x} {val[i]:0.0} [{lo[i]:0.#}–{hi[i]:0.#}]{(val[i] >= lo[i] && val[i] <= hi[i] ? "" : " !")}"))
                  + $" | Zug {fz:0} N | Hals {neck.mass:0.00} kg {inn:0.0000}, Kopf {head.mass:0.00} kg {ih:0.0000} kg·m² um das Gelenk, Schwerpunkt Kopf {Show(head.transform.InverseTransformPoint(head.worldCenterOfMass) - rd.NeckJoint.anchor)}, Halsachse {Mathf.Asin(up.z) * Mathf.Rad2Deg:0.0}° nach vorn";
+        }
+
+        /// <summary>
+        /// Wirkt im nachgiebigen Kontakt die gerechnete Kraft, und misst der Sensor dasselbe? Ein 10-kg-Körper trifft mit 5 m/s auf eine
+        /// gepolsterte Platte (150 kN/m), als Kugel, liegende Zylinderkapsel, Quader auf der Fläche und auf der Kante — verschieden viele
+        /// Kontaktpunkte, gleiche Kraft erwartet. „wirkt“ = Masse × Verzögerung, „Grenze“ = Summe der gesetzten Höchstimpulse / Schritt.
+        /// </summary>
+        static string ContactProbe()
+        {
+            const float dt = 0.0001f; var model = Crash.SoftContact.Model ?? JsonUtility.FromJson<Crash.ImpactModelFile>(File.ReadAllText(Path.Combine(Data.InjuryDatabase.Root, "impact_model.json")));
+            var region = model.regions.First(r => r.region == "Oberschenkel");
+            var scene = SceneManager.CreateScene("Kontaktprobe " + Time.frameCount, new CreateSceneParameters(LocalPhysicsMode.Physics3D)); var ps = scene.GetPhysicsScene();
+            var names = new[] { "Kugel", "Kapsel liegend", "Quader Fläche", "Quader Kante" }; var sb = new StringBuilder("Kontaktprobe (Oberschenkel, 10 kg, 5 m/s):");
+            float oldDt = Crash.SoftContact.StepDt; bool oldOn = Crash.SoftContact.Enabled; var oldG = Physics.gravity; Physics.gravity = Vector3.zero; Crash.SoftContact.StepDt = dt; Crash.SoftContact.Enabled = true;
+            int count = 0; float limit = 0, sep = 0;
+            Action<PhysicsScene, Unity.Collections.NativeArray<ModifiableContactPair>> look = (s, pairs) =>
+            {
+                foreach (var p in pairs) { count = p.contactCount; limit = 0; sep = 0; for (int i = 0; i < p.contactCount; i++) { limit += p.GetMaxImpulse(i); sep = Mathf.Min(sep, p.GetSeparation(i)); } }
+            };
+            for (int k = 0; k < names.Length; k++)
+            {
+                var floor = GameObject.CreatePrimitive(PrimitiveType.Cube); SceneManager.MoveGameObjectToScene(floor, scene); floor.transform.position = new Vector3(5 * k, -0.1f, 0); floor.transform.localScale = new Vector3(2, 0.2f, 2);
+                floor.AddComponent<Crash.CrashSurface>().kind = "vehicle";
+                Crash.SoftContact.RegisterObject(floor.GetComponent<Collider>(), new Crash.SandboxObject { id = "probe", stiffness_N_m = 150000, clearance_m = 0.05 }, null, 0, Vector3.zero, 0);
+                var root = new GameObject("Rahmen"); SceneManager.MoveGameObjectToScene(root, scene);
+                var b = GameObject.CreatePrimitive(k == 0 ? PrimitiveType.Sphere : k == 1 ? PrimitiveType.Capsule : PrimitiveType.Cube); SceneManager.MoveGameObjectToScene(b, scene);
+                b.transform.localScale = Vector3.one * (k == 1 ? 0.15f : 0.2f); b.transform.rotation = k == 1 ? Quaternion.Euler(0, 0, 90) : k == 3 ? Quaternion.Euler(0, 0, 45) : Quaternion.identity;
+                float half = k == 0 ? 0.1f : k == 1 ? 0.075f : k == 2 ? 0.1f : 0.1f * 1.41421f; b.transform.position = new Vector3(5 * k, half + 0.0004f, 0);
+                var rb = b.AddComponent<Rigidbody>(); rb.mass = 10; rb.useGravity = false; rb.solverIterations = 30; rb.solverVelocityIterations = 15; rb.linearVelocity = new Vector3(0, -5, 0); rb.freezeRotation = true;
+                var se = b.AddComponent<Crash.CrashSensor>(); se.Configure("Oberschenkel", root.transform); se.StartRecording(dt);
+                Crash.SoftContact.RegisterBody(b.GetComponent<Collider>(), region, se);
+                if (k == 0) Physics.ContactModifyEvent += look;   // nach dem Kontaktmodell, damit dessen Grenzen zu sehen sind
+                sb.Append($"\n  {names[k]}:"); float v = -5;
+                for (int i = 1; i <= 160; i++)
+                {
+                    count = 0; limit = 0; ps.Simulate(dt); float f = (rb.linearVelocity.y - v) / dt * 10; v = rb.linearVelocity.y; se.Step(dt);
+                    if (i == 6 || i == 20 || i == 50 || i == 100 || i == 150) sb.Append($" | {i * dt * 1000:0.0} ms: {count} Punkte, wirkt {f:0} N, Grenze {limit / dt:0} N, Sensor {se.Force_kN[se.Force_kN.Count - 1] * 1000:0} N, Tiefe {-sep * 1000:0.0} mm, v {v:0.00}");
+                }
+                se.StopRecording(); b.SetActive(false); floor.SetActive(false);
+            }
+            Physics.ContactModifyEvent -= look; Physics.gravity = oldG; Crash.SoftContact.StepDt = oldDt; Crash.SoftContact.Enabled = oldOn;
+            SceneManager.UnloadSceneAsync(scene);
+            return sb.ToString();
         }
 
         static float Inertia(Rigidbody rb, ConfigurableJoint j)

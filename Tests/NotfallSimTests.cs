@@ -78,6 +78,7 @@ static class Tests
         Run("Bänder und Gelenke: Hüftluxation (Rupp), Supinationstrauma, HWS-Distorsion (NIC)", LigamentInjuryChecks);
         Run("Gelenkanschläge: gemessene Steifigkeit jenseits des Bewegungsumfangs (Knie seitlich, Sprunggelenk)", MeasuredJointStopChecks);
         Run("Hals: Pendelprüfung des Hybrid III (49 CFR 572.33)", NeckPendulumChecks);
+        Run("Airbag: Gasmodell (Druck, Kraft, Abströmen); NIC nur beim Heckanprall", AirbagGasChecks);
         Run("Trägheit: Schwerpunkt und Trägheitsmomente der Segmente nach de Leva 1996", SegmentInertiaChecks);
         Run("Brustkorb: Gurttempo (Kent 2004) und Pendelstöße (Lobdell 1973) mit einem Parametersatz", ThoraxModelChecks);
         Run("Bandkraft: Kennlinie, Bruchlast je Band mit Quelle, Geometrie um die Epikondylenachse, Kniewinkel nur als Ersatz", LigamentForceChecks);
@@ -1431,6 +1432,35 @@ static class Tests
         Check(st.KAbdAt(0) == st.KAbd && Math.Abs(st.KAbdAt(1000) - (st.KAbd + ankle.stops.abdLoaded) / 2) < 1e-9
               && st.KAbdAt(5000) == ankle.stops.abdLoaded && st.KAddAt(2000) == ankle.stops.addLoaded, "Axiallast: linear bis 2 kN, darüber konstant");
         Check(hip.KAbdAt(3000) == hip.KAbd && hip.KRot == 0 && hip.KUnityYZ == 500, "Hüfte: keine Lastabhängigkeit, keine eigene Drehsteifigkeit");
+    }
+
+    /// <summary>Gasmodell des Airbags: Druckspitze ohne Insassen, Auffangen eines Oberkörpers, kaum Rückprall; Volumen und Fläche passen zusammen.</summary>
+    static void AirbagGasChecks()
+    {
+        const double dt = 1e-4;
+        var empty = AirbagGas.Driver();
+        for (int i = 0; i < 1500; i++) empty.Step(dt, 0);
+        Check(empty.PeakOverpressure_Pa > 30e3 && empty.PeakOverpressure_Pa < 60e3 && empty.Overpressure_Pa < 500, $"Fahrerairbag ohne Insassen: Spitze {empty.PeakOverpressure_Pa / 1000:0} kPa, nach 150 ms leer");
+        foreach (bool driver in new[] { true, false })
+        {
+            // Oberkörper (25 kg wirksam) mit 6 m/s ab 45 ms nach der Zündung
+            var g = driver ? AirbagGas.Driver() : AirbagGas.Passenger();
+            double x = 0, v = 6, peak = 0, deep = 0; string n = driver ? "Fahrer" : "Beifahrer";
+            for (int i = 0; i < 2500; i++)
+            {
+                double f = g.Step(dt, x); if (i * dt < 0.045) continue;
+                v -= f / 25 * dt; x += v * dt; peak = Math.Max(peak, f); deep = Math.Max(deep, x);
+            }
+            Check(peak > 2500 && peak < 7000, $"{n}: Kraft auf den Oberkörper {peak:0} N");
+            Check(deep > 0.08 && deep < (driver ? 0.25 : 0.40), $"{n}: Weg {deep * 100:0} cm, kein Durchschlagen");
+            Check(Math.Abs(v) < 0.45 * 6, $"{n}: Restgeschwindigkeit {v:0.0} m/s (das Gas ist entwichen, kein Ball)");
+        }
+        // Verdrängtes Volumen = Summe der Fläche über den Weg
+        var d = AirbagGas.Driver(); double sum = 0; for (int i = 0; i < 2000; i++) sum += d.Contact_m2((i + 0.5) * 1e-4) * 1e-4;
+        Check(Math.Abs(sum - d.Displaced_m3(0.2)) < 1e-5 && d.Contact_m2(0) == 0 && d.Contact_m2(0.2) == AirbagGas.MaxContact_m2, "Volumen passt zur Auflagefläche");
+        // Heckanprall: T1 nach vorn beschleunigt; frontal nach hinten; seitlich quer
+        Func<double, double, bool> rear = (fwd, all) => { var f = new List<double>(); var c = new List<double>(); for (int i = 0; i <= 1000; i++) { f.Add(fwd * i / 1000); c.Add(all * i / 1000); } return Biomechanics.RearImpact(f, c, dt); };
+        Check(rear(4, 4.2) && !rear(-12, 12) && !rear(1, 7) && !rear(0.4, 0.4), "Heckanprall erkannt, frontal, seitlich und langsam nicht");
     }
 
     /// <summary>

@@ -86,7 +86,10 @@ namespace NotfallSIM.Anatomy
             }
 
             // Fehlstellung: Varus (ad axim), Außenrotation (ad peripheriam), Verkürzung (ad longitudinem), Versatz (ad latus)
-            var rot = Quaternion.AngleAxis(-side * spec.ExtRotation_deg, dir) * Quaternion.AngleAxis(-side * spec.Varus_deg, Vector3.forward);
+            // Der Achsenknick liegt in der Ebene der Liegefläche: Das Bein liegt auf, die Schwerkraft lässt keine Fehlstellung in die Luft zu.
+            // (Vorher um die Achse des schon außenrotierten Oberschenkels — der Fuß schwebte 9 cm über der Matratze.)
+            var ventral = frag.parent.InverseTransformDirection(rig.Root.transform.forward);
+            var rot = Quaternion.AngleAxis(-side * spec.Varus_deg, ventral) * Quaternion.AngleAxis(-side * spec.ExtRotation_deg, dir);
             var shift = -dir * spec.Shortening_m + new Vector3(-side, 0, 0) * spec.ShiftMedial_m + new Vector3(0, 0, -1) * spec.ShiftPosterior_m;
             frag.localRotation = rot;
             frag.localPosition = pivotLocal + shift * m;
