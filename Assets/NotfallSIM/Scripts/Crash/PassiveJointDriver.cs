@@ -80,6 +80,7 @@ namespace NotfallSIM.Crash
             {
                 var j = _joints[i];
                 if (j.Child.isKinematic && j.Parent.isKinematic) continue;
+                if (j.Joint.xMotion == ConfigurableJointMotion.Limited) ShoulderStop(j);
                 var r = j.Rest;
                 double mFlex = _moments[i].Flex - _restMoments[i].Flex, mAbd = _moments[i].Abd - _restMoments[i].Abd, mRot = _moments[i].Rot - _restMoments[i].Rot;
                 var tr = j.Child.transform;
@@ -134,6 +135,18 @@ namespace NotfallSIM.Crash
                 if (!j.Child.isKinematic) j.Child.AddTorque(t);
                 if (!j.Parent.isKinematic) j.Parent.AddTorque(-t);
             }
+        }
+
+        /// <summary>Schulter: jenseits des freien Wegs des Schultergürtels liegt der Oberarm am Brustkorb an (steile Feder, nur Druck auf dem Weg
+        /// zurück). Die weiche Feder davor rechnet Unity (RagdollBuilder.SoftShoulder).</summary>
+        static void ShoulderStop(J j)
+        {
+            Vector3 a = j.Child.transform.TransformPoint(j.Joint.anchor), b = j.Parent.transform.TransformPoint(j.Joint.connectedAnchor), d = a - b;
+            float len = d.magnitude, over = len - RagdollBuilder.ShoulderTravel_m;
+            if (over <= 0) return;
+            Vector3 f = -RagdollBuilder.ShoulderStop_N_m * over / len * d;
+            if (!j.Child.isKinematic) j.Child.AddForceAtPosition(f, a);
+            if (!j.Parent.isKinematic) j.Parent.AddForceAtPosition(-f, a);
         }
 
         /// <summary>Anatomische Stellung des Gelenks jetzt (Grad).</summary>

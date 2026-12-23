@@ -302,7 +302,7 @@ namespace NotfallSIM.Crash
             _trafficVehicles.Add(vr);
             Part(tr, "Rumpf", new Vector3(0, 0.45f, BikeWheelZ), new Vector3(0.2f, 0.46f, 1.4f), color, visible: false);
             Part(tr, "Sitzbank", new Vector3(0, seatTop - 0.04f, -0.15f), new Vector3(0.24f, 0.08f, 0.7f), color, counts: false, visible: false);
-            var tank = Part(tr, "Tank", new Vector3(0, seatTop + 0.09f, 0.32f), new Vector3(0.12f, 0.18f, 0.3f), color, visible: false).GetComponent<Collider>();
+            var tank = Part(tr, "Tank", new Vector3(0, seatTop + 0.05f, 0.39f), new Vector3(0.24f, 0.22f, 0.42f), color, tiltX: -35, visible: false).GetComponent<Collider>();
             var faces = b.Faces;
             var occupants = b.Def.occupants ?? new TrafficOccupant[0];
             Vector3 bar = new Vector3(0, 1.0f, 0.55f);

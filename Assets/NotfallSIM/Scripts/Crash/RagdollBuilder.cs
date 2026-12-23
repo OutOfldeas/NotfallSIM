@@ -366,6 +366,7 @@ namespace NotfallSIM.Crash
                                                        Core.BodyComposition.Bmi(mass_kg, H * 100), male);
             // Augen, Haar und Unterhose wie im Schockraum (Haar mit weniger Schalen: hier zählt die Bildrate)
             PatientDress.Add(rd.Skin, data, data.Meshes.Find(m => m.Info.layer == "skin"), k, 9);
+            SoftShoulder(rd.ShoulderJointRight); SoftShoulder(rd.ShoulderJointLeft);
             rd.Passive = PassiveJointDriver.Create(rd, ranges);
             rd.Chest = ThoraxDriver.Create(rd);
             AddLigaments(rd, data, rbs, k);
@@ -548,6 +549,7 @@ namespace NotfallSIM.Crash
             rd.KneeJointRight = Joint(usR, osR, P(kneeR), T, kneeLow, kneeHigh, 5, 5, 7.5f, hingeFromStraight: true, range: JointRange.Entry(ranges, "Unterschenkel rechts"), male: male, invert: invertKneeFlexion, segment: "Unterschenkel rechts");
             rd.KneeJointLeft = Joint(usL, osL, P(kneeL), T, kneeLow, kneeHigh, 5, 5, 7.5f, hingeFromStraight: true, range: JointRange.Entry(ranges, "Unterschenkel links"), male: male, invert: invertKneeFlexion, segment: "Unterschenkel links");
             AddSternum(rd, thorax, T, H, (shoulderY + 0.015f * H - abdomenTop));
+            SoftShoulder(rd.ShoulderJointRight); SoftShoulder(rd.ShoulderJointLeft);
             rd.Passive = PassiveJointDriver.Create(rd, ranges);
             rd.Chest = ThoraxDriver.Create(rd);
             return rd;
@@ -639,6 +641,22 @@ namespace NotfallSIM.Crash
             var r = keepRenderer ? null : go.GetComponent<Renderer>();
             if (r) r.material = CrashPhysics.Mat(new Color(0.62f, 0.69f, 0.78f));
             return rb;
+        }
+
+        /// <summary>
+        /// Schultergürtel gibt nach: Schlüsselbein und Schulterblatt weichen aus, das Kugelgelenk hängt nicht starr am Brustkorb. Seitliche
+        /// Anpralle auf die Schulter ergaben 40–64 mm Weg bei Kräften ab 4,3 kN (Lebarbé 2017, Leichen, 14 m/s) — hier 80 kN/m und 300 Ns/m
+        /// (Annahme in dieser Größenordnung), ab 5 cm liegt der Oberarm am Brustkorb an (<see cref="PassiveJointDriver"/>). Starr übertrug
+        /// das Gelenk beim Seitenaufprall 19 kN von der Tür auf den Rumpf, und der Kopf schlug auf einen unnachgiebigen Arm (HIC 1550).
+        /// </summary>
+        public const float ShoulderStiffness_N_m = 80000, ShoulderDamping_Ns_m = 300, ShoulderTravel_m = 0.05f, ShoulderStop_N_m = 400000;
+
+        static void SoftShoulder(ConfigurableJoint j)
+        {
+            if (j == null) return;
+            j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Limited;
+            j.linearLimit = new SoftJointLimit { limit = 0 };
+            j.linearLimitSpring = new SoftJointLimitSpring { spring = ShoulderStiffness_N_m, damper = ShoulderDamping_Ns_m };
         }
 
         static JointRangeFile _ranges;

@@ -42,8 +42,9 @@ namespace NotfallSIM.Crash
             float seatTop = seatY - dm.ThighRadius;
             Part(t, "Rumpf", new Vector3(0, 0.45f, BikeWheelZ), new Vector3(0.2f, 0.46f, 1.4f), Color.gray, visible: false);
             Part(t, "Sitzbank", new Vector3(0, seatTop - 0.04f, -0.05f), new Vector3(0.24f, 0.08f, 0.5f), Color.gray, counts: false, visible: false);
-            // Tank: Becken und Bauch prallen dagegen (Beine streifen ihn nur — mit den Beinen keine Kollision)
-            var tank = Part(t, "Tank", new Vector3(0, seatTop + 0.09f, 0.32f), new Vector3(0.12f, 0.18f, 0.3f), Color.gray, visible: false);
+            // Tank: Becken und Bauch prallen dagegen (Beine streifen ihn nur — mit den Beinen keine Kollision). Hinten steigt er schräg an:
+            // das Becken rutscht hinauf, statt an einer senkrechten Kante stehen zu bleiben (dort 55 kN)
+            var tank = Part(t, "Tank", new Vector3(0, seatTop + 0.05f, 0.39f), new Vector3(0.24f, 0.22f, 0.42f), Color.gray, tiltX: -35, visible: false);
             Ragdoll = RagdollBuilder.Build(new Vector3(0, seatY, 0), Quaternion.identity, RagdollPose.Straddling, H, p.Mass_kg, p.Male, invertKneeFlexion, headScale: 1.25f);
             var tankCol = tank.GetComponent<Collider>();
             foreach (var kv in Ragdoll.Segments.Where(k => k.Key.StartsWith("Oberschenkel") || k.Key.StartsWith("Unterschenkel") || k.Key.StartsWith("Fuß")))

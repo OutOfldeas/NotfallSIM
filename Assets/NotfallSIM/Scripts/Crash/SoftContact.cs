@@ -78,6 +78,13 @@ namespace NotfallSIM.Crash
         public static bool Enabled = true;
         /// <summary>Angestrebte Trenngeschwindigkeit im Kontakt (m/s): nur so groß, dass die Kraftgrenze immer erreicht wird.</summary>
         const float PushApart_m_s = 50f;
+        /// <summary>
+        /// Schersteifigkeit der Weichteile im Kontakt (N/m): Haut, Fett und Muskel verschieben sich quer, bevor es gleitet. G ≈ 50–100 kPa,
+        /// 100 cm² Fläche, 3 cm Dicke ergeben etwa 30 kN/m (Annahme). PhysX haftet dagegen starr: Tür und Beine übertrugen so in
+        /// Millisekunden volle Haftreibung längs, das Kreuzband riss beim reinen Seitenaufprall. Reibung wächst jetzt mit dem Querweg bis µ·N.
+        /// </summary>
+        const float ShearStiffness_N_m = 30000f;
+        static readonly ConcurrentDictionary<PairId, Vector3> Slip = new ConcurrentDictionary<PairId, Vector3>();
         static bool _hooked;
         static int _activity;
 
@@ -95,7 +102,7 @@ namespace NotfallSIM.Crash
 
         public static void Clear()
         {
-            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear();
+            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear();
             lock (Cuts) Cuts.Clear();
             while (PenetrationRequests.TryDequeue(out _)) { }
         }
@@ -315,6 +322,18 @@ namespace NotfallSIM.Crash
                     // Der Löser hält sonst nur an (kein Rückprall): Er soll die Körper trennen und stößt dabei an die Grenze — so wirkt in
                     // Belastung wie Entlastung genau die gerechnete Kraft
                     if (touching > 0) pair.SetTargetVelocity(keep, dir * PushApart_m_s);
+                    // Reibung über die Scherung der Weichteile
+                    Vector3 at = sumPoint / sumF, rel = vB + Vector3.Cross(wB, at - pB) - vO - Vector3.Cross(wO, at - pO), slip = Vector3.zero;
+                    float mu = pair.GetDynamicFriction(keep);
+                    if (touching > 0)
+                    {
+                        Slip.TryGetValue(key, out slip);
+                        slip += (rel - Vector3.Dot(rel, dir) * dir) * dt; slip -= Vector3.Dot(slip, dir) * dir;
+                        slip = Vector3.ClampMagnitude(slip, mu * total / ShearStiffness_N_m);
+                        mu = Mathf.Min(mu, ShearStiffness_N_m * slip.magnitude / total);
+                    }
+                    Slip[key] = slip;
+                    pair.SetDynamicFriction(keep, mu); pair.SetStaticFriction(keep, mu);
                 }
                 if (maxDelta > 0) MaxIndent.AddOrUpdate(bodyId, maxDelta, (_, old) => Mathf.Max(old, maxDelta));
                 if (mateDelta > 0) MaxIndent.AddOrUpdate(otherId, mateDelta, (_, old) => Mathf.Max(old, mateDelta));
