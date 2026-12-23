@@ -268,10 +268,14 @@ namespace NotfallSIM.Crash
 
         public void Stop() => _recording = false;
 
+        /// <summary>Für Messungen im Testlauf (Befehl „mess“): wird in jedem Messschritt aufgerufen.</summary>
+        public static event System.Action<CrashGauges> Sampled;
+
         /// <summary>Ein Messschritt vor jedem Physikschritt (früher FixedUpdate).</summary>
         public void Step()
         {
             if (!_recording || _rd == null || _rd.Sternum == null) return;
+            Sampled?.Invoke(this);
             var thorax = _rd.Thorax.transform;
             // Deflexion: wie weit das Sternum gegenüber der Ruhelage nach hinten gedrückt ist (positiv = eingedrückt)
             double offset = Vector3.Dot(_rd.Sternum.position - _rd.Thorax.position, thorax.forward);

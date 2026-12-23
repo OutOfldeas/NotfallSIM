@@ -122,7 +122,7 @@ namespace NotfallSIM.EditorTools
         /// szene NAME · warte SEK · frames N · bild NAME · kamera POS ZIEL FOV · kamera frei · ui an|aus · fps SEK
         /// lies AUSDRUCK · ruf AUSDRUCK · dump AUSDRUCK · setze PFAD = AUSDRUCK · var NAME = AUSDRUCK
         /// bis AUSDRUCK (==|!=|&gt;|&lt;) AUSDRUCK SEK · knopf TEXT · texte · objekte [FILTER] · melde TEXT
-        /// csv NAME AUSDRUCK; AUSDRUCK; … (Listen als Spalten) · gelenkprobe (Vorzeichen von Joint.currentForce/currentTorque)
+        /// csv NAME AUSDRUCK; AUSDRUCK; … (Listen als Spalten) · mess NAME AUSDRUCK; … und messende (je Rechenschritt) · halsprobe · gelenkprobe (Vorzeichen von Joint.currentForce/currentTorque)
         /// </summary>
         static IEnumerator Exec(string line)
         {
@@ -212,6 +212,21 @@ namespace NotfallSIM.EditorTools
                     Say($"Tabelle {arg.Substring(0, cut)}.csv: {cols.Length} Spalten, {cols.Max(c => c.Length)} Zeilen");
                     break;
                 }
+                case "mess":      // mess NAME AUSDRUCK; AUSDRUCK; … — wertet die Ausdrücke in jedem Rechenschritt des nächsten Unfalls aus
+                {
+                    int cut = arg.IndexOf(' ');
+                    _probe = new Probe { Name = arg.Substring(0, cut), Expr = arg.Substring(cut + 1).Split(';').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray() };
+                    Crash.CrashGauges.Sampled -= Sample; Crash.CrashGauges.Sampled += Sample;
+                    break;
+                }
+                case "messende":
+                {
+                    Crash.CrashGauges.Sampled -= Sample;
+                    if (_probe == null) break;
+                    File.WriteAllText(Path.Combine(Dir, _probe.Name + ".csv"), string.Join(";", _probe.Expr.SelectMany((e, i) => _probe.Vec[i] ? new[] { e + ".x", e + ".y", e + ".z" } : new[] { e })) + "\n" + _probe.Rows);
+                    Say($"Messung {_probe.Name}.csv: {_probe.Count} Schritte"); _probe = null;
+                    break;
+                }
                 case "objekte":
                     foreach (var r in Object.FindObjectsByType<Renderer>().Where(r => arg.Length == 0 || PathOf(r.transform).IndexOf(arg, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(r => PathOf(r.transform)).Take(200))
                         Say($"  {PathOf(r.transform)} | {(r.enabled ? "an" : "aus")} | {r.bounds.center} ± {r.bounds.extents} | {string.Join(", ", r.sharedMaterials.Select(m => m == null ? "—" : m.shader.name))}");
@@ -250,7 +265,10 @@ namespace NotfallSIM.EditorTools
             }
             var ps = scene.GetPhysicsScene();
             for (int i = 0; i < 3000; i++) ps.Simulate(0.001f);
-            for (int k = 0; k < js.Count; k++) sb.Append($"\n  {names[k]}: currentForce {Show(js[k].currentForce)} N, currentTorque {Show(js[k].currentTorque)} Nm, Drehung {Show(js[k].transform.eulerAngles)}°");
+            // Der begrenzte Antrieb dämpft nicht: der Körper pendelt um seine Gleichgewichtslage (Periode 1,5 s) — Mittel über 8 Perioden
+            var mean = new float[js.Count]; const int N = 12120;
+            for (int i = 0; i < N; i++) { ps.Simulate(0.001f); for (int k = 0; k < js.Count; k++) mean[k] += Mathf.DeltaAngle(0, js[k].transform.eulerAngles.z) / N; }
+            for (int k = 0; k < js.Count; k++) sb.Append($"\n  {names[k]}: currentForce {Show(js[k].currentForce)} N, currentTorque {Show(js[k].currentTorque)} Nm, Drehung im Mittel {mean[k]:0.00}°");
             SceneManager.UnloadSceneAsync(scene);
             return sb.ToString();
         }
@@ -302,6 +320,20 @@ namespace NotfallSIM.EditorTools
             var ax = Quaternion.Inverse(rb.rotation * rb.inertiaTensorRotation) * rb.transform.right; var t = rb.inertiaTensor;
             var r = rb.worldCenterOfMass - j.transform.TransformPoint(j.anchor); r -= Vector3.Dot(r, rb.transform.right) * rb.transform.right;
             return t.x * ax.x * ax.x + t.y * ax.y * ax.y + t.z * ax.z * ax.z + rb.mass * r.sqrMagnitude;
+        }
+
+        class Probe { public string Name; public string[] Expr; public bool[] Vec; public int Count; public Crash.CrashGauges Of; public readonly StringBuilder Rows = new StringBuilder(); }
+        static Probe _probe;
+
+        static void Sample(Crash.CrashGauges g)
+        {
+            var p = _probe; if (p == null) return;
+            if (p.Of == null) p.Of = g; if (p.Of != g) return;      // Szenario: nur die erste Person
+            var vals = p.Expr.Select(e => new Parser(e).Expr()).ToArray();
+            if (p.Vec == null) p.Vec = vals.Select(v => v is Vector3).ToArray();
+            p.Rows.Append(string.Join(";", vals.SelectMany(v => v is Vector3 ? new[] { ((Vector3)v).x, ((Vector3)v).y, ((Vector3)v).z }.Select(f => (object)f) : new[] { v })
+                                               .Select(v => v is IConvertible && !(v is string) ? Num(v).ToString("G6", CultureInfo.InvariantCulture) : v?.ToString()))).Append('\n');
+            p.Count++;
         }
 
         static bool Test(string cond)
