@@ -576,6 +576,19 @@ namespace NotfallSIM.Crash
         public static string BoneTissue(PenetrationRegion rule) => rule != null && !string.IsNullOrEmpty(rule.boneTissue) ? rule.boneTissue : "knochen";
 
         /// <summary>
+        /// Trifft der Gegenstand einen Arm oder ein Bein nur an einer Stelle, sodass sich der Knochen biegt? Rohr und Kugel immer, ein Quader,
+        /// wenn er mit Kante oder Ecke oder mit einer schmalen Seite (unter 15 cm) trifft. Normale wie bei <see cref="GeometricArea"/>.
+        /// </summary>
+        public static bool Narrow(string shape, double sx, double sy, double sz, double nx, double ny, double nz)
+        {
+            if (shape == "capsule" || shape == "sphere") return true;
+            double len = Math.Sqrt(nx * nx + ny * ny + nz * nz), ax = Math.Abs(nx), ay = Math.Abs(ny), az = Math.Abs(nz), top = Math.Max(ax, Math.Max(ay, az));
+            if (len < 1e-9 || top < 0.95 * len) return true;   // Kante, Ecke
+            double a = top == ax ? sy : sx, b = top == az ? sy : sz;   // Seiten der getroffenen Fläche
+            return Math.Min(a, b) < 0.15;
+        }
+
+        /// <summary>
         /// Kontaktfläche aus der Geometrie des Gegenstands (cm²), statt einer festen Fläche je Gegenstand.
         /// <paramref name="localNormal"/>: Kontaktnormale im Koordinatensystem des Gegenstands (Längsachse z), Betrag egal.
         /// Kugel und Kapselende: Kugelkappe A = 2πrδ. Quader: Fläche, Kante (Länge × Breite) oder Ecke je nach Lage.

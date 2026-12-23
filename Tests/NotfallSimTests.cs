@@ -4097,6 +4097,11 @@ static class Tests
         double slowFat = NotfallSIM.Crash.ImpactModel.Force(m, thx, 0.03, 0.05, 100, 0, 20, 0.04, out double td2);
         Check(withFat < noFat && withFat > 0.8 * noFat && td1 < td0, $"Fett 4 cm beim Schlag (6 m/s): Kraft {withFat:0} statt {noFat:0} N, Thorax eingedrückt {td1 * 1000:0} statt {td0 * 1000:0} mm");
         Check(td2 < 0.5 * td0, $"langsames Drücken: Fett weich, Gewebe nur {td2 * 1000:0} mm eingedrückt");
+        // Schmal oder flach: Schläger, Faust, Bordsteinkante und Hammer biegen den Knochen, Wand, Tür und Boden nicht
+        Func<string, double[], double[], bool> thin = (sh, sz, nn) => NotfallSIM.Crash.ImpactModel.Narrow(sh, sz[0], sz[1], sz[2], nn[0], nn[1], nn[2]);
+        Check(thin("capsule", new[] { 0.065, 0.065, 0.84 }, new[] { 1.0, 0, 0 }) && thin("sphere", new[] { 0.09, 0.09, 0.09 }, new[] { 0, 1.0, 0 })
+              && thin("box", new[] { 2.0, 0.15, 0.15 }, new[] { 0, 0.7, 0.7 }) && thin("box", new[] { 0.03, 0.03, 0.11 }, new[] { 0, 0, 1.0 }) && thin("box", new[] { 1.2, 0.04, 0.8 }, new[] { 0, 0, 1.0 }), "schmal: Schläger, Faust, Bordsteinkante, Hammer, Tischkante");
+        Check(!thin("box", new[] { 3.0, 2.5, 0.25 }, new[] { 0, 0, 1.0 }) && !thin("box", new[] { 0.05, 0.6, 1.1 }, new[] { 1.0, 0, 0 }) && !thin("box", new[] { 40.0, 0.2, 40.0 }, new[] { 0, 1.0, 0 }) && !thin("box", new[] { 1.2, 0.04, 0.8 }, new[] { 0, 1.0, 0 }), "flach: Wand, Tür, Boden, Tischplatte");
         // Becken, Bein, Arm: Steigungen statt Sekanten; quer getroffene Knochen biegen sich (Asanuma 2017, Molz 1997)
         Func<string, double, bool, double> F = (reg, d, bends) => NotfallSIM.Crash.ImpactModel.Force(m, NotfallSIM.Crash.ImpactModel.Region(m, reg), d, 0, 80, 0, 0, 0, out _, 0, bends);
         Func<string, bool, double> slope = (reg, bends) => (F(reg, 0.061, bends) - F(reg, 0.060, bends)) / 1.0;   // N je mm

@@ -654,7 +654,7 @@ namespace NotfallSIM.Crash
         public const float ShoulderStiffness_N_m = 60000, ShoulderDamping_Ns_m = 300, ShoulderTravel_m = 0.12f, ShoulderStop_N_m = 400000, ShoulderZone_m = 0.12f;
 
         /// <summary>Alle Kollider des Kindes mit allen des Elternteils (sie hängen teils als Kindobjekte am Segment).</summary>
-        public static IEnumerable<(Collider, Collider)> ColliderPairs(ConfigurableJoint j)
+        public static IEnumerable<(Collider Child, Collider Parent)> ColliderPairs(ConfigurableJoint j)
         {
             var own = j.GetComponent<Rigidbody>();
             foreach (var a in j.GetComponentsInChildren<Collider>())
@@ -667,7 +667,7 @@ namespace NotfallSIM.Crash
         {
             if (j == null) return;
             // Kontakt zwischen Oberarm und Brustkorb erst mit SoftContact, bis dahin abgeschaltet
-            foreach (var (a, b) in ColliderPairs(j)) Physics.IgnoreCollision(a, b);
+            foreach (var p in ColliderPairs(j)) Physics.IgnoreCollision(p.Child, p.Parent);
             j.enableCollision = true;
             // Antrieb statt weicher Grenze: Eine Grenze von 0 behandelt Unity als gesperrt, die Schulter gab nicht nach (gemessen)
             j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Free;

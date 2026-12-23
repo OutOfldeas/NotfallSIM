@@ -111,7 +111,7 @@ namespace NotfallSIM.Crash
             foreach (var j in new[] { rd.ShoulderJointRight, rd.ShoulderJointLeft })
             {
                 if (j == null || j.connectedBody == null) continue;
-                foreach (var (arm, trunk) in RagdollBuilder.ColliderPairs(j)) SoftContact.RegisterNeighbour(arm, trunk, j.transform.TransformPoint(j.anchor), RagdollBuilder.ShoulderZone_m);
+                foreach (var p2 in RagdollBuilder.ColliderPairs(j)) SoftContact.RegisterNeighbour(p2.Child, p2.Parent, j.transform.TransformPoint(j.anchor), RagdollBuilder.ShoulderZone_m);
             }
             return true;
         }
