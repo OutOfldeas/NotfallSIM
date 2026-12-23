@@ -26,18 +26,24 @@ namespace NotfallSIM.Crash
 
         public float Stiffness_Nm_rad;
 
-        /// <summary>Im Unfall gibt der Schaft quer nach, sonst ist er gesperrt (beim Ziehen in der Sandbox rechnet Unity mit großen Schritten).</summary>
-        public void Begin(bool crash)
+        bool _free;
+
+        public void Begin(bool crash) { if (crash) Load.Rearm(); else SetFree(false); }
+
+        /// <summary>Quer nachgiebig nur bei feinen Schritten (<see cref="BoneColumn.FineStep_s"/>), sonst gesperrt.</summary>
+        void SetFree(bool free)
         {
-            if (crash) Load.Rearm();
-            if (Broken || Joint == null) return;
-            Joint.angularXMotion = Joint.angularYMotion = crash ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Locked;   // z = Drehung um die Knochenachse
+            if (Broken || Joint == null || _free == free) return;
+            _free = free;
+            Joint.angularXMotion = Joint.angularYMotion = free ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Locked;   // z = Drehung um die Knochenachse
         }
 
         /// <summary>Vor jedem Rechenschritt: Biegemoment aus dem Knick zwischen beiden Teilen; bricht der Knochen, bleibt nur der Weichteilrest.</summary>
-        public void Step(float time)
+        public void Step(float time, float dt)
         {
             if (Broken || Joint == null || Near.isKinematic && Far.isKinematic) return;
+            SetFree(dt <= BoneColumn.FineStep_s);
+            if (!_free) return;
             Vector3 dn = Near.transform.TransformDirection(Dir), df = Far.transform.TransformDirection(Dir), ax = Vector3.Cross(dn, df);
             float s = ax.magnitude, angle = Mathf.Atan2(s, Vector3.Dot(dn, df));
             Vector3 bend = s > 1e-7f ? ax * (angle / s) : Vector3.zero, w = Far.angularVelocity - Near.angularVelocity;
@@ -61,11 +67,12 @@ namespace NotfallSIM.Crash
     }
 
     /// <summary>
-    /// Gelenk, das längs nachgibt (Wirbelsäule, Rückfuß): Feder mit begrenzter Kraft (<see cref="AxialColumn"/>). Nur im Unfall beweglich,
-    /// sonst gesperrt (beim Ziehen in der Sandbox rechnet Unity mit großen Schritten).
+    /// Gelenk, das längs nachgibt (Wirbelsäule, Rückfuß): Feder mit begrenzter Kraft (<see cref="AxialColumn"/>). Nur bei feinen Schritten im
+    /// Unfall beweglich, sonst gesperrt: Der leichte Fuß an 1 kN/mm schwingt mit rund 200 Hz, Schritte von 1 ms wären dafür zu grob.
     /// </summary>
     public class BoneColumn
     {
+        public const float FineStep_s = 0.0003f;
         public ColumnSpec Spec;
         public string Segment;
         public ConfigurableJoint Joint;
@@ -73,30 +80,43 @@ namespace NotfallSIM.Crash
         public AxialColumn Law;
         public float BrokenAt_s = -1;
         bool _free;
+        Vector3 _inChild, _inParent;   // Stauchrichtung (Bewegung des Kindes) in beiden Körpern
 
-        public void Begin(bool crash)
+        /// <summary>Beim Bauen, in der Ausgangslage des Gelenks.</summary>
+        public void Init()
         {
-            if (Joint == null || _free == crash) return;
-            _free = crash;
+            Vector3 n = Child.transform.TransformDirection(Vector3.Cross(Joint.axis, Joint.secondaryAxis).normalized);
+            if (Vector3.Dot(n, Child.transform.up) * Spec.up > 0) n = -n;
+            _inChild = Child.transform.InverseTransformDirection(n); _inParent = Parent.transform.InverseTransformDirection(n);
+        }
+
+        public void Begin(bool crash) { if (crash) Law.Rearm(); else SetFree(false); }
+
+        void SetFree(bool free)
+        {
+            if (_free == free) return;
+            _free = free;
             // Der gestauchte Knochen bleibt kürzer: Bezugslage nachführen, sonst reißt das Sperren die Teile wieder auseinander
-            if (!crash && Law.Broken)
+            if (!free && Law.Broken)
             {
                 Vector3 b = Parent.transform.InverseTransformPoint(Child.transform.TransformPoint(Joint.anchor));
                 Joint.autoConfigureConnectedAnchor = false; Joint.connectedAnchor = b;
             }
-            if (crash) Law.Rearm(); else Law.Rest();
-            Joint.zMotion = crash ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Locked;   // z = Längsachse (Quer × vorn)
+            Law.Rest();
+            Joint.zMotion = free ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Locked;   // z = Längsachse (Quer × vorn)
         }
 
-        public void Apply(float time)
+        public void Apply(float time, float dt)
         {
-            if (!_free || Joint == null || Child.isKinematic && Parent.isKinematic) return;
+            if (Joint == null || Child.isKinematic && Parent.isKinematic) return;
+            SetFree(dt <= FineStep_s);
+            if (!_free) return;
             Vector3 a = Child.transform.TransformPoint(Joint.anchor), b = Parent.transform.TransformPoint(Joint.connectedAnchor), u = a - b;
-            // Richtung, in die das Kind beim Stauchen rückt; bei messbarem Weg aus dem Weg selbst (die übrigen Achsen sind gesperrt)
-            Vector3 n = -Spec.up * Child.transform.TransformDirection(Vector3.Cross(Joint.axis, Joint.secondaryAxis).normalized);
-            if (Vector3.Dot(n, Child.transform.up) * Spec.up > 0) n = -n;
+            // Quer ist das Gelenk gesperrt, der Weg selbst zeigt also die Richtung. Die Achsen beider Körper laufen auseinander, sobald sich das
+            // Gelenk dreht (Fuß gestreckt); sie bestimmen nur das Vorzeichen und die Richtung bei verschwindendem Weg
+            Vector3 n = (Child.transform.TransformDirection(_inChild) + Parent.transform.TransformDirection(_inParent)).normalized;
             float x = Vector3.Dot(u, n), len = u.magnitude;
-            if (len > 0.0005f && Mathf.Abs(x) > 0.5f * len) { n = u / (x > 0 ? len : -len); x = x > 0 ? len : -len; }
+            if (len > 0.0005f) { n = u / (x > 0 ? len : -len); x = x > 0 ? len : -len; }
             float v = Vector3.Dot(Child.GetPointVelocity(a) - Parent.GetPointVelocity(a), n);
             bool before = Law.Broken;
             float f = (float)Law.Step(x, v);

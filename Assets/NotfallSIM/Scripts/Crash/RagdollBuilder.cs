@@ -373,7 +373,9 @@ namespace NotfallSIM.Crash
                 {
                     var cs = boneModel.Column(h.segments[i].name);
                     var cj = cs != null ? rbs[i].GetComponent<ConfigurableJoint>() : null;
-                    if (cj != null) rd.Columns.Add(new BoneColumn { Spec = cs, Segment = h.segments[i].name, Joint = cj, Child = rbs[i], Parent = cj.connectedBody, Law = new AxialColumn(cs) });
+                    if (cj == null) continue;
+                    var column = new BoneColumn { Spec = cs, Segment = h.segments[i].name, Joint = cj, Child = rbs[i], Parent = cj.connectedBody, Law = new AxialColumn(cs) };
+                    column.Init(); rd.Columns.Add(column);
                 }
 
             // Brustbein vor dem Thorax (Brustkorbdeflexion)

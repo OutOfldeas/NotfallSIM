@@ -113,8 +113,8 @@ namespace NotfallSIM.Crash
         public void Apply()
         {
             float now = _clock != null ? _clock() : 0;
-            foreach (var c in _rd.Columns) c.Apply(now);
-            if (_clock != null) foreach (var s in _rd.Shafts) s.Step(now);
+            if (_clock != null) foreach (var c in _rd.Columns) c.Apply(now, SoftContact.StepDt);
+            if (_clock != null) foreach (var s in _rd.Shafts) s.Step(now, SoftContact.StepDt);
             for (int i = 0; i < _joints.Count; i++) _angles[i] = Angles(_joints[i]);
             _model.Evaluate(_angles, _moments);
             for (int i = 0; i < _joints.Count; i++)
