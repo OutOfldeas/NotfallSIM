@@ -3,6 +3,31 @@
 Arbeitsliste von NotfallSIM. Die Modellbeschreibungen und Quellen stehen in [`LITERATUR.md`](LITERATUR.md). Was noch auf Annahmen beruht, listet [`ANNAHMEN.md`](ANNAHMEN.md).
 Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ heißt: im Editor auf dem PC durchgespielt.
 
+## Weichteile und Fahrzeugfront (23.12.2026 spät, in Unity nachgemessen, Stand cc379ae)
+
+- [x] **Muskeln und Fett der Beine als eigene Masse** (`FleshMass`, `bone_model.json › flesh`): 80 % der Masse am Oberschenkel, 67,5 % am Unterschenkel hängen gedämpft federnd am Knochen, Eigenfrequenz 14,7 und 15,9 Hz (Wakeling 2002). Ein Stoß bremst zuerst nur den Knochen
+- [x] **Stoßfänger und Haubenvorderkante verbeulen nach gemessenen Kennlinien** (Martinez 2007, `vehicle_model.json › crush`). Das war die eigentliche Ursache der 18 kN: Die Haubenkante galt nach 5 cm als starr (Annahme), das Bein schlug durch
+
+| Fall | jetzt | Stand 78343e9 |
+|---|---|---|
+| Fußgänger 25 km/h | kein Beinbruch (Tibia höchstens 208 von 340 Nm) | – |
+| Fußgänger 40 km/h | beide Unterschenkel brechen am Stoßfänger (34 und 39 ms), Femora halten (373–434 von 486 Nm), Knie rechts 24° → Kapsel-Band-Verletzung um 60 % | beide Femora an der Haube, beide Tibiae erst am Boden; Knie 19° |
+| Fußgänger 55 km/h | ebenso, Femur rechts 476 Nm (46 %) | – |
+| Sturz 6 m, Füße voran | Unterschenkel 14 kN, LWS 7,7 kN, Becken 10,8 kN; Wirbel und Rückfüße gebrochen, Femora halten (309 Nm) | Unterschenkel 15–16 kN, LWS 5,2 kN, beide Femora gebrochen |
+| Sturz 3 m, Füße voran | Unterschenkel 6 kN, LWS 4,4 kN; Wirbel und Rückfüße gebrochen | Unterschenkel 9–10 kN |
+| Sturz 1 m, Füße voran | nichts gebrochen (LWS 4,2 kN, Risiko 38 %) | Wirbel gebrochen |
+| Motorrad 48 km/h | rechter Femur und LWS gebrochen | beide Femora und LWS |
+| Schläger 35 m/s gegen das Schienbein | 14 kN, Unterschenkel bricht | 17,9 kN, bricht |
+| PKW frontal, seitlich, Heck | HIC 252 / 123 / 66, kein Bruch | HIC 256 / 122 / 65 |
+
+Passt zu den Versuchen: Leichen, die eine Limousine mit 40 km/h anfuhr, hatten Brüche von Tibia und Fibula und Bandrisse am getroffenen Knie (Kerrigan 2008); von den Beinverletzungen echter Unfälle betreffen 42 % die Tibia und nur 2 % den Femur.
+
+**Offen**
+- [ ] Der linke Unterschenkel bricht bei 40 km/h immer mit: Das Modell steht mit beiden Beinen nebeneinander, die Versuchspersonen standen im Schritt
+- [ ] Weichteile an Rumpf und Armen sitzen weiter starr am Knochen (Becken 11 kN und LWS beim Sturz eher zu hoch); angespannte Muskeln schwingen schneller (bis 50 Hz, nicht abgebildet)
+- [ ] Haube und Scheibe noch mit der alten, am Kopftest abgeglichenen Feder; Kennlinien dafür stehen auch in Martinez 2007. Die Kennlinien enthalten den Schaum der Prüfkörper, die Front ist also eher etwas zu weich
+- [ ] Kopf auf den Boden beim Fußgänger streut weiter (HIC 1100–3000)
+
 ## Knochen geben beim Bruch nach (23.12.2026, in Unity nachgemessen, Stand 78343e9)
 
 Bisher trugen gebrochene Knochen weiter volle Last. Jetzt rechnet die Physik den Bruch mit (`bone_model.json`, `BoneModel.cs`, `BoneShaft.cs`; Modell und Quellen in LITERATUR.md):
@@ -27,8 +52,8 @@ Beim Prüfen gefunden und behoben:
 - [x] Biegung von Femur und Tibia zählte doppelt (im Kontakt und im Skelett) → im Kontakt nur noch für den Arm
 
 **Offen**
-- [ ] **Schnelle Stöße gegen das Bein sind noch zu hart**: Muskeln und Fett hängen starr am Knochen und bremsen im Modell sofort mit. Dadurch 18,8 kN an der Haubenkante und beim Fußgänger 40 km/h vier gebrochene Beinknochen — vermutlich zu viele. Nächster Schritt: Weichteile als eigene, federnd angehängte Masse
-- [ ] Bruch genau bei der mittleren Toleranz, nicht je Person verschieden (ein Sprung aus 1 m auf festen Boden bricht mit 4,5 kN schon einen Wirbel); Alter und Geschlecht ändern nur das Verletzungsrisiko
+- [x] Schnelle Stöße gegen das Bein zu hart (18,8 kN an der Haubenkante, vier gebrochene Beinknochen beim Fußgänger) — behoben, Abschnitt oben
+- [ ] Bruch genau bei der mittleren Toleranz, nicht je Person verschieden; Alter und Geschlecht ändern nur das Verletzungsrisiko
 - [ ] Beugung senkt die Toleranz der Wirbelsäule (Keilbruch), Brustwirbelsäule starr, Arme und Becken brechen nicht in der Physik
 
 ## Durchlauf in Unity am 23.12.2026 (14:45–19:15 Uhr, Stand 41e105b)
@@ -113,7 +138,7 @@ Schockraum, alle Modi der Unfall-Sandbox und die Gewalt-Sandbox mit Messaufträg
 - [~] Sturz: Nach der Hocke schlägt das Gesäß auf (Becken 14–15 kN schon aus 3 m → AIS3+ 97 %). Analyse (16.12.): Die Kurve ist nicht das Problem — senkrechte Beckenbelastung (Präparate im Fallturm) ergibt 50 % AIS3+ schon bei 5,9 kN axial / 6,6 kN resultierend, AIS4 bei 7,5/8,4 kN (Yoganandan 2023); 14 kN wären auch dort fast sicher eine Verletzung. Das Problem ist die Bewegung: Das Ragdoll sinkt kerzengerade in die tiefe Hocke. Energie bei 3 m ≈ 2,2 kJ (+0,4 kJ in der Hocke); die Beine fangen im Modell nur ≈ 1 kJ ab (Kniestrecker 0,75 × 265 Nm, Hüfte bisher mit dem Moment der Beugung, Sprunggelenk starr)
   - [x] Voreinstellung „angespannt“ beim Sturz (Voraktivierung vor dem Aufsetzen, steigt mit der Fallhöhe; 3 m Fall = 0,78 s) — nur offline
   - [x] Landung: Hüfte mit dem Moment der Streckung 214/159 Nm (Harbo 2012 isokinetisch 197/151 Nm, mit dem Verhältnis der Beugung auf isometrisch umgerechnet — Annahme) statt Beugung 167/101 Nm — nur offline. Keine Überhöhung für nachgebende Muskeln: willentlich exzentrisch kaum über isometrisch (Beltman 2004: 270 gegen 252 Nm)
-  - [~] In Unity nachgemessen (23.12.): 6 m Füße voran, angespannt — Unterschenkel 17,8/19,7 kN, LWS 10,9 kN, Becken 13,7 kN, Femur 7,9 kN; 3 m offen
+  - [~] In Unity nachgemessen (23.12.): 6 m Füße voran, angespannt — Unterschenkel 17,8/19,7 kN, LWS 10,9 kN, Becken 13,7 kN, Femur 7,9 kN; neuere Werte und 3 m ganz oben
   - [ ] Offen: ~~Sprunggelenk~~ (18.12. eingebaut, in Unity nachmessen), Abrollen/Wegkippen statt symmetrischer Hocke (reale Landungen sind nie ganz symmetrisch), Arme zum Abstützen; Beckenkurve für senkrechte Last (Yoganandan 2023) als eigene Messgröße statt des Seitenaufprall-Kriteriums (ES-2-Schambein) — ändert die Größenordnung kaum
 - [x] Wundort der Stichverletzungen aus dem Einstich (16.12., nur offline): `WoundSite` bestimmt aus dem Hauteintritt im Anatomiemodell den Zwischenrippenraum (Rippen und Knorpel in der Projektion: vorn/hinten senkrecht, seitlich waagerecht nach innen), „über der n. Rippe“, „über dem Brustbein in Höhe …“, die Orientierungslinie (parasternal, MCL aus der Schlüsselbeinmitte, vordere/mittlere/hintere Axillarlinie 62°/90°/118° — Annahme, Skapularlinie aus dem unteren Skapulawinkel, paravertebral), Bauchregion (Epigastrium, Ober-/Mittel-/Unterbauch, periumbilikal, Flanke, Lendenregion; Subkostalebene an der 10. Rippe, Beckenkamm), Hals (vorn/seitlich/Nacken), Ober-/Unterschenkel (Seite, Drittel) und den getroffenen Lungenlappen. `injuries.json › siteTexts` sagt, welche Textstelle ersetzt wird; der Fall trägt die Ersetzungen, die Sitzung wendet sie auf ihre Datenbank-Kopie an (IDs bleiben). Beispiel: „Stichwunde im 6. Zwischenrippenraum links in der mittleren Axillarlinie“, CT „Stichkanal durch den 6. ICR, Lungenlazeration im Unterlappen“. In Unity prüfen: Befund im Schockraum nach einem Stich in der Gewalt-Sandbox
 - [ ] Gewalt: Messerstich drückt den liegenden Körper mit 3–5 kN in den Boden („Prellmarke Thorax seitlich (Bodenkontakt)“) — Wucht des Wurfs prüfen
@@ -440,7 +465,7 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 **Scheiben, Frakturen, Motorrad — bekannte Grenzen**
 
 - [ ] Scheiben: alle Schwellen sind Annahmen (3 m/s, 3 cm, 25 cm, 75 cm); Würfel kollidieren nicht; Seitenscheibe bricht nicht durch Kopfanprall; gerissene Frontscheibe wird in der Physik nicht weicher
-- [ ] Frakturen: Physik bleibt unverändert (Bein schwingt wie intakt); nur die Haut knickt, Knochen und Muskeln nicht; im Schockraum keine Fehlstellung; Armfrakturen fehlen in der Verletzungsdatenbank
+- [ ] Frakturen: ~~Physik bleibt unverändert, im Schockraum keine Fehlstellung~~ (erledigt); Armfrakturen fehlen in der Verletzungsdatenbank
 - [ ] Motorrad: Nicken auf 75° begrenzt und Umkippen vorgegeben (Annahmen), kein Rollen/Gieren beim Anprall; Gabel-Kennlinie mit Lucernoni 2026 (Volltext) prüfen; im Szenario kein Nicken
 - [x] Hautzeichen am Ragdoll in der Sandbox (in Unity gesehen 23.12.)
 

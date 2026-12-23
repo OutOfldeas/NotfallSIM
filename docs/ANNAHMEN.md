@@ -19,7 +19,7 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
   mit Kraftkriterium.
 - **Seit 23.12. an Versuchen in Unity geprüft**: Hals (Pendelprüfung des Hybrid III), Schulter seitlich (Koh 2001), Kontaktkräfte
   und Gelenkkräfte des Lösers.
-- Die **größten Lücken für die Physik**: Weichteile hängen starr am Knochen (schnelle Stöße zu hart), Steifigkeit der Gelenkanschläge jenseits des
+- Die **größten Lücken für die Physik**: Weichteile an Rumpf und Armen hängen starr am Knochen, Steifigkeit der Gelenkanschläge jenseits des
   Bewegungsumfangs (Schulter, Hüfte, Ellbogen, Lenden- und Brustwirbelsäule), die vordere Brustwand bei stumpfem Anprall und
   die Formparameter vieler Risikokurven.
 
@@ -29,7 +29,8 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 |---|---|---|---|
 | 1 | Weicher Gelenkanschlag jenseits des Bewegungsumfangs: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — seit 23.12. **gemessen** für Knie seitlich (Kajzer 1993), Knie-Überstreckung (J Biomech Eng 2011) und -Drehung (Ahrens 2011, nur Laxität), Sprunggelenk (Funk 2002 mit Axiallast, Parenteau 1998) und Hals (Nightingale 2002/2007, abgestimmt an der Pendelprüfung des Hybrid III); weiter Annahme für Hüfte, Schulter, Ellbogen, Handgelenk, BWS/LWS, Fußdrehung | `RagdollBuilder.StopFrequency_rad_s`, `joint_ranges.json › stops` | hoch (teilweise erledigt) |
 | 1a | Knochenbruch in der Physik (seit 23.12.). **Belegt**: Biegetoleranz (Kerrigan 2004), Durchbiegung des Femurs beim Bruch (Funk 2004), Biegesteifigkeit der Tibia (Kerrigan 2003, zitiert nach Asanuma 2017), Bruchkraft der LWS (Stemper 2018) und des Rückfußes (Yoganandan 2015), Steifigkeit der Wirbelkörper (Stemper 2014) und Restkraft 63 % (18 Wirbel alter Spender). **Annahme**: Weichteilrest nach dem Schaftbruch (20/10 Nm/rad, ab 60° 150/80 Nm/rad), Dämpfung, Entfestigung über 3 mm, höchstens zwei Wirbel je Gelenk, Stauchweg 16 mm als Regel (größte beobachtete Stauchung), Rückfuß 1 kN/mm mit 40 % Restkraft über 25 mm; Biegung bis zum Bruch linear | `bone_model.json` | hoch bei Sturz und Fußgänger |
-| 1b | Die ganze Masse eines Segments sitzt starr am Knochen. In Wirklichkeit folgen Muskeln und Fett verzögert; schnelle Stöße (Haubenkante, Schläger) werden im Modell zu hart, Brüche zu häufig | `RagdollBuilder` | hoch |
+| 1b | Weichteile der Beine als eigene Masse (seit 23.12.). **Belegt**: Eigenfrequenz (Wakeling 2002), Anteil am Unterschenkel (Pain & Challis 2006). **Annahme**: Anteil am Oberschenkel 80 %, Dämpfungsgrad 0,2, größter Weg 5/3 cm (am Menschen 3,2/1,8 cm gemessen), Muskeln entspannt. Rumpf und Arme: ganze Masse weiter starr am Knochen | `bone_model.json › flesh`, `RagdollBuilder` | mittel (Beine), hoch (Rumpf beim Sturz) |
+| 1c | Fahrzeugfront beim Fußgänger: Stoßfänger und Haubenkante **gemessen** (Martinez 2007, mittlere Flotte um 2005, mit dem Schaum der Prüfkörper). Annahme: Entlastung 1500 N/mm, Steifigkeit nach dem letzten Messpunkt 500 N/mm; Haube und Scheibe nur am Kopftest abgeglichen | `vehicle_model.json › pedestrianFront` | hoch |
 | 2 | ~~Trägheit der Segmente aus den Kollidern~~ — seit 23.12. nach de Leva 1996 (Schwerpunkt und Trägheitsradien); offen nur noch Hals (Kollider) und die Lage vorn/hinten der Rumpfschwerpunkte | `segment_inertia.json` | erledigt |
 | 3 | Brustkorb: Aufbau nach Lobdell 1973, Federn und Dämpfung seit 23.12. **an Kent 2004 (≈ 1 m/s) und die Pendelstöße (5–7 m/s) angepasst**. Annahme bleibt: Verlauf außerhalb der Daten (Gurttempo > 46 mm, Stoß > 7,2 m/s), harter Anschlag 12 cm. Brustbeinplatte nur 22 mm vor der starren Thorax-Box → stumpfer Brustanprall zu steif | `ThoraxModel`, `ThoraxDriver`, `RagdollBuilder` | hoch bei stumpfem Anprall, sonst mittel |
 | 4 | Gurt: 50 % der Schultergurtkraft am Brustbein (Kent 2004; Spanne 33–50 %) — belegt seit 23.12.; Gurtband 140 kN/m, Gurtlose 6 cm (Schulter) und 4 cm (Becken), Verlust im Band λ = 0,08 s/m (Form nach Hunt & Crossley 1975, Betrag Annahme), kein Kraftbegrenzer, kein Straffer | `BeltStrap` | mittel |
@@ -172,7 +173,7 @@ Fast alles hier ist **Darstellung** bzw. Wundgeometrie; die Reißschwellen selbs
 | Bereich | Umfang | Wichtigste Annahmen |
 |---|---|---|
 | Verletzungsrisiko (`injury_risk.json`) | 32 Messgrößen mit Annahmen | Formparameter, didaktische Kurven, Anteile (`share`) und Schweregrade je Verletzung; „ein starres Ragdoll misst keine Dummy-Werte“ |
-| Fahrzeuge (`vehicle_model.json`, Gerüst) | 17 | Innenraumsteifigkeiten, Fußraum 150 kN/m auf 25 mm (2 cm Abstand zum Fuß; Schuhe, daher keine Zeichen am Fuß), Motorradtank 120 kN/m auf 10 cm, vorn um 35° geneigt, Fußgängerfront (Schaum 7 cm, 8 cm bis Motorblock), einzelne Fließkräfte des Gerüsts (nur die Summe ist kalibriert), Heckpuls als Halbsinus, Kopfstütze 6 cm, Auffahrer 2·Δv, Helm nur als Faktor 0,6 |
+| Fahrzeuge (`vehicle_model.json`, Gerüst) | 17 | Innenraumsteifigkeiten, Fußraum 150 kN/m auf 25 mm (2 cm Abstand zum Fuß; Schuhe, daher keine Zeichen am Fuß), Motorradtank 120 kN/m auf 10 cm, vorn um 35° geneigt, Haube 8 cm bis Motorblock, einzelne Fließkräfte des Gerüsts (nur die Summe ist kalibriert), Heckpuls als Halbsinus, Kopfstütze 6 cm, Auffahrer 2·Δv, Helm nur als Faktor 0,6 |
 | Gegenstände (`objects.json`) | 9 | Wurf- und Schlaggeschwindigkeiten, wirksame Massen |
 | Mechanismen (`mechanisms.json`) | 10 | Verletzungswahrscheinlichkeiten der Zufallsfälle, Faktor präklinischer Blutverlust |
 | Verletzungen (`injuries.json`) | 36 Hinweise in Verletzungen | Blutungskinetik (`baseRate`, `maxTotalLoss`) geschätzt; 128 Zeitziele der Bewertung „didaktisch“ |
@@ -185,7 +186,7 @@ Fast alles hier ist **Darstellung** bzw. Wundgeometrie; die Reißschwellen selbs
 1. ~~Trägheit der Segmente nach de Leva~~ — erledigt 23.12.
 2. **Anschlagsteifigkeit**: Knie (seitlich, Überstreckung, Drehung), Sprunggelenk (mit Axiallast) und Hals erledigt 23.12.; offen Ellbogen, Schulter,
    Hüfte, BWS/LWS — oder die Bänder als Kräfte wirken lassen und den Anschlag entschärfen.
-   ~~Nachgeben längs und Knochen, die nach dem Bruch weiter tragen~~ — erledigt 23.12. Neu: **Weichteile als eigene, federnd angehängte Masse** (Nr. 1b).
+   ~~Nachgeben längs und Knochen, die nach dem Bruch weiter tragen~~ — erledigt 23.12. ~~Weichteile als eigene, federnd angehängte Masse~~ — für die Beine erledigt 23.12., offen Rumpf und Arme (Nr. 1b).
 3. **Brustkorb**: Kennlinie, Gurtanteil und Risikokurve erledigt 23.12.; offen vordere Brustwand als eigener Kollider (stumpfer Anprall) und Kroell 1974 bei hoher Geschwindigkeit.
 4. **Risikokurven** mit Originalparametern (NCAP 2008 Anhang C, Eppinger 1999).
 5. Sprunggelenkachse nach Inman (durch die Malleolenspitzen) und Drehzentren der Wirbelsäule aus Bildgebungsstudien.

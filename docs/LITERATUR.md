@@ -552,7 +552,7 @@ wirksamen Masse. Die Steifigkeit des Gegenstands liegt in Reihe (Faust 100 kN/m)
 
 **Ein Gesetz für alles (seit 23.12.2026, `ImpactModel.Contact`).** Gewebe, Fett und Gegenstand liegen in Reihe und tragen dieselbe
 Kraft; das Gewebe bestimmt den Verlust (Restitution). Unter einer schmalen Fläche — Stoßfänger, Kante, Schläger, Hammer — biegt sich
-der getroffene Röhrenknochen, flächig aufliegend bleibt er steif (1000 N/mm, **Annahme**). Der Weg, nach dem die Weichteile
+der getroffene Röhrenknochen (Femur und Tibia im Skelett, `bone_model.json`; Arm im Kontakt), flächig aufliegend bleibt er steif (1000 N/mm, **Annahme**). Der Weg, nach dem die Weichteile
 zusammengedrückt sind (Oberschenkel 25 mm, Unterschenkel 20 mm), ist eine **Annahme**. Vorher galten die Knochenwerte als Sekante;
 4 cm Eindrückung am Becken ergaben so 40 kN. Berühren sich zwei Körperteile, liegen beide Gewebe in Reihe. Je Paar trägt ein Punkt
 mit der Resultierenden, weil PhysX vier Paare gemeinsam löst und die Kraftgrenze sonst bis zu vierfach wirkt (`kontaktprobe`).
@@ -645,8 +645,20 @@ Frauen (Duma 2006), beide zitiert nach [160]. Einzelne Wirbelkörper tragen 8–
 **Verletzung.** Bricht ein Knochen in der Rechnung, ist die Verletzung sicher (`….Bruch`). Sonst Φ((M/M₅₀ − 1)/0,2) beim Schaft und die Weibull-Kurven
 der Axialkraft. Am rechten Unterschenkel sind 25 % der Brüche offen (**Annahme**).
 
-**Grenzen.** Muskeln und Fett sitzen starr am Knochen; bei schnellen Stößen bremst im Modell sofort die ganze Masse, Kräfte und Bruchhäufigkeit sind
-dann zu hoch. Beugung der Wirbelsäule senkt die Toleranz nicht. Arme, Becken und Brustwirbelsäule brechen nicht in der Physik.
+**Weichteile (`flesh`, `FleshMass`).** Muskeln, Fett und Haut hängen als eigene Masse gedämpft federnd am Knochen: je Knochenteil zwei Massenpunkte im
+Abstand des Trägheitsradius, zusammen mit dem Knochen Masse, Schwerpunkt und Trägheit wie nach de Leva. Kraft k·x/(1 − (x/x_max)²), k = m(2πf)².
+
+| Größe | Oberschenkel | Unterschenkel | Quelle |
+|---|---|---|---|
+| Eigenfrequenz f | 14,7 Hz (Quadrizeps) | 15,9 Hz (Triceps surae) | Wakeling 2002 [161]; angespannt bis 50 Hz (nicht abgebildet) |
+| Anteil an der Masse | 80 % (**Annahme**) | 67,5 % | Pain & Challis 2006 [162]; Weichteile insgesamt 90 % bzw. 78 % (Clarys 1986, zitiert nach [163]) |
+| Dämpfungsgrad | 0,2 | 0,2 | **Annahme**, Größenordnung aus einem Sprungmodell (4,5 kN/m, 40,5 Ns/m) [164] |
+| größter Weg x_max | 5 cm | 3 cm | **Annahme**; am Menschen 3,2 und 1,8 cm gemessen (Pain & Challis) |
+
+Mit Weichteilmassen sinken Gelenkkräfte beim Landen um bis zu knapp 50 % (Pain & Challis 2006); im Modell beim Sturz aus 3 m am Unterschenkel um rund 35 %.
+Nur im Unfall bei feinen Rechenschritten eigenständig, sonst sitzt die Masse wieder am Körper (Impuls und Drehimpuls bleiben erhalten).
+
+**Grenzen.** An Rumpf und Armen sitzen die Weichteile weiter starr am Knochen. Beugung der Wirbelsäule senkt die Toleranz nicht. Arme, Becken und Brustwirbelsäule brechen nicht in der Physik.
 
 Geprüft (Tests): Stauchgesetz (Höchst- und Restkraft, Entlastung, Energie, Zeitschritt), Durchbiegung beim Bruch, Teilung der Massen, Verknüpfung mit den
 Verletzungen. In Unity: Stürze, Fußgänger, Motorrad, Schläger, Insassen (Werte in [ROADMAP.md](ROADMAP.md)).
@@ -770,16 +782,24 @@ höchstens 25 cm, das Lenkrad um 60 % davon (alles **Annahme**: grobe Form, wie 
 beschrieben wird; keine Kennlinie eines bestimmten Fahrzeugs). Die Spitzenverzögerung des Halbsinus (25 g bei 56 km/h)
 liegt unter gemessenen Pulsen (oft 30–40 g).
 
-**Fußgängerfront.** Mit nachgiebigem Kontakt sind Stoßfänger, Haubenvorderkante, Motorhaube und Windschutzscheibe
+**Haube und Scheibe.** Mit nachgiebigem Kontakt sind Stoßfänger, Haubenvorderkante, Motorhaube und Windschutzscheibe
 Gegenstände mit eigener Steifigkeit in Reihe zum Körper und einem Federweg bis zum starren Anschlag (Motorblock,
 Querträger). Motorhaube 60 N/mm mit 8 cm Federweg ist so kalibriert, dass ein Kopf (4,5 kg, 40 km/h, wie im
 Euro-NCAP-Kopftest) HIC ca. 1250 ergibt (übliche Haubenmitte, **kalibriert**); die Scheibe (14 N/mm, 20 cm) ergibt HIC
-ca. 270 — Stammen [124] rekonstruiert einen Scheibenaufprall mit HIC 257. Stoßfänger (80 N/mm, 7 cm) und Haubenkante
-(150 N/mm, 5 cm) sind **Annahmen**. Test: `VehicleModelChecks`.
+ca. 270 — Stammen [124] rekonstruiert einen Scheibenaufprall mit HIC 257. Stoßfänger und Haubenkante folgen gemessenen Kennlinien (nächster Absatz). Test: `VehicleModelChecks`.
 
 **Grenzen.** Keine Verformung der Fahrzeugstruktur im Physikmodell selbst (die Teile bewegen sich als Ganzes), kein
 Rückfedern, kein Einfluss des Insassen auf den Puls. Kalibrierfaktoren aus `calibration.json` nach dem ersten Test in
 Unity neu prüfen.
+
+**Fußgängerfront.** Stoßfänger und Haubenvorderkante folgen gemessenen Kraft-Weg-Kennlinien aus Euro-NCAP-Prüfungen (Martinez 2007 [165], mittlere
+Gruppe „gelb“): Stoßfänger 5,8 kN bei 22 mm, 14,7 kN bei 44 mm, 19 kN bei 70 mm; Haubenkante 3,0 kN bei 38 mm, 5,4 kN bei 70 mm, rund 5,9 kN bis 15 cm.
+Die Beule bleibt (Entlastung 1500 N/mm, **Annahme**). Vergleich: generische PKW-Front, Haubenkante 4,0 kN bei 71 mm (Pipkorn 2014 [166]).
+Vorher war die Haubenkante eine Feder mit 150 N/mm und nach 5 cm starr (Annahme) — daher 18 kN am Oberschenkel.
+
+Vergleich der Verletzungen bei 40 km/h: Leichenversuche mit einer Limousine ergaben Brüche von Tibia und Fibula und Bandverletzungen des getroffenen Knies
+(Kerrigan 2008 [167]); unter den Beinverletzungen echter Unfälle sind 42 % Tibiabrüche, 18 % Knieverletzungen und 2 % Femurbrüche [168]. Das Modell bricht
+beide Unterschenkel, das rechte Knie knickt um 24°, die Femora halten.
 
 ## Frei gestellte Unfälle (`TrafficSim`, `traffic_scenarios.json`)
 
@@ -905,8 +925,8 @@ Stoß (Stoßstange gegen Unterschenkel). Bruchstelle: Schaftmitte (Femur 50 %, U
 Achsenknick 18° (Femur), 22° (Unterschenkel), 28° (offen), aufgebaut in 15 ms. Alles **Annahmen** (Darstellung).
 
 **Wie.** Die Haut bekommt an der Bruchstelle einen zusätzlichen Knochen (±3 cm weicher Übergang); Segmente distal davon
-zeichnet sie über Anzeige-Kopien, die der Physik folgen und mitgedreht werden. Die Physik selbst bleibt unverändert: Das
-Ragdoll bewegt sich nach dem Bruch wie mit intaktem Knochen weiter (Grenze). Test: `FractureChecks`.
+zeichnet sie über Anzeige-Kopien, die der Physik folgen und mitgedreht werden. Bei nur gewürfelten Brüchen bewegt
+sich das Ragdoll wie mit intaktem Knochen weiter (Grenze). Test: `FractureChecks`.
 
 ## Verformbares Fahrzeug aus Punkten und Balken (`SoftBody.cs`, Prototyp)
 
@@ -1149,3 +1169,11 @@ Angaben ohne Link (4, 8, 9, 23, 24, 25, 27, 29, 35) sind aus Referenzlisten übe
 158. Druckversuche an 18 Brust- und Lendenwirbeln (Spender 65–78 Jahre), heil und nach dem Bruch. [PMC9190195](https://pmc.ncbi.nlm.nih.gov/articles/PMC9190195/)
 159. Stemper BD, Storvik SG, Yoganandan N, et al. A new PMHS model for lumbar spine injuries during vertical acceleration. *J Biomech Eng*. 2011. [Datenbank](https://wbldb.lievers.net/10055481.html)
 160. Failure Tolerance of the Human Lumbar Spine in Combined Compression and Flexion Loading. arXiv:2105.11962; 2021. [PDF](https://arxiv.org/pdf/2105.11962v1)
+161. Wakeling JM, Nigg BM, Rozitis AI. Muscle activity damps the soft tissue resonance that occurs in response to pulsed and continuous vibrations. *J Appl Physiol*. 2002;93(3):1093–1103. [ResearchGate](https://www.researchgate.net/publication/11202975_Muscle_activity_damps_the_soft_tissue_resonance_that_occurs_in_response_to_pulsed_and_continuous_vibrations)
+162. Pain MTG, Challis JH. The influence of soft tissue movement on ground reaction forces, joint torques and joint reaction forces in drop landings. *J Biomech*. 2006. [ResearchGate](https://www.researchgate.net/publication/7495761_The_influence_of_soft_tissue_movement_on_ground_reaction_forces_joint_torques_and_joint_reaction_forces_in_drop_landings) (Anteil 67,5 % aus einer zitierenden Arbeit)
+163. Stiffness of a wobbling mass models analysed by a smooth orthogonal decomposition of the skin movement relative to the underlying bone. *J Biomech*. 2017. [HAL](https://hal.science/hal-01635773v1/document) (nur Auszug gelesen)
+164. Parameter identification of a wobbling mass model by means of drop jumps. ISBS. [PDF](https://ojs.ub.uni-konstanz.de/cpa/article/download/2280/2133) (nur Auszug gelesen)
+165. Martinez L, Guerra LJ, Ferichola G, Garcia A, Yang J. Stiffness corridors of the European fleet for pedestrian simulation. 20th ESV Conference 2007, Paper 07-0267. [PDF](https://www-nrd.nhtsa.dot.gov/pdf/ESV/Proceedings/20/07-0267-W.pdf)
+166. Pipkorn B, Forsberg C, Takahashi Y, et al. Development and Component Validation of a Generic Vehicle Front Buck for Pedestrian Impact Evaluation. IRCOBI 2014, IRC-14-82. [PDF](https://www.ircobi.org/wordpress/downloads/irc14/pdf_files/82.pdf)
+167. Kerrigan J, et al. A new detailed multi-body model of the pedestrian lower extremity. 2008 (Tabelle 5: Beinverletzungen aus sieben Versuchen mit 40 km/h; nur Auszug gelesen)
+168. Development of a Biofidelic ‘Legform’ Impact Test Device. Cal Poly. [PDF](https://digitalcommons.calpoly.edu/cgi/viewcontent.cgi?article=1090&context=meng_fac) (nur Auszug gelesen)
