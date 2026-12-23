@@ -425,7 +425,7 @@ namespace NotfallSIM.EditorTools
                 var v = bodies.Select(b => b.linearVelocity.y).ToArray();
                 for (int i = 1; i <= show[show.Length - 1]; i++)
                 {
-                    ps.Simulate(dt);
+                    Crash.SoftContact.BeforeStep(dt); ps.Simulate(dt);
                     foreach (int k in group)
                     {
                         float f = (bodies[k].linearVelocity.y - v[k]) / dt * bodies[k].mass; v[k] = bodies[k].linearVelocity.y; sensors[k].Step(dt);

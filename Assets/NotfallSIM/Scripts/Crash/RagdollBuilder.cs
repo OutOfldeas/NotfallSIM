@@ -669,9 +669,9 @@ namespace NotfallSIM.Crash
             // Kontakt zwischen Oberarm und Brustkorb erst mit SoftContact, bis dahin abgeschaltet
             foreach (var (a, b) in ColliderPairs(j)) Physics.IgnoreCollision(a, b);
             j.enableCollision = true;
-            j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Limited;
-            j.linearLimit = new SoftJointLimit { limit = 0 };
-            j.linearLimitSpring = new SoftJointLimitSpring { spring = ShoulderStiffness_N_m, damper = ShoulderDamping_Ns_m };
+            // Antrieb statt weicher Grenze: Eine Grenze von 0 behandelt Unity als gesperrt, die Schulter gab nicht nach (gemessen)
+            j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Free;
+            j.xDrive = j.yDrive = j.zDrive = new JointDrive { positionSpring = ShoulderStiffness_N_m, positionDamper = ShoulderDamping_Ns_m, maximumForce = float.MaxValue };
         }
 
         static JointRangeFile _ranges;

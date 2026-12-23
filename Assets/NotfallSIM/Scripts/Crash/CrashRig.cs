@@ -785,7 +785,7 @@ namespace NotfallSIM.Crash
                             }
                         Ragdoll.Passive?.Apply();   // passive Gelenkmomente (nur freie Körper, z. B. im Fall)
                         Ragdoll.Chest?.Apply(da);
-                        SoftContact.StepDt = da;
+                        SoftContact.BeforeStep(da);
                         Physics.Simulate(da);
                         if (ta - lastFrame >= recordInterval_s - 1e-6f) { RecordFrame(ta); lastFrame = ta; }
                         arrived = k >= aSteps || (approach.Fall && Ragdoll.Pelvis.position.y <= approach.FallReleaseY);
@@ -826,7 +826,7 @@ namespace NotfallSIM.Crash
                     if (Shoulder != null) ShoulderBeltImpulse_Ns += Shoulder.Force_N * dt;
                     if (Lap != null) LapBeltImpulse_Ns += Lap.Force_N * dt;
                     gauges.Step();
-                    SoftContact.StepDt = dt;
+                    SoftContact.BeforeStep(dt);
                     Physics.Simulate(dt);
                     if (DebugTrace != null)
                     {

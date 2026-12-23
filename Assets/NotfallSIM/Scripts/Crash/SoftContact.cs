@@ -56,6 +56,39 @@ namespace NotfallSIM.Crash
         }
 
         /// <summary>
+        /// Lage der Körper vor dem Rechenschritt, vom Hauptthread gemerkt (<see cref="BeforeStep"/>). Im Kontaktpaar steht die Lage der Form
+        /// (Kapselmitte, Längsachse nach x gedreht), die Geschwindigkeit aber gilt am Schwerpunkt des Körpers — in Unity gemessen (Testlauf
+        /// „lageprobe“, 23.12.2026). Vorher galt die Form als Bezug: Schließgeschwindigkeiten drehender Körper waren falsch (Motorradtank
+        /// 0,5 m vom Schwerpunkt), quer liegende Schläger zählten als Stoß mit dem Ende, Schnitte an Armen und Beinen saßen verdreht.
+        /// </summary>
+        class BodyFrame { public Rigidbody Body; public Vector3 Com, Pos; public Quaternion Rot; }
+        class Frame { public BodyFrame Of; public Quaternion Local; }
+        static readonly List<BodyFrame> BodyFrames = new List<BodyFrame>();
+        static readonly Dictionary<EntityId, Frame> Frames = new Dictionary<EntityId, Frame>();
+
+        static void AddFrame(Collider c)
+        {
+            var id = c.GetEntityId();
+            if (Frames.ContainsKey(id)) return;
+            var rb = c.attachedRigidbody; BodyFrame of = null;
+            if (rb != null) foreach (var b in BodyFrames) if (ReferenceEquals(b.Body, rb)) of = b;
+            if (of == null)
+            {
+                of = new BodyFrame { Body = rb, Pos = c.transform.position, Rot = c.transform.rotation, Com = c.transform.position };
+                if (rb != null) { of.Com = rb.worldCenterOfMass; of.Pos = rb.position; of.Rot = rb.rotation; BodyFrames.Add(of); }
+            }
+            Frames[id] = new Frame { Of = of, Local = Quaternion.Inverse(of.Rot) * c.transform.rotation };
+        }
+
+        /// <summary>Vor jedem Physics.Simulate: Schrittweite und Lage aller beteiligten Körper merken (Hauptthread).</summary>
+        public static void BeforeStep(float dt)
+        {
+            StepDt = dt;
+            foreach (var b in BodyFrames)
+                if (b.Body != null) { b.Com = b.Body.worldCenterOfMass; b.Pos = b.Body.position; b.Rot = b.Body.rotation; }
+        }
+
+        /// <summary>
         /// Gelenknachbarn, die aneinander anliegen (Oberarm am Brustkorb): Im Umkreis des Gelenks trägt das Gelenk, weiter weg der Kontakt.
         /// Ohne diesen Kontakt schob die Tür den Arm widerstandslos in den Brustkorb, bis der Gelenkanschlag 31 kN auf einmal übertrug
         /// (Seitenaufprall, 23.12.2026). Was sich in der Ausgangshaltung schon überlappt (die Kollider sind grob), zählt nicht als
@@ -65,7 +98,7 @@ namespace NotfallSIM.Crash
         {
             public Collider Arm, Trunk;
             public EntityId ArmId;
-            public Vector3 Joint;        // Gelenkpunkt, relativ zum Oberarm (m)
+            public Vector3 Joint;        // Gelenkpunkt im Oberarm (Lage des Rigidbody)
             public float Radius_m, Rest_m = -1;
 
             /// <summary>Abstand des Punkts i ohne die Anfangsüberlappung; im Umkreis des Gelenks „weit weg“.</summary>
@@ -100,7 +133,7 @@ namespace NotfallSIM.Crash
         static readonly Dictionary<PairId, CutTrack> Cuts = new Dictionary<PairId, CutTrack>();   // Zugriff nur unter lock(Cuts)
         public static readonly ConcurrentQueue<PenetrationRequest> PenetrationRequests = new ConcurrentQueue<PenetrationRequest>();
 
-        /// <summary>Physikschritt (s), vor jedem Physics.Simulate bzw. beim Wechsel der festen Schrittweite setzen.</summary>
+        /// <summary>Physikschritt (s), siehe <see cref="BeforeStep"/>.</summary>
         public static volatile float StepDt = 0.02f;
         public static bool Enabled = true;
         /// <summary>Angestrebte Trenngeschwindigkeit im Kontakt (m/s): nur so groß, dass die Kraftgrenze immer erreicht wird.</summary>
@@ -132,7 +165,7 @@ namespace NotfallSIM.Crash
         public static void Clear()
         {
             foreach (var n in Neighbours.Values) if (n.Arm != null && n.Trunk != null) Physics.IgnoreCollision(n.Arm, n.Trunk, true);   // starr sprengte es die Schulter
-            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear(); Impact.Clear(); Neighbours.Clear();
+            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear(); Impact.Clear(); Neighbours.Clear(); Frames.Clear(); BodyFrames.Clear();
             lock (Cuts) Cuts.Clear();
             while (PenetrationRequests.TryDequeue(out _)) { }
         }
@@ -142,6 +175,7 @@ namespace NotfallSIM.Crash
             if (c == null || region == null) return;
             Hook();
             c.hasModifiableContacts = true;
+            AddFrame(c);
             Bodies[c.GetEntityId()] = new BodyInfo { Region = region, Collider = c, Sensor = sensor, Fat_m = fat_m, FatExtra_m = fatExtra_m };
         }
 
@@ -151,8 +185,8 @@ namespace NotfallSIM.Crash
             if (arm == null || trunk == null || arm.attachedRigidbody == null) return;
             EntityId a = arm.GetEntityId(), t = trunk.GetEntityId();
             if (!Bodies.ContainsKey(a) || !Bodies.ContainsKey(t)) return;
-            var tr = arm.attachedRigidbody.transform;
-            var n = new Neighbour { Arm = arm, Trunk = trunk, ArmId = a, Joint = Quaternion.Inverse(tr.rotation) * (joint - tr.position), Radius_m = radius_m };
+            var of = Frames[a].Of;
+            var n = new Neighbour { Arm = arm, Trunk = trunk, ArmId = a, Joint = Quaternion.Inverse(of.Rot) * (joint - of.Pos), Radius_m = radius_m };
             Neighbours[PairKey(a, t)] = n; Neighbours[PairKey(t, a)] = n;
             Physics.IgnoreCollision(arm, trunk, false);
         }
@@ -165,6 +199,7 @@ namespace NotfallSIM.Crash
             if (c == null || def == null) return;
             Hook();
             c.hasModifiableContacts = true;
+            AddFrame(c);
             Objects[c.GetEntityId()] = new ObjectInfo
             {
                 Def = def, Collider = c, Body = body, SkinForce_N = skinForce_N,
@@ -184,7 +219,7 @@ namespace NotfallSIM.Crash
         public static void WatchAll(IEnumerable<Collider> cols)
         {
             Hook();
-            foreach (var c in cols) if (c != null && !c.isTrigger) c.hasModifiableContacts = true;
+            foreach (var c in cols) if (c != null && !c.isTrigger) { c.hasModifiableContacts = true; AddFrame(c); }
         }
 
         /// <summary>Nur den tiefsten Punkt behalten (Paare ohne Körperteil, z. B. Motorrad auf der Fahrbahn): starr, ohne Grenze.</summary>
@@ -277,10 +312,12 @@ namespace NotfallSIM.Crash
 
                 Vector3 vB = bodyFirst ? pair.bodyVelocity : pair.otherBodyVelocity, wB = bodyFirst ? pair.bodyAngularVelocity : pair.otherBodyAngularVelocity;
                 Vector3 vO = bodyFirst ? pair.otherBodyVelocity : pair.bodyVelocity, wO = bodyFirst ? pair.otherBodyAngularVelocity : pair.bodyAngularVelocity;
-                Vector3 pB = bodyFirst ? pair.position : pair.otherPosition, pO = bodyFirst ? pair.otherPosition : pair.position;
+                Frames.TryGetValue(bodyId, out var fB); Frames.TryGetValue(otherId, out var fO);
+                // Bezugspunkte der Geschwindigkeiten: Schwerpunkte (feste Kollider ruhen, da ist der Punkt egal)
+                Vector3 pB = fB != null ? fB.Of.Com : bodyFirst ? pair.position : pair.otherPosition, pO = fO != null ? fO.Of.Com : bodyFirst ? pair.otherPosition : pair.position;
 
                 var region = body.Region;
-                Quaternion rotObj = bodyFirst ? pair.otherRotation : pair.rotation;
+                Quaternion rotObj = fO != null ? fO.Of.Rot * fO.Local : bodyFirst ? pair.otherRotation : pair.rotation;
                 Quaternion invObj = Quaternion.Inverse(rotObj);
                 var key = PairKey(bodyId, otherId);
                 double kObj = obj != null ? obj.Stiffness_N_m : 0, mObj = obj != null ? obj.Mass_kg : 0;
@@ -288,7 +325,8 @@ namespace NotfallSIM.Crash
                 Neighbour near = null; Vector3 joint = Vector3.zero;
                 if (tissuePair && Neighbours.TryGetValue(key, out near))
                 {
-                    joint = bodyId.Equals(near.ArmId) ? pB + (bodyFirst ? pair.rotation : pair.otherRotation) * near.Joint : pO + rotObj * near.Joint;
+                    var arm = (bodyId.Equals(near.ArmId) ? fB : fO).Of;
+                    joint = arm.Pos + arm.Rot * near.Joint;
                     near.Relax(pair, joint);
                 }
                 float maxDelta = 0, mateDelta = 0;
@@ -361,8 +399,7 @@ namespace NotfallSIM.Crash
                         {
                             lock (Cuts)
                             {
-                                Quaternion rotB = bodyFirst ? pair.rotation : pair.otherRotation;
-                                Vector3 local = Quaternion.Inverse(rotB) * (point - pB);   // Körper bewegt sich weiter: im Segment merken
+                                Vector3 local = Quaternion.Inverse(fB.Of.Rot) * (point - fB.Of.Pos);   // Körper bewegt sich weiter: im Segment merken
                                 if (!Cuts.TryGetValue(key, out var ct)) Cuts[key] = ct = new CutTrack { BodyCollider = bodyId, ObjectCollider = otherId, Start = local };
                                 ct.Length_m += slide * dt / carriers;
                                 ct.PeakLoad_N = System.Math.Max(ct.PeakLoad_N, f);

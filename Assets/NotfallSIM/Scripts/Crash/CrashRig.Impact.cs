@@ -263,7 +263,7 @@ namespace NotfallSIM.Crash
                     bool fine = t < fineUntil;
                     float dt = fine ? crashStep_s : impactCoarseStep_s;
                     if (fine) record.FineSteps++; else record.CoarseSteps++;
-                    SoftContact.StepDt = dt;
+                    SoftContact.BeforeStep(dt);
                     _simTime = t;
                     perStep?.Invoke(t, dt);
                     if (head != null) { var hv = CrashPhysics.Velocity(head); hT.Add(t); hX.Add(hv.x); hY.Add(hv.y); hZ.Add(hv.z); }

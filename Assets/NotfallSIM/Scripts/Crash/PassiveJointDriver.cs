@@ -80,7 +80,7 @@ namespace NotfallSIM.Crash
             {
                 var j = _joints[i];
                 if (j.Child.isKinematic && j.Parent.isKinematic) continue;
-                if (j.Joint.xMotion == ConfigurableJointMotion.Limited) ShoulderStop(j);
+                if (j.Joint.xMotion == ConfigurableJointMotion.Free) ShoulderStop(j);
                 var r = j.Rest;
                 double mFlex = _moments[i].Flex - _restMoments[i].Flex, mAbd = _moments[i].Abd - _restMoments[i].Abd, mRot = _moments[i].Rot - _restMoments[i].Rot;
                 var tr = j.Child.transform;

@@ -553,7 +553,7 @@ namespace NotfallSIM.Crash
                         if (h.Lap != null) h.LapBeltImpulse_Ns += h.Lap.Force_N * dt;
                         h.Gauges.Step();
                     }
-                    SoftContact.StepDt = dt;
+                    SoftContact.BeforeStep(dt);
                     Physics.Simulate(dt);
                     t += dt;
                     if (fine) fineDone++;
