@@ -22,6 +22,9 @@ namespace NotfallSIM.Crash
         /// <summary>Anschlagsteifigkeit je Seite (gemessen oder Standard) und die Werte in Unity.</summary>
         [System.NonSerialized] public JointStopSet Stops;
 
+        /// <summary>Passives Moment (PassiveJointDriver) auf das Kindsegment im letzten Schritt (Nm, Welt) — für die Halsmessdose.</summary>
+        [System.NonSerialized] public Vector3 PassiveMoment;
+
         /// <summary>Anatomische Stellung aus den Winkeln gegenüber der Bezugslage (JointStops.Components).</summary>
         public JointAngles Anatomical(double twist, double swingY, double swingZ) =>
             JointRange.Anatomical(Range, RestAngles, twist, swingY, swingZ, JointRange.AbdSign(Range, Side), Invert);

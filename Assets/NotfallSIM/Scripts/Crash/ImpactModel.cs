@@ -488,6 +488,28 @@ namespace NotfallSIM.Crash
             return Math.Max(0, kSeries * Math.Max(0, delta_m) + c * closing_m_s);
         }
 
+        /// <summary>
+        /// Körperteil auf Körperteil: beide Gewebe liegen in Reihe, die Kraft ist auf beiden Seiten gleich. Gesucht ist die Aufteilung
+        /// der Eindrückung (und der Schließgeschwindigkeit), bei der das stimmt; das weichere Teil gibt entsprechend mehr nach.
+        /// Vorher nahm jede Seite die Hälfte und es zählte nur die Steifigkeit des zuerst gefundenen Teils: Kopf auf Schulter war so hart
+        /// wie Schädel auf Schädel (12 kN und 227 g beim Fußgänger, in Unity gemessen).
+        /// </summary>
+        public static double ForcePair(ImpactModelFile m, RegionContact a, double fatA_m, RegionContact b, double fatB_m,
+                                       double delta_m, double closing_m_s, double area_cm2, out double tissueA_m, out double tissueB_m)
+        {
+            double lo = 0, hi = 1, fa = 0, fb = 0;
+            tissueA_m = tissueB_m = 0;
+            if (delta_m <= 0 && closing_m_s <= 0) return 0;
+            for (int i = 0; i < 16; i++)
+            {
+                double s = 0.5 * (lo + hi);
+                fa = Force(m, a, s * delta_m, s * closing_m_s, area_cm2, 0, b.effectiveMass_kg, fatA_m, out tissueA_m);
+                fb = Force(m, b, (1 - s) * delta_m, (1 - s) * closing_m_s, area_cm2, 0, a.effectiveMass_kg, fatB_m, out tissueB_m);
+                if (fa < fb) lo = s; else hi = s;
+            }
+            return 0.5 * (fa + fb);
+        }
+
         public static double BoneThickness(PenetrationRegion rule) => rule != null && rule.boneThickness_m > 0 ? rule.boneThickness_m : 0.01;
         public static string BoneTissue(PenetrationRegion rule) => rule != null && !string.IsNullOrEmpty(rule.boneTissue) ? rule.boneTissue : "knochen";
 

@@ -44,7 +44,7 @@ namespace NotfallSIM.Crash
         public int Index;
         public Rigidbody Root;
         public readonly List<MovingPart> Parts = new List<MovingPart>();
-        public readonly List<Action<float>> Airbags = new List<Action<float>>();
+        public readonly List<AirbagUnit> Airbags = new List<AirbagUnit>();
         public float AirbagAt = float.PositiveInfinity;
     }
 
@@ -196,7 +196,7 @@ namespace NotfallSIM.Crash
             float engineFrom = dashZ + 0.1f;
 
             // Innenraum (Kollider)
-            Part(tr, "Boden", new Vector3(0, floorY - 0.025f, (zFront + zRear) / 2), new Vector3(W - 0.2f, 0.05f, 2.4f), dark);
+            Part(tr, "Fußraum Boden", new Vector3(0, floorY - 0.025f, (zFront + zRear) / 2), new Vector3(W - 0.2f, 0.05f, 2.4f), dark);
             Part(tr, "Dach", new Vector3(0, hipY + 1.0f, zFront - 0.3f), new Vector3(W - 0.1f, 0.05f, 2.0f), color, visible: false);
             var shield = Part(tr, "Windschutzscheibe", new Vector3(0, hipY + 0.82f, zFront + 0.62f), new Vector3(W - 0.3f, 0.04f, 0.9f), Color.clear, visible: false, tiltX: -55);
             Part(tr, "Mittelkonsole", new Vector3(0, hipY - 0.05f, zFront + 0.2f), new Vector3(0.12f, 0.3f, 0.8f), dark, visible: false);
@@ -227,18 +227,23 @@ namespace NotfallSIM.Crash
                 Part(door.transform, dd.name, new Vector3(dd.x, doorY, dd.z), new Vector3(0.06f, 0.9f, dd.len), color, visible: false);   // Delle zeigt das Modell
             }
 
-            // Sitze und Insassen
+            // Sitze: alle vier, auch die leeren (hinter einem leeren Beifahrersitz trifft der hintere Insasse dessen Lehne)
+            for (int seat = 0; seat < 4; seat++)
+            {
+                bool front = seat < 2;
+                float sx = (seat % 2 == 0 ? -1 : 1) * (front ? 0.37f : 0.38f), sz = front ? zFront : zRear, backZ = sz - 0.08f * H - 0.06f;
+                Part(tr, "Sitzpolster", new Vector3(sx, seatTop - 0.06f, sz - 0.02f), new Vector3(0.5f, 0.12f, 0.52f), dark, counts: false);
+                Part(tr, front ? "Lehne" : "Rückbank", new Vector3(sx, hipY + 0.3f, backZ), new Vector3(0.5f, 0.75f, 0.1f), dark, counts: false);
+                if (front) Part(tr, "Lehne Rückseite", new Vector3(sx, hipY + 0.3f, backZ - 0.07f), new Vector3(0.5f, 0.75f, 0.04f), dark);   // Anprall der hinteren Insassen
+            }
+
+            // Insassen
             var occupants = b.Def.occupants ?? new TrafficOccupant[0];
             foreach (var o in occupants)
             {
                 bool front = o.seat == "fahrer" || o.seat == "beifahrer";
                 float sx = (o.seat == "fahrer" || o.seat == "hinten_links" ? -1 : 1) * (front ? 0.37f : 0.38f);
                 float sz = front ? zFront : zRear;
-                Part(tr, "Sitzpolster", new Vector3(sx, seatTop - 0.06f, sz - 0.02f), new Vector3(0.5f, 0.12f, 0.52f), dark, counts: false);
-                float backZ = sz - 0.08f * H - 0.06f;
-                Part(tr, "Lehne", new Vector3(sx, hipY + 0.3f, backZ), new Vector3(0.5f, 0.75f, 0.1f), dark, counts: false);
-                if (front) Part(tr, "Lehne Rückseite", new Vector3(sx, hipY + 0.3f, backZ - 0.07f), new Vector3(0.5f, 0.75f, 0.04f), dark);   // Anprall der hinteren Insassen
-                else Part(tr, "Rückbank", new Vector3(sx, hipY + 0.3f, backZ), new Vector3(0.5f, 0.75f, 0.1f), dark, counts: false);
 
                 var hip = pos + rot * new Vector3(sx, hipY, sz);
                 var rd = RagdollBuilder.Build(hip, rot, RagdollPose.Seated, H, p.Mass_kg, p.Male, invertKneeFlexion);
@@ -255,6 +260,12 @@ namespace NotfallSIM.Crash
                 Hold(h, pos, rot);
                 Humans.Add(h);
 
+                // Fußraum vor den Füßen: vorn Trittblech und Stirnwand (dringen mit dem Armaturenbrett ein), hinten das Gestell des Vordersitzes
+                float toe = ToeZ(rd, tr) + FootwellGap_m;
+                if (front) Footwell((sx < 0 ? dashL : dashR).transform, sx, Mathf.Min(0.7f, dashW), floorY, toe, hipY + 0.1f);
+                else Part(tr, "Fußraum Vordersitz", new Vector3(sx, (floorY + seatTop - 0.12f) / 2, Mathf.Max(toe, zFront - 0.26f) + 0.02f),
+                          new Vector3(0.45f, seatTop - 0.12f - floorY, 0.04f), dark);
+
                 if (o.seat == "fahrer")
                 {
                     // Lenkrad dort, wo die Hände sind; folgt dem linken Armaturenbrett zu 60 %
@@ -263,10 +274,10 @@ namespace NotfallSIM.Crash
                     float wheelD = Mathf.Clamp(Mathf.Abs(hr.x - hl.x) - 0.08f, 0.32f, 0.42f);
                     var wb2 = MovingBody(vr, "Lenkrad", pos, rot, TrafficSim.Front, wheel.x, 0.6f);
                     Part(wb2.transform, "Lenkrad", wheel, new Vector3(wheelD, wheelD, 0.05f), new Color(0.1f, 0.1f, 0.1f), tiltX: -20);
-                    if (p.Airbag) vr.Airbags.Add(TrafficAirbag(vr, wheel, new Vector3(0.5f, 0.5f, 0.2f), 0.25f));
+                    if (p.Airbag) vr.Airbags.Add(TrafficAirbag(vr, wb2, wheel, new Vector3(0.5f, 0.5f, 0.2f), 0.25f));
                 }
                 else if (o.seat == "beifahrer" && p.Airbag)
-                    vr.Airbags.Add(TrafficAirbag(vr, new Vector3(sx, hipY + 0.3f, dashZ - 0.15f), new Vector3(0.55f, 0.5f, 0.3f), 0.3f));
+                    vr.Airbags.Add(TrafficAirbag(vr, dashR, new Vector3(sx, hipY + 0.3f, dashZ - 0.05f), new Vector3(0.55f, 0.5f, 0.3f), 0.4f));
             }
         }
 
@@ -341,47 +352,10 @@ namespace NotfallSIM.Crash
             return go;
         }
 
-        /// <summary>Airbag im Fahrzeugsystem: entfaltet sich in 25 ms Richtung Insasse (−z), danach federndes Polster am Fahrzeug.</summary>
-        Action<float> TrafficAirbag(TrafficVehicleRig vr, Vector3 local, Vector3 size, float travel)
-        {
-            const float deployTime = 0.025f;
-            var carRb = vr.Root;
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "Airbag";
-            go.transform.SetPositionAndRotation(carRb.transform.TransformPoint(local), carRb.transform.rotation);
-            go.transform.localScale = size;
-            go.GetComponent<Renderer>().material = CrashPhysics.Mat(new Color(0.92f, 0.92f, 0.88f));
-            InteriorLook.Apply(go, go.name, go.transform.localScale);
-            go.AddComponent<CrashSurface>().kind = "airbag";
-            var rb = go.AddComponent<Rigidbody>();
-            rb.mass = 0.5f;
-            rb.isKinematic = true;
-            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            var col = go.GetComponent<Collider>();
-            foreach (var c in carRb.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(col, c);
-            foreach (var part in vr.Parts) foreach (var c in part.Rb.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(col, c);
-            _spawned.Add(go);
-            bool deployed = false;
-            return time =>
-            {
-                var carPos = carRb.position; var carRot = carRb.rotation;
-                if (deployed) return;
-                if (time < vr.AirbagAt) { rb.MovePosition(carPos + carRot * local); rb.MoveRotation(carRot); return; }
-                float u = Mathf.Clamp01((time - vr.AirbagAt) / deployTime);
-                rb.MovePosition(carPos + carRot * (local + new Vector3(0, 0, -travel * u)));
-                rb.MoveRotation(carRot);
-                if (u < 1) return;
-                deployed = true;
-                rb.isKinematic = false;
-                var j = go.AddComponent<ConfigurableJoint>();
-                j.connectedBody = carRb;
-                j.autoConfigureConnectedAnchor = true;
-                j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Free;
-                j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Locked;
-                var drive = new JointDrive { positionSpring = 25000, positionDamper = 1500, maximumForce = float.MaxValue };
-                j.xDrive = j.yDrive = j.zDrive = drive;
-            };
-        }
+        /// <summary>Airbag eines Fahrzeugs im Szenario; zündet mit <see cref="TrafficVehicleRig.AirbagAt"/>.</summary>
+        AirbagUnit TrafficAirbag(TrafficVehicleRig vr, GameObject mount, Vector3 local, Vector3 size, float travel) =>
+            AddAirbag(vr.Root, mount.transform, local, size, travel,
+                      vr.Root.GetComponentsInChildren<Collider>().Concat(vr.Parts.SelectMany(x => x.Rb.GetComponentsInChildren<Collider>())));
 
         void BuildPedestrian(CrashParams p, int index)
         {
@@ -459,7 +433,7 @@ namespace NotfallSIM.Crash
                 }
                 // Airbag-Auslösung: Frontaufprall (Verformung der Front > 3 cm), 15 ms Sensorlaufzeit
                 if (float.IsPositiveInfinity(vr.AirbagAt) && b.Faces[TrafficSim.Front].Crush > 0.03) vr.AirbagAt = time + 0.015f;
-                foreach (var a in vr.Airbags) a(time);
+                foreach (var a in vr.Airbags) a.Step(time, vr.AirbagAt);
             }
             foreach (var h in Humans)
             {

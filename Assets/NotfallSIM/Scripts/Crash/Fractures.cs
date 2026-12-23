@@ -18,6 +18,7 @@ namespace NotfallSIM.Crash
             public FractureSpecs.Spec Spec;
             public Transform Real, Shown, Bone;          // Segment (Physik), wie es gezeichnet wird, Knochen am Bruch
             public Vector3 Pivot, RotAxis, Dir;           // im Segment (lokal); Dir = Knochenachse proximal → distal
+            public int Segment;                           // Knochenindex des Segments in der Haut
             public float Side;                            // +1 rechts, −1 links (Richtung der Außenrotation)
             public float Time;
             public List<Transform> DistalShown = new List<Transform>();
@@ -25,6 +26,7 @@ namespace NotfallSIM.Crash
 
         readonly List<Item> _items = new List<Item>();
         readonly List<(Transform real, Transform proxy)> _proxies = new List<(Transform, Transform)>();
+        Anatomy.SkinCutState _cut;
         public Func<float> Clock;
 
         public bool Any => _items.Count > 0;
@@ -36,11 +38,8 @@ namespace NotfallSIM.Crash
             var data = Anatomy.AnatomyBuilder.Load();
             var h = data.Header;
             var smr = rd.Skin;
-            var mesh = smr.sharedMesh;
             var bones = smr.bones.ToList();
-            var bind = mesh.bindposes.ToList();
-            var weights = mesh.boneWeights;
-            var verts = mesh.vertices;
+            var bind = smr.sharedMesh.bindposes;
             // Maßstab: Bindpose = −Gelenk · k
             int s0 = data.SegmentIndex(h.segments[0].name);
             float k = h.segments[s0].joint.Length > 0 && Mathf.Abs(h.segments[s0].joint[1]) > 1e-4f ? -bind[s0].m13 / h.segments[s0].joint[1] : 1;
@@ -79,16 +78,41 @@ namespace NotfallSIM.Crash
                 var item = new Item
                 {
                     Spec = spec, Real = real, Shown = segShown, Pivot = pivot, RotAxis = Vector3.Cross(dir, perp.normalized).normalized, Time = when(spec.Segment),
-                    Dir = dir, Side = spec.Segment.EndsWith("rechts") ? 1 : -1
+                    Dir = dir, Side = spec.Segment.EndsWith("rechts") ? 1 : -1, Segment = si
                 };
                 item.Bone = new GameObject(spec.Segment + " (Bruchstück)").transform;
                 item.Bone.SetParent(segShown, false);
                 item.Bone.localPosition = pivot;
                 item.Bone.localRotation = Quaternion.identity;
                 foreach (var d in spec.Distal) { Transform p; if (shown.TryGetValue(d, out p)) item.DistalShown.Add(p); }
-                // Haut distal der Bruchstelle an den neuen Knochen
-                int fi = bones.Count;
                 bones.Add(item.Bone);
+                fd._items.Add(item);
+            }
+            smr.bones = bones.ToArray();
+            smr.quality = SkinQuality.Bone4;
+            fd.Weigh(smr);
+            fd._cut = smr.GetComponent<Anatomy.SkinCutState>();
+            if (fd._cut != null) fd._cut.Rebuilt += fd.Weigh;
+            fd.LateUpdate();
+            return fd;
+        }
+
+        void OnDestroy() { if (_cut != null) _cut.Rebuilt -= Weigh; }
+
+        /// <summary>
+        /// Haut distal der Bruchstellen an die Knochen der Bruchstücke hängen (sie stehen am Ende der Knochenliste, in der Reihenfolge von
+        /// _items). Läuft beim Anlegen und nach jedem Neuaufbau des Netzes: Ein Schnitt erzeugt Bindposen und Gewichte neu.
+        /// </summary>
+        void Weigh(SkinnedMeshRenderer smr)
+        {
+            var mesh = smr.sharedMesh;
+            var bind = mesh.bindposes.ToList();
+            var weights = mesh.boneWeights;
+            var verts = mesh.vertices;
+            foreach (var item in _items)
+            {
+                int si = item.Segment, fi = bind.Count;
+                Vector3 pivot = item.Pivot, dir = item.Dir;
                 bind.Add(Matrix4x4.Translate(-pivot) * bind[si]);
                 for (int v = 0; v < verts.Length; v++)
                 {
@@ -107,14 +131,9 @@ namespace NotfallSIM.Crash
                     else { bw.boneIndex3 = fi; bw.weight3 = move; }
                     weights[v] = Sorted(bw);
                 }
-                fd._items.Add(item);
             }
             mesh.bindposes = bind.ToArray();
             mesh.boneWeights = weights;
-            smr.bones = bones.ToArray();
-            smr.quality = SkinQuality.Bone4;
-            fd.LateUpdate();
-            return fd;
         }
 
         static BoneWeight Sorted(BoneWeight b)

@@ -24,8 +24,12 @@ namespace NotfallSIM.Crash
         ShoulderBelt(Rigidbody sternum, Rigidbody thorax, Rigidbody car)
         {
             _sternum = sternum; _thorax = thorax; _car = car;
-            _sternum0 = Local(sternum.position); _thorax0 = Local(thorax.position);
-            _side = Quaternion.Inverse(car.rotation) * thorax.transform.right;
+            // Aus den Transforms, nicht aus den Rigidbodies: Beim Aufbau hat das Fahrzeug seine Drehung gerade erst bekommen, die Physik
+            // kennt sie noch nicht. Mit Rigidbody.rotation riss der Gurt den Fahrer jedes quer stehenden Fahrzeugs zur Seite aus dem Sitz
+            // (Szenario Kreuzung, in Unity gesehen: 30 cm in 10 ms, noch vor dem Anprall).
+            var inv = Quaternion.Inverse(car.transform.rotation);
+            _sternum0 = inv * (sternum.transform.position - car.transform.position); _thorax0 = inv * (thorax.transform.position - car.transform.position);
+            _side = inv * thorax.transform.right;
             _lastStretch = -Slack_m;
         }
 

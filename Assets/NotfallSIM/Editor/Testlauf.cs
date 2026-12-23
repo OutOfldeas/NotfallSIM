@@ -220,24 +220,38 @@ namespace NotfallSIM.EditorTools
         }
 
         /// <summary>
-        /// Auf welchen Körper beziehen sich Joint.currentForce und currentTorque? Ein 2-kg-Körper hängt starr an einem festen, sein
-        /// Schwerpunkt 0,1 m seitlich: Das Gelenk muss ihn mit +19,62 N nach oben und +1,962 Nm um z halten.
+        /// Auf welchen Körper beziehen sich Joint.currentForce und currentTorque, und was ist darin enthalten? Ein 2-kg-Körper hängt an
+        /// einem festen, sein Schwerpunkt 0,1 m seitlich: Das Gelenk muss ihn mit +19,62 N nach oben und +1,96 Nm um z halten (nachgiebig
+        /// 1,87 Nm, weil er etwas pendelt). Ergebnis 23.12.2026: Kraft und Moment auf das Kind (den Körper mit dem Gelenk).
         /// </summary>
         static string JointProbe()
         {
             var scene = SceneManager.CreateScene("Gelenkprobe " + Time.frameCount, new CreateSceneParameters(LocalPhysicsMode.Physics3D));
-            GameObject a = new GameObject("fest"), b = new GameObject("hängt");
-            SceneManager.MoveGameObjectToScene(a, scene); SceneManager.MoveGameObjectToScene(b, scene);
-            var ra = a.AddComponent<Rigidbody>(); ra.isKinematic = true;
-            b.transform.position = new Vector3(0, -0.5f, 0);
-            var rb = b.AddComponent<Rigidbody>(); rb.mass = 2; rb.automaticCenterOfMass = false; rb.centerOfMass = new Vector3(0.1f, 0, 0); rb.automaticInertiaTensor = false; rb.inertiaTensor = Vector3.one * 0.05f;
-            var j = b.AddComponent<ConfigurableJoint>(); j.connectedBody = ra; j.anchor = new Vector3(0, 0.5f, 0);
-            j.xMotion = j.yMotion = j.zMotion = j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Locked;
+            var sb = new StringBuilder("Gelenkprobe (auf das Kind nötig: Kraft (0, 19.62, 0) N, Moment (0, 0, 1.96) Nm, nachgiebig 1.87 Nm):");
+            var js = new List<ConfigurableJoint>(); var names = new[] { "gesperrt", "Antrieb (Slerp)", "weicher Anschlag" };
+            for (int k = 0; k < names.Length; k++)
+            {
+                GameObject a = new GameObject("fest"), b = new GameObject("hängt");
+                SceneManager.MoveGameObjectToScene(a, scene); SceneManager.MoveGameObjectToScene(b, scene);
+                a.transform.position = new Vector3(3 * k, 0, 0); b.transform.position = new Vector3(3 * k, -0.5f, 0);
+                var ra = a.AddComponent<Rigidbody>(); ra.isKinematic = true;
+                var rb = b.AddComponent<Rigidbody>(); rb.mass = 2; rb.automaticCenterOfMass = false; rb.centerOfMass = new Vector3(0.1f, 0, 0); rb.automaticInertiaTensor = false; rb.inertiaTensor = Vector3.one * 0.05f;
+                var j = b.AddComponent<ConfigurableJoint>(); j.connectedBody = ra; j.anchor = new Vector3(0, 0.5f, 0);
+                j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Locked;
+                j.angularXMotion = j.angularYMotion = j.angularZMotion = k == 0 ? ConfigurableJointMotion.Locked : k == 1 ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Limited;
+                if (k == 1) { j.rotationDriveMode = RotationDriveMode.Slerp; j.slerpDrive = new JointDrive { positionSpring = 200, positionDamper = 20, maximumForce = float.MaxValue }; }
+                if (k == 2)
+                {
+                    j.angularXLimitSpring = j.angularYZLimitSpring = new SoftJointLimitSpring { spring = 200, damper = 20 };
+                    j.lowAngularXLimit = j.highAngularXLimit = j.angularYLimit = j.angularZLimit = new SoftJointLimit { limit = 0 };
+                }
+                js.Add(j);
+            }
             var ps = scene.GetPhysicsScene();
-            for (int i = 0; i < 400; i++) ps.Simulate(0.002f);
-            string s = $"Gelenkprobe: currentForce {Show(j.currentForce)} N, currentTorque {Show(j.currentTorque)} Nm; auf das Kind nötig: (0, 19.62, 0) N, (0, 0, 1.962) Nm um das Gelenk bzw. 0,981 Nm …";
+            for (int i = 0; i < 3000; i++) ps.Simulate(0.001f);
+            for (int k = 0; k < js.Count; k++) sb.Append($"\n  {names[k]}: currentForce {Show(js[k].currentForce)} N, currentTorque {Show(js[k].currentTorque)} Nm, Drehung {Show(js[k].transform.eulerAngles)}°");
             SceneManager.UnloadSceneAsync(scene);
-            return s;
+            return sb.ToString();
         }
 
         static bool Test(string cond)

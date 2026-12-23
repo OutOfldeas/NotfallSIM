@@ -862,6 +862,8 @@ namespace NotfallSIM.Crash
             foreach (var sensor in rig.Ragdoll.Sensors)
             {
                 if (!sensor.HasModelFrame) continue;
+                // Unfallopfer tragen Schuhe: keine Schürf- und Prellmarken an den Füßen (Annahme). In der Gewalt-Sandbox ist der Körper nackt
+                if (!Gewalt && sensor.ModelSegment != null && sensor.ModelSegment.StartsWith("Fuß")) continue;
                 foreach (var kv in sensor.Contacts)
                 {
                     var c = kv.Value;

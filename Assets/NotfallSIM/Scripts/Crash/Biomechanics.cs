@@ -142,24 +142,30 @@ namespace NotfallSIM.Crash
         public const double HipTolerance_N = 5700, HipToleranceSd_N = 1380;
         /// <summary>Neutrale Sitzhaltung des Fahrers (Grad Hüftbeugung) — Annahme: Sitzhaltung des Ragdolls.</summary>
         public const double HipNeutralFlex_deg = 90;
+        /// <summary>Unter dieser Hüftbeugung (Grad) trifft Druck längs des Femurs das Pfannendach statt der Hinterwand: keine hintere
+        /// Luxation, das Kriterium gilt nicht (Annahme; geprüft sind nur gebeugte Hüften, Rupp 2002/2003).</summary>
+        public const double HipPosteriorFlex_deg = 60;
 
         /// <summary>Toleranz der Hüfte (N) je Haltung: −34 % bei 30° mehr Beugung, −18 % bei 10° Adduktion (Rupp 2003), linear
-        /// dazwischen; weniger Beugung bzw. Abduktion erhöhen sie nicht (nicht gemessen), nie unter 30 %.</summary>
+        /// dazwischen; weniger Beugung bzw. Abduktion erhöhen sie nicht (nicht gemessen), nie unter 30 %. 0 = Kriterium gilt in dieser
+        /// Haltung nicht (Hüfte zu wenig gebeugt, z. B. Sturz auf die Füße).</summary>
         public static double HipTolerance(double flex_deg, double adduction_deg)
         {
+            if (flex_deg < HipPosteriorFlex_deg) return 0;
             double f = 1 - 0.34 * Math.Max(0, flex_deg - HipNeutralFlex_deg) / 30;
             double a = 1 - 0.18 * Math.Max(0, adduction_deg) / 10;
             return HipTolerance_N * Math.Max(0.3, f) * Math.Max(0.3, a);
         }
 
-        /// <summary>Größtes Verhältnis Kraft/Toleranz über die Zeit und der Index dazu (Kraft gefiltert, Betrag).</summary>
+        /// <summary>Größtes Verhältnis Druckkraft/Toleranz über die Zeit und der Index dazu (Kraft gefiltert, Druck positiv; Zug und Zeiten
+        /// ohne gültige Toleranz zählen nicht).</summary>
         public static double MaxRatio(IList<double> force, IList<double> tolerance, out int index)
         {
             index = -1; double best = 0;
             for (int i = 0; i < Math.Min(force.Count, tolerance.Count); i++)
             {
                 if (tolerance[i] <= 0) continue;
-                double r = Math.Abs(force[i]) / tolerance[i];
+                double r = force[i] / tolerance[i];
                 if (r > best) { best = r; index = i; }
             }
             return best;
@@ -204,6 +210,14 @@ namespace NotfallSIM.Crash
                 if (v < 0) continue;
                 best = Math.Max(best, 0.2 * af[i] + v * v);
             }
+            return best;
+        }
+
+        /// <summary>Größter positiver Wert (Druck in den Messdosen für Femur, Tibia, LWS), 0 bei reinem Zug.</summary>
+        public static double MaxPos(IList<double> v)
+        {
+            double best = 0;
+            foreach (var x in v) best = Math.Max(best, x);
             return best;
         }
 

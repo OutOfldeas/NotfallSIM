@@ -27,17 +27,24 @@ namespace NotfallSIM.Anatomy
             Rebuild();
         }
 
+        /// <summary>
+        /// Nach jedem Neuaufbau des Netzes: wer der Haut weitere Knochen angehängt hat (Fehlstellung bei Frakturen,
+        /// <see cref="Crash.FractureDisplay"/>), hängt sie hier an das neue Netz. Ohne das wäre die Fehlstellung nach dem ersten Schnitt weg.
+        /// </summary>
+        public event System.Action<SkinnedMeshRenderer> Rebuilt;
+
         /// <summary>Hosen-Teilnetz nicht mehr zeichnen (die Unterhose ist ein eigenes Netz, <see cref="PatientDress"/>).</summary>
         public void HideShorts(Material hidden) { _shorts = hidden; }
 
         void Rebuild()
         {
             var old = _smr.sharedMesh;
-            var mesh = AnatomyBuilder.RagdollSkinMesh(Data, Mesh, Scale, _smr.bones.Length, _depth, _sub, _kind, _color);
+            var mesh = AnatomyBuilder.RagdollSkinMesh(Data, Mesh, Scale, _depth, _sub, _kind, _color);
             _smr.sharedMesh = mesh;
             _smr.sharedMaterials = mesh.subMeshCount > 2 ? new[] { _skin, _shorts, AnatomyBuilder.WoundWallMaterial() }
                                  : mesh.subMeshCount > 1 ? new[] { _skin, _shorts } : new[] { _skin };
             BodyFatShape.Apply(_smr, Data, Mesh, _bmi, _male, 1f);   // Mesh bereits in Metern
+            Rebuilt?.Invoke(_smr);
             if (old != null && old != mesh) Destroy(old);
         }
 

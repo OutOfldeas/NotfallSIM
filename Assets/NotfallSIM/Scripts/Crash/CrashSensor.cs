@@ -155,8 +155,8 @@ namespace NotfallSIM.Crash
             if (imp0 > PeakImpulse_Ns)
             {
                 PeakImpulse_Ns = imp0;
-                PeakPartner = (otherSensor != null && otherSensor._body == _body ? "eigener Körper: " : "") + c.collider.name;
-                PeakPartnerSoft = SoftContact.Object(c.collider.GetEntityId()) != null;
+                PeakPartner = otherSensor != null ? (otherSensor._body == _body ? "eigener Körper: " : "andere Person: ") + (otherSensor.ModelSegment ?? otherSensor.name) : c.collider.name;
+                PeakPartnerSoft = SoftContact.Object(c.collider.GetEntityId()) != null || SoftContact.Body(c.collider.GetEntityId()) != null;
             }
             if (otherSensor != null && otherSensor._body == _body) return; // eigenes Ragdoll
             var surface = hit.surface;
@@ -208,7 +208,7 @@ namespace NotfallSIM.Crash
 {
     /// <summary>
     /// Innere Messgrößen wie bei Dummy-Messdosen: Brustkorbdeflexion (Sternum gegen Wirbelsäule),
-    /// Halskraft und -moment (Kopf-Rumpf-Gelenk) sowie axiale Femurkraft (rechtes Hüftgelenk).
+    /// Halskraft und -moment (oberes Halsgelenk) sowie axiale Kräfte in Femur, Tibia und LWS (Druck positiv).
     /// </summary>
     public class CrashGauges : MonoBehaviour
     {
@@ -240,11 +240,13 @@ namespace NotfallSIM.Crash
         /// <summary>Beugung des rechten Knies in beide Richtungen (Grad) — zum Prüfen des Vorzeichens in Unity (Protokoll).</summary>
         public double KneeTwistMinR_deg, KneeTwistMaxR_deg;
         Ragdoll _rd;
+        JointRest _neckRest;
         bool _recording;
 
         public void Begin(Ragdoll ragdoll)
         {
             _rd = ragdoll;
+            _neckRest = _rd.NeckJoint != null ? _rd.NeckJoint.GetComponent<JointRest>() : null;
             ChestDeflection_m.Clear(); NeckFz_N.Clear(); NeckMy_Nm.Clear(); FemurAxialR_N.Clear();
             TibiaAxialR_N.Clear(); TibiaAxialL_N.Clear(); LumbarFz_N.Clear();
             FemurAxialL_N.Clear(); HipTolR_N.Clear(); HipTolL_N.Clear(); HipAddR_deg.Clear(); HipAddL_deg.Clear(); NeckVRel_m_s.Clear();
@@ -271,18 +273,19 @@ namespace NotfallSIM.Crash
             double offset = Vector3.Dot(_rd.Sternum.position - _rd.Thorax.position, thorax.forward);
             ChestDeflection_m.Add(System.Math.Max(0, _rd.SternumRestOffset - offset));
 
-            // VERIFY in Unity: Joint.currentForce/currentTorque sind die Kraft bzw. das Moment, das das Gelenk auf den
-            // verbundenen Körper (hier Thorax bzw. Becken) ausübt, in Weltkoordinaten. Vorzeichen von Zug/Flexion prüfen.
+            // Joint.currentForce/currentTorque wirken auf den Körper, an dem das Gelenk hängt (das Kindsegment), in Weltkoordinaten —
+            // in Unity nachgemessen (Testlauf „gelenkprobe“, 23.12.2026). Vorher war das Gegenteil angenommen: Zug und Druck, Flexion und
+            // Extension, vorderes und hinteres Kreuzband waren vertauscht, die Femurkraft zählte auch als Zug.
             var head = _rd.Head.transform;
-            NeckFz_N.Add(Vector3.Dot(_rd.NeckJoint.currentForce, head.up));      // > 0: Zug
-            NeckMy_Nm.Add(Vector3.Dot(_rd.NeckJoint.currentTorque, head.right)); // > 0: Flexion (Kinn zur Brust)
-            var thigh = _rd.Segments["Oberschenkel rechts"].transform;
-            FemurAxialR_N.Add(Vector3.Dot(_rd.HipJointRight.currentForce, thigh.up));
-            // Vorzeichen wie oben nicht geprüft: ausgewertet wird der Betrag (beim Sturz auf die Füße überwiegt Druck)
-            if (_rd.KneeJointRight) TibiaAxialR_N.Add(Vector3.Dot(_rd.KneeJointRight.currentForce, _rd.Segments["Unterschenkel rechts"].transform.up));
-            if (_rd.KneeJointLeft) TibiaAxialL_N.Add(Vector3.Dot(_rd.KneeJointLeft.currentForce, _rd.Segments["Unterschenkel links"].transform.up));
+            NeckFz_N.Add(-Vector3.Dot(_rd.NeckJoint.currentForce, head.up));     // > 0: Zug (der Hals zieht den Kopf zum Rumpf)
+            NeckMy_Nm.Add(-Vector3.Dot(MomentOnChild(_rd.NeckJoint, _neckRest), head.right)); // > 0: Flexion (der Hals hält gegen das Nicken)
+            // Druck > 0: Das Elternsegment drückt gegen die Achse des Kindsegments (Becken → Femur, Femur → Tibia) …
+            FemurAxialR_N.Add(-Vector3.Dot(_rd.HipJointRight.currentForce, _rd.Segments["Oberschenkel rechts"].transform.up));
+            if (_rd.HipJointLeft) FemurAxialL_N.Add(-Vector3.Dot(_rd.HipJointLeft.currentForce, _rd.Segments["Oberschenkel links"].transform.up));
+            if (_rd.KneeJointRight) TibiaAxialR_N.Add(-Vector3.Dot(_rd.KneeJointRight.currentForce, _rd.Segments["Unterschenkel rechts"].transform.up));
+            if (_rd.KneeJointLeft) TibiaAxialL_N.Add(-Vector3.Dot(_rd.KneeJointLeft.currentForce, _rd.Segments["Unterschenkel links"].transform.up));
+            // … in der LWS liegt das Kind oben: Das Becken drückt das Abdomen nach oben
             if (_rd.LumbarJoint) LumbarFz_N.Add(Vector3.Dot(_rd.LumbarJoint.currentForce, _rd.Segments["Abdomen"].transform.up));
-            if (_rd.HipJointLeft) FemurAxialL_N.Add(Vector3.Dot(_rd.HipJointLeft.currentForce, _rd.Segments["Oberschenkel links"].transform.up));
             // Toleranz der Hüfte aus der anatomischen Stellung (ohne Bewegungsumfang: neutrale Toleranz)
             JointAngles ha;
             bool okR = PassiveJointDriver.AnatomicalAngles(_rd.HipJointRight, out ha);
@@ -299,9 +302,8 @@ namespace NotfallSIM.Crash
                 double eps = LigamentMechanics.Strain(lg.Length, lg.ReferenceLength_m);
                 LigamentMaxStrain[i] = System.Math.Max(LigamentMaxStrain[i], eps);
                 LigamentForce_N[i].Add(LigamentMechanics.Force(eps, lg.Spec.Stiffness_N_per_m, lg.ReferenceLength_m));
-                // VERIFY in Unity: Vorzeichen wie oben angenommen — currentForce wirkt auf den verbundenen Körper (Femur), auf die
-                // Tibia also −currentForce. Prüfen: Knieanprall am Armaturenbrett muss das hintere Kreuzband belasten.
-                LigamentShear_N[i].Add(lg.Spec.ShearSign != 0 && lg.Joint != null ? -Vector3.Dot(lg.Joint.currentForce, lg.Child.transform.forward) : 0);
+                // Kraft des Femurs auf die Tibia: nach hinten gerichtet hält sie das vordere, nach vorn das hintere Kreuzband
+                LigamentShear_N[i].Add(lg.Spec.ShearSign != 0 && lg.Joint != null ? Vector3.Dot(lg.Joint.currentForce, lg.Child.transform.forward) : 0);
             }
             // NIC: T1 = unteres Halsgelenk (am Thorax), Kopf = oberes Halsgelenk (Hinterhauptskondylen)
             var lower = _rd.LowerNeckJoint != null ? _rd.LowerNeckJoint : _rd.NeckJoint;
@@ -324,6 +326,24 @@ namespace NotfallSIM.Crash
             }
             if (Angles(_rd.ShoulderJointRight, out tw, out sy, out sz)) ShoulderExceedR_deg = System.Math.Max(ShoulderExceedR_deg, Exceed(_rd.ShoulderJointRight, tw, sy, sz));
             if (Angles(_rd.ShoulderJointLeft, out tw, out sy, out sz)) ShoulderExceedL_deg = System.Math.Max(ShoulderExceedL_deg, Exceed(_rd.ShoulderJointLeft, tw, sy, sz));
+        }
+
+        /// <summary>
+        /// Moment, das das Elternsegment im Gelenk insgesamt auf das Kind ausübt (Nm, Welt): Anschläge (currentTorque), passives Moment
+        /// (PassiveJointDriver) und Antrieb (Tonus, Muskeln). Unity zählt den Antrieb nicht zu currentTorque, deshalb hier nachgerechnet.
+        /// </summary>
+        static Vector3 MomentOnChild(ConfigurableJoint j, JointRest r)
+        {
+            Vector3 m = j.currentTorque;
+            if (r == null || j.connectedBody == null) return m;
+            m += r.PassiveMoment;
+            var d = j.slerpDrive;
+            var child = j.GetComponent<Rigidbody>();
+            var dq = Quaternion.Inverse(r.Rest) * Quaternion.Inverse(j.connectedBody.rotation) * child.rotation;
+            double rx, ry, rz; JointStops.RotationVector(dq.x, dq.y, dq.z, dq.w, out rx, out ry, out rz);
+            Vector3 drive = -d.positionSpring * Mathf.Deg2Rad * (child.rotation * new Vector3((float)rx, (float)ry, (float)rz))
+                            - d.positionDamper * (child.angularVelocity - j.connectedBody.angularVelocity);
+            return m + Vector3.ClampMagnitude(drive, d.maximumForce);
         }
 
         static double Hyper(ConfigurableJoint j, double tw)

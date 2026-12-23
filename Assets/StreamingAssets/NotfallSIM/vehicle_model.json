@@ -28,6 +28,7 @@
     { "part": "Fahrertür", "stiffness_N_m": 150000, "clearance_m": 0.05, "evidence": "annahme", "sourceId": "fmvss201", "note": "wie Tür" },
     { "part": "Dach", "stiffness_N_m": 150000, "clearance_m": 0.03, "evidence": "annahme", "sourceId": "fmvss201", "note": "Dachhimmel und Dachrahmen wie Tür, kürzerer Weg." },
     { "part": "Armaturenbrett", "stiffness_N_m": 150000, "clearance_m": 0.05, "evidence": "annahme", "sourceId": "fmvss201", "note": "Gepolsterte Schalttafel (FMVSS 201: 80 g über 3 ms bei 19 km/h) — hier wie Tür angesetzt." },
+    { "part": "Fußraum", "stiffness_N_m": 150000, "clearance_m": 0.025, "evidence": "annahme", "sourceId": "", "note": "Bodenblech, Trittblech und Stirnwand mit Teppich, Dämmung und Schuhsohle davor: 25 mm nachgiebig, dann starr (Annahme). Gilt für alle Teile, deren Name mit „Fußraum“ beginnt (auch das Gestell des Vordersitzes)." },
     { "part": "Mittelkonsole", "stiffness_N_m": 150000, "clearance_m": 0.03, "evidence": "annahme", "sourceId": "fmvss201", "note": "wie Tür" },
     { "part": "Lenkrad", "stiffness_N_m": 100000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "Lenkradkranz und energieaufnehmende Lenksäule (Annahme)." },
     { "part": "Lehne", "stiffness_N_m": 60000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "Sitzschaum (Annahme); gilt auch für Sitzpolster, Rückbank, Lehne Rückseite." },

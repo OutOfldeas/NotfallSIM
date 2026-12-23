@@ -236,7 +236,7 @@ namespace NotfallSIM.Anatomy
         /// UV0 = Ruhelage in Modelleinheiten (Haut-Shader), UV2 = Normale der Ruhelage, UV1 = (Tiefe unter der Haut, Dicke Haut+Fett)
         /// für die Wundwände (Teilnetz 2, −1/0 für Haut).
         /// </summary>
-        internal static Mesh RagdollSkinMesh(AnatomyData data, AnatomyMeshData md, float scale, int boneCount, float[] wallDepth, float[] subcutis,
+        internal static Mesh RagdollSkinMesh(AnatomyData data, AnatomyMeshData md, float scale, float[] wallDepth, float[] subcutis,
                                              float[] tissue = null, float[] tissueColor = null)
         {
             var mesh = ToMesh(md);
@@ -252,7 +252,7 @@ namespace NotfallSIM.Anatomy
                 w[i] = new BoneWeight { boneIndex0 = md.Bones[2 * i], weight0 = w0, boneIndex1 = md.Bones[2 * i + 1], weight1 = 1 - w0 };
             }
             mesh.boneWeights = w;
-            var bind = new Matrix4x4[boneCount];
+            var bind = new Matrix4x4[data.Header.segments.Length];   // weitere Knochen (Bruchstücke) hängt SkinCutState.Rebuilt an
             for (int i = 0; i < bind.Length; i++) bind[i] = Matrix4x4.Translate(-V(data.Header.segments[i].joint) * scale);
             mesh.bindposes = bind;
             mesh.RecalculateNormals();

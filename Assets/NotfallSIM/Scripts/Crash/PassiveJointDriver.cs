@@ -96,9 +96,9 @@ namespace NotfallSIM.Crash
                     double rate = side * Vector3.Dot(wRel, bW);   // rad/s, positiv = abduzierend
                     double overA = abd > r.Range.abd ? abd - r.Range.abd : abd < -r.Range.add ? abd + r.Range.add : 0;
                     double overU = abd > j.AbdEdge ? abd - j.AbdEdge : abd < j.AddEdge ? abd - j.AddEdge : 0;
-                    // Axiallast im Gelenk (Druck längs des Elternsegments, Betrag; VERIFY Vorzeichen in Unity) macht das
-                    // Sprunggelenk steifer (Funk 2002: Inversion 21 Nm ohne, 77 Nm mit 2 kN Vorlast)
-                    double axial = st.LoadedAxial_N > 0 ? Mathf.Abs(Vector3.Dot(j.Joint.currentForce, j.Parent.transform.up)) : 0;
+                    // Axialer Druck im Gelenk macht das Sprunggelenk steifer (Funk 2002: Inversion 21 Nm ohne, 77 Nm mit 2 kN Vorlast).
+                    // currentForce wirkt auf das Kind (Fuß): Der Unterschenkel drückt ihn nach unten, also gegen die Achse
+                    double axial = st.LoadedAxial_N > 0 ? Mathf.Max(0, -Vector3.Dot(j.Joint.currentForce, j.Parent.transform.up)) : 0;
                     double kSide = overA > 0 ? st.KAbdAt(axial) : st.KAddAt(axial);
                     if (overA != 0 || overU != 0)
                         mAbd -= JointRange.ExtraStopMoment(kSide, st.KUnityYZ, st.C(kSide), st.C(st.KUnityYZ), overA, overU, rate);
@@ -129,6 +129,7 @@ namespace NotfallSIM.Crash
                     }
                 }
                 Vector3 t = (float)(sense * mFlex) * aW + (float)(side * mAbd) * bW + (float)mRot * cW;
+                r.PassiveMoment = t;
                 if (t.sqrMagnitude < 1e-12f) continue;
                 if (!j.Child.isKinematic) j.Child.AddTorque(t);
                 if (!j.Parent.isKinematic) j.Parent.AddTorque(-t);

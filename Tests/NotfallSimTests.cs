@@ -1322,6 +1322,10 @@ static class Tests
         int idx;
         double ratio = Biomechanics.MaxRatio(new List<double> { 1000, -4000, 3000 }, new List<double> { 5700, 5700, 2000 }, out idx);
         Check(idx == 2 && Math.Abs(ratio - 1.5) < 1e-9, "größtes Verhältnis");
+        // Zug längs des Femurs luxiert die Hüfte nicht nach hinten, und gestreckt (Sturz auf die Füße) gilt das Kriterium nicht
+        Check(Biomechanics.MaxRatio(new List<double> { -9000, -4000 }, new List<double> { 5700, 5700 }, out idx) == 0 && idx == -1, "Zug zählt nicht");
+        Check(Biomechanics.HipTolerance(30, 0) == 0 && Biomechanics.MaxRatio(new List<double> { 20000 }, new List<double> { Biomechanics.HipTolerance(30, 0) }, out idx) == 0, "Hüfte gestreckt: kein Kriterium");
+        Check(Biomechanics.MaxPos(new List<double> { -9, 4, 2 }) == 4 && Biomechanics.MaxPos(new List<double> { -9 }) == 0, "größter Druck");
         // NIC: konstante Relativbeschleunigung 10 m/s² über 150 ms → 0,2·10 + 1,5² = 4,25; Vorverlagerung (frontal) zählt nicht
         double dt = 1e-4; var lin = new List<double>(); var neg = new List<double>();
         for (int i = 0; i <= 1500; i++) { lin.Add(10 * i * dt); neg.Add(-10 * i * dt); }
@@ -3795,6 +3799,16 @@ static class Tests
         double noClr = NotfallSIM.Crash.ImpactModel.Force(m, head, 0.2, 0, 50, 60000, 0, 0, 0, out _);
         double stop = NotfallSIM.Crash.ImpactModel.Force(m, head, 0.2, 0, 50, 60000, 0, 0, 0.08, out _);
         Check(Math.Abs(soft - NotfallSIM.Crash.ImpactModel.Force(m, head, 0.02, 0, 50, 60000, 0, 0, out _)) < 1e-6, "Federweg: vor dem Anschlag wie ohne");
+        // Körperteil auf Körperteil: gleiche Kraft auf beiden Seiten, das weichere gibt nach (Kopf auf Schulter ist weich wie der Thorax)
+        {
+            var chest = Array.Find(m.regions, r => r.region == "Thorax"); double dh, dc, d1, d2;
+            double fp = NotfallSIM.Crash.ImpactModel.ForcePair(m, head, 0, chest, 0, 0.03, 0, 50, out dh, out dc);
+            double fc = NotfallSIM.Crash.ImpactModel.Force(m, chest, 0.03, 0, 50, 0, 0, 0, out _);
+            Check(dh < 0.001 && Math.Abs(dh + dc - 0.03) < 1e-4 && fp > 0.95 * fc && fp <= fc * 1.001, $"Reihe Kopf–Thorax: {fp:0} N, Kopf {dh * 1000:0.00} mm, Thorax {dc * 1000:0.0} mm");
+            double fs = NotfallSIM.Crash.ImpactModel.ForcePair(m, chest, 0, chest, 0, 0.03, 0, 50, out d1, out d2);
+            Check(Math.Abs(d1 - d2) < 1e-4 && Math.Abs(fs - 0.5 * fc) < 0.02 * fc, "gleiche Teile: halbe Steifigkeit");
+            Check(NotfallSIM.Crash.ImpactModel.ForcePair(m, head, 0, chest, 0, 0, -1, 50, out d1, out d2) == 0, "ohne Kontakt keine Kraft");
+        }
         Check(stop > 5 * noClr, $"Federweg: nach dem Anschlag starr ({stop:0} N gegen {noClr:0} N)");
 
         // Kopftest (4,5 kg, 40 km/h) gegen Haube und Scheibe: HIC wie kalibriert

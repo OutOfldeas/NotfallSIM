@@ -90,16 +90,17 @@ namespace NotfallSIM.Crash
         /// <summary>
         /// Der Airbag stützt den Brustkorb flächig; das Sternum ist hier ein eigener leichter Körper für die Brustkorbdeflexion
         /// (Gurt, Lenkrad). Träfe der Airbag ihn allein, drückte er ihn bis zum Anschlag ein (90 mm, 1 700 g am Sternum).
+        /// Hände und Unterarme: Der Sack entfaltet sich zwischen den Armen am Lenkrad (Annahme).
         /// </summary>
         void AirbagSparesSternum()
         {
-            var bags = _spawned.Where(g => g != null && g.name == "Airbag").SelectMany(g => g.GetComponentsInChildren<Collider>()).ToList();
-            if (bags.Count == 0) return;
+            if (_airbags.Count == 0) return;
             foreach (var rd in AllRagdolls())
             {
-                if (rd == null || rd.Sternum == null) continue;
-                foreach (var sc in rd.Sternum.GetComponentsInChildren<Collider>())
-                    foreach (var b in bags) Physics.IgnoreCollision(b, sc);
+                if (rd == null) continue;
+                var spared = rd.Segments.Where(kv => kv.Key.StartsWith("Hand") || kv.Key.StartsWith("Unterarm")).SelectMany(kv => kv.Value.GetComponentsInChildren<Collider>()).ToList();
+                if (rd.Sternum != null) spared.AddRange(rd.Sternum.GetComponentsInChildren<Collider>());
+                foreach (var bag in _airbags) bag.Ignore(spared);
             }
         }
 
@@ -162,6 +163,7 @@ namespace NotfallSIM.Crash
             // Sofort deaktivieren: Destroy greift erst am Ende des Frames, die neuen Teile entstehen am selben Ort.
             foreach (var go in _spawned) if (go) { go.SetActive(false); Destroy(go); }
             _spawned.Clear();
+            _airbags.Clear();
             if (Ragdoll != null && Ragdoll.Root) { Ragdoll.Root.SetActive(false); Destroy(Ragdoll.Root); }
             foreach (var h in Humans) if (h.Rd != null && h.Rd.Root) { h.Rd.Root.SetActive(false); Destroy(h.Rd.Root); }
             Humans.Clear();
@@ -294,6 +296,7 @@ namespace NotfallSIM.Crash
             go.transform.localPosition = localPos;
             go.transform.localScale = size;
             go.GetComponent<Renderer>().material = CrashPhysics.Mat(color);
+            InteriorLook.Apply(go, name, size);
             if (parent == null) _spawned.Add(go);
             return go;
         }
@@ -364,7 +367,7 @@ namespace NotfallSIM.Crash
                     bool frontal = p.MechanismId == "pkw_frontal", rear = p.MechanismId == "pkw_heck";
                     var car = Vehicle("Fahrzeug", Vector3.zero);
                     var t = car.transform;
-                    Part(t, "Boden", new Vector3(0, -0.025f, 0.2f), new Vector3(1.5f, 0.05f, 2f), new Color(0.2f, 0.2f, 0.22f));
+                    Part(t, "Fußraum Boden", new Vector3(0, -0.025f, 0.2f), new Vector3(1.5f, 0.05f, 2f), new Color(0.2f, 0.2f, 0.22f));
                     Part(t, "Sitzpolster", new Vector3(0, seatTop - 0.06f, -0.02f), new Vector3(0.52f, 0.12f, 0.52f), new Color(0.15f, 0.15f, 0.17f), counts: false);
                     Part(t, "Lehne", new Vector3(0, hipY + 0.3f, -0.08f * H - 0.06f), new Vector3(0.52f, 0.75f, 0.1f), new Color(0.15f, 0.15f, 0.17f), counts: false);
                     // Armaturenbrett, Lenkrad und Fahrertür sind eigene (kinematische) Körper: sie können eindrücken
@@ -383,7 +386,15 @@ namespace NotfallSIM.Crash
                     var sledVisual = CarModel(t, sledProfile, new Color(0.2f, 0.32f, 0.55f), new Vector3(sledCenterX, 0, sledCenterZ), 0,
                              () => new DeformState { Front = sledFront, FrontPos = 0, Left = sledLeft, LeftPos = 0.1f - sledCenterZ });
                     Part(t, "Mittelkonsole", new Vector3(0.38f, hipY - 0.05f, 0.2f), new Vector3(0.12f, 0.3f, 0.8f), new Color(0.2f, 0.2f, 0.22f), visible: false);
+                    // leere Sitze daneben und dahinter (nur gezeichnet)
+                    var seatCol = new Color(0.15f, 0.15f, 0.17f);
+                    Visual(t, "Sitzpolster", new Vector3(0.76f, seatTop - 0.06f, -0.02f), new Vector3(0.52f, 0.12f, 0.52f), seatCol);
+                    Visual(t, "Lehne", new Vector3(0.76f, hipY + 0.3f, -0.08f * H - 0.06f), new Vector3(0.52f, 0.75f, 0.1f), seatCol);
+                    Visual(t, "Kopfstütze", new Vector3(0.76f, hipY + 0.78f, -0.08f * H - 0.06f), new Vector3(0.26f, 0.2f, 0.1f), seatCol);
+                    Visual(t, "Sitzpolster", new Vector3(0.38f, seatTop - 0.06f, -0.92f), new Vector3(1.3f, 0.12f, 0.52f), seatCol);
+                    Visual(t, "Rückbank", new Vector3(0.38f, hipY + 0.26f, -0.98f - 0.08f * H), new Vector3(1.3f, 0.68f, 0.1f), seatCol);
                     Ragdoll = RagdollBuilder.Build(new Vector3(0, hipY, 0), Quaternion.identity, RagdollPose.Seated, H, p.Mass_kg, p.Male, invertKneeFlexion);
+                    Footwell(dash.transform, 0, 0.8f, 0, ToeZ(Ragdoll, t) + FootwellGap_m, hipY + 0.1f);
                     // Lenkrad dort, wo die Hände sind
                     Vector3 hr = Ragdoll.HandTipRight, hl = Ragdoll.HandTipLeft;
                     var wheel = new Vector3(0, (hr.y + hl.y) / 2, Mathf.Max(hr.z, hl.z) - 0.02f);
@@ -425,7 +436,10 @@ namespace NotfallSIM.Crash
                                                   $"Verzögerung der Zelle bis {run.PeakDecel_g:0} g (10-ms-Mittel), Spritzwand {run.MaxIntrusion * 100:0.0} cm eingedrungen";
                         }
                         float softVel = v;
-                        Action<float> airbag = p.Airbag ? Airbag(car, wheel, t0 + 0.015f) : null;
+                        // Zündung 15 ms nach dem Kontakt (Auslösezeit im Frontalaufprall 50 km/h: 10–30 ms)
+                        float fireAt = t0 + 0.015f;
+                        var airbag = p.Airbag ? AddAirbag(rbCar, wheelBody.transform, wheel, new Vector3(0.5f, 0.5f, 0.2f), 0.25f,
+                                                          new[] { car, wheelBody, dash, door }.SelectMany(g => g.GetComponentsInChildren<Collider>())) : null;
                         // Betonbarriere (ohne Kollider: der Puls ersetzt die Verformung); die Front knautscht sichtbar mit
                         Visual(null, "Barriere", new Vector3(0, 0.75f - RoadDrop_m, 2.1f + v * t0 + 1f), new Vector3(3.5f, 1.5f, 2f), new Color(0.55f, 0.55f, 0.52f));
                         Drive(approach, new Vector3(0, 0, v), true);
@@ -458,7 +472,7 @@ namespace NotfallSIM.Crash
                             rbDash.MovePosition(carPos + new Vector3(0, 0, -intr));
                             rbWheel.MovePosition(carPos + new Vector3(0, 0, -intr * 0.6f));
                             rbDoor.MovePosition(carPos);
-                            airbag?.Invoke(time);
+                            airbag?.Step(time, fireAt);
                         };
                         return 0.6f;
                     }
@@ -619,46 +633,52 @@ namespace NotfallSIM.Crash
             }
         }
 
+        // ---- Fußraum
+        /// <summary>Abstand der Fußspitzen zum Trittblech (m), Annahme: Füße auf Pedalen bzw. Fußstütze.</summary>
+        const float FootwellGap_m = 0.02f;
+
         /// <summary>
-        /// Fahrerairbag vereinfacht: entfaltet sich in 25 ms kinematisch aus dem Lenkrad Richtung Fahrer und
-        /// wird danach zu einem federnd-gedämpften Polster (Gasaustritt ≈ Dämpfung). Werte didaktisch.
+        /// Trittblech unter 45° vor den Fußspitzen und Stirnwand darüber, am Körper des Armaturenbretts (dringt mit ihm ein). Ohne Fußraum
+        /// hingen Unterschenkel und Füße beim Aufprall nur am Knie: Sie schwangen bis auf Fensterhöhe, das Knie wurde 14° überstreckt und
+        /// der Femur auf Zug belastet (in Unity gemessen).
         /// </summary>
-        Action<float> Airbag(GameObject car, Vector3 wheelLocal, float deployAt)
+        void Footwell(Transform body, float x, float width, float floorY, float toeZ, float topY)
         {
-            const float deployTime = 0.025f, travel = 0.25f;
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "Airbag";
-            go.transform.position = car.transform.TransformPoint(wheelLocal);
-            go.transform.localScale = new Vector3(0.5f, 0.5f, 0.2f);
-            go.GetComponent<Renderer>().material = CrashPhysics.Mat(new Color(0.92f, 0.92f, 0.88f));
-            InteriorLook.Apply(go, go.name, go.transform.localScale);
-            go.AddComponent<CrashSurface>().kind = "airbag";
-            var rb = go.AddComponent<Rigidbody>();
-            rb.mass = 0.5f;
-            rb.isKinematic = true;
-            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
-            var col = go.GetComponent<Collider>();
-            foreach (var c in car.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(col, c);
-            _spawned.Add(go);
-            var carRb = car.GetComponent<Rigidbody>();
-            Vector3 start = wheelLocal;
-            bool deployed = false;
-            return time =>
+            if (float.IsInfinity(toeZ)) return;   // Ragdoll ohne Füße (Ersatzkörper ohne Anatomiedaten)
+            const float rise = 0.30f, thick = 0.04f;
+            float n = thick / 2 * 0.7071f; var c = new Color(0.12f, 0.12f, 0.13f);
+            Part(body, "Fußraum", new Vector3(x, floorY + rise / 2 - n, toeZ + rise / 2 + n), new Vector3(width, thick, rise * 1.4142f), c, tiltX: -45);
+            float h = Mathf.Max(0.05f, topY - floorY - rise);
+            Part(body, "Fußraum", new Vector3(x, floorY + rise + h / 2 - 0.01f, toeZ + rise + thick / 2), new Vector3(width, h, thick), c);
+        }
+
+        /// <summary>Vorderste Stelle der Füße (z) im Rahmen des Fahrzeugs.</summary>
+        static float ToeZ(Ragdoll rd, Transform car)
+        {
+            float z = float.NegativeInfinity;
+            foreach (var kv in rd.Segments)
             {
-                if (deployed || time < deployAt) { if (!deployed) rb.MovePosition(carRb.position + start); return; }
-                float u = Mathf.Clamp01((time - deployAt) / deployTime);
-                rb.MovePosition(carRb.position + start + new Vector3(0, 0, -travel * u));
-                if (u < 1) return;
-                deployed = true;
-                rb.isKinematic = false;
-                var j = go.AddComponent<ConfigurableJoint>();
-                j.connectedBody = carRb;
-                j.autoConfigureConnectedAnchor = true;
-                j.xMotion = j.yMotion = j.zMotion = ConfigurableJointMotion.Free;
-                j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Locked;
-                var drive = new JointDrive { positionSpring = 25000, positionDamper = 1500, maximumForce = float.MaxValue };
-                j.xDrive = j.yDrive = j.zDrive = drive;
-            };
+                if (!kv.Key.StartsWith("Fuß")) continue;
+                foreach (var b in kv.Value.GetComponentsInChildren<BoxCollider>())
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var c = b.center + Vector3.Scale(b.size, new Vector3((i & 1) - 0.5f, ((i >> 1) & 1) - 0.5f, ((i >> 2) & 1) - 0.5f));
+                        z = Mathf.Max(z, car.InverseTransformPoint(b.transform.TransformPoint(c)).z);
+                    }
+            }
+            return z;
+        }
+
+        /// <summary>Airbags dieses Aufbaus (alle Fahrzeuge).</summary>
+        readonly List<AirbagUnit> _airbags = new List<AirbagUnit>();
+
+        /// <summary>Airbag am Einbauort <paramref name="local"/> (Fahrzeugkoordinaten); <paramref name="mount"/> = Lenkrad bzw. Armaturenbrett.</summary>
+        AirbagUnit AddAirbag(Rigidbody car, Transform mount, Vector3 local, Vector3 size, float travel, IEnumerable<Collider> own)
+        {
+            var bag = new AirbagUnit(car, mount, local, size, travel, () => CrashStart + _simTime, _spawned);
+            bag.Ignore(own);
+            _airbags.Add(bag);
+            return bag;
         }
 
         /// <summary>Dreipunktgurt vereinfacht: Beckengurt als Gelenk am Fahrzeug, Schultergurt als Band (<see cref="ShoulderBelt"/>).</summary>
@@ -940,6 +960,7 @@ namespace NotfallSIM.Crash
             for (int i = 0; i < _tracked.Count; i++)
                 if (_tracked[i]) _tracked[i].SetPositionAndRotation(Vector3.LerpUnclamped(p0[i], p1[i], u), Quaternion.SlerpUnclamped(r0[i], r1[i], u));
             foreach (var v in _visuals) { v.Show(lo, hi, u); v.ShowEffects(t); }
+            foreach (var bag in _airbags) bag.Show(t);
             PlaybackTime = t;
             if (Ragdoll != null && Ragdoll.Skin != null) Anatomy.SkinDamageView.SetTime(Ragdoll.Skin, t, 0);
         }
@@ -1051,7 +1072,7 @@ namespace NotfallSIM.Crash
             // Femur längs: Knieanprall des Insassen (FMVSS 208) bzw. Landung auf den Füßen — nicht beim Fußgänger und nicht bei
             // seitlicher Landung (in Unity gesehen: Fußgänger 43 kN, Sturz in Seitenlage 11 kN → Femurschaftfraktur 51 %)
             bool axialFemur = p.MechanismId != "fussgaenger" && (p.MechanismId != "sturz_hoehe" || feetFirst);
-            if (axialFemur) add("Oberschenkel rechts.Fax", Biomechanics.MaxAbs(Biomechanics.Cfc(g.FemurAxialR_N, dt, 600)) / 1000);
+            if (axialFemur) add("Oberschenkel rechts.Fax", Biomechanics.MaxPos(Biomechanics.Cfc(g.FemurAxialR_N, dt, 600)) / 1000);
             // Hüfte (Knieanprall, Rupp 2002/2003): Kraft längs des Femurs gegen die Toleranz der jeweiligen Haltung; die Adduktion
             // im Moment der größten Belastung entscheidet zwischen reiner Luxation und Luxationsfraktur
             if (axialFemur)
@@ -1092,12 +1113,12 @@ namespace NotfallSIM.Crash
             if (ligLog.Length > 0) Debug.Log("[Crash] Bänder — " + ligLog);
             if (p.MechanismId == "sturz_hoehe")
                 Debug.Log($"[Crash] Sturz: {(FallOrientation >= 0 && FallOrientation < FallLandingLabels.Length ? FallLandingLabels[FallOrientation] : "?")}; Gelenkkraft längs Unterschenkel " +
-                          $"{Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialR_N, dt, 600)) / 1000:0.0}/{Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialL_N, dt, 600)) / 1000:0.0} kN, " +
-                          $"längs LWS {Biomechanics.MaxAbs(Biomechanics.Cfc(g.LumbarFz_N, dt, 600)) / 1000:0.0} kN (3-ms-Wert {Biomechanics.Clip(Biomechanics.Cfc(g.LumbarFz_N, dt, 600), dt) / 1000:0.0} kN)" +
+                          $"{Biomechanics.MaxPos(Biomechanics.Cfc(g.TibiaAxialR_N, dt, 600)) / 1000:0.0}/{Biomechanics.MaxPos(Biomechanics.Cfc(g.TibiaAxialL_N, dt, 600)) / 1000:0.0} kN, " +
+                          $"längs LWS {Biomechanics.MaxPos(Biomechanics.Cfc(g.LumbarFz_N, dt, 600)) / 1000:0.0} kN (3-ms-Wert {Biomechanics.Clip(Biomechanics.Cfc(g.LumbarFz_N, dt, 600), dt) / 1000:0.0} kN)" +
                           (feetFirst ? "" : seatFirst ? " — nur LWS als axiale Last gewertet" : " — nicht als axiale Last gewertet"));
-            if (axialLegs && g.TibiaAxialR_N.Count > 10) add("Unterschenkel rechts.Fax", Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialR_N, dt, 600)) / 1000);
-            if (axialLegs && g.TibiaAxialL_N.Count > 10) add("Unterschenkel links.Fax", Biomechanics.MaxAbs(Biomechanics.Cfc(g.TibiaAxialL_N, dt, 600)) / 1000);
-            if (axialSpine && g.LumbarFz_N.Count > 10) add("LWS.Fz", Biomechanics.MaxAbs(Biomechanics.Cfc(g.LumbarFz_N, dt, 600)) / 1000);
+            if (axialLegs && g.TibiaAxialR_N.Count > 10) add("Unterschenkel rechts.Fax", Biomechanics.MaxPos(Biomechanics.Cfc(g.TibiaAxialR_N, dt, 600)) / 1000);
+            if (axialLegs && g.TibiaAxialL_N.Count > 10) add("Unterschenkel links.Fax", Biomechanics.MaxPos(Biomechanics.Cfc(g.TibiaAxialL_N, dt, 600)) / 1000);
+            if (axialSpine && g.LumbarFz_N.Count > 10) add("LWS.Fz", Biomechanics.MaxPos(Biomechanics.Cfc(g.LumbarFz_N, dt, 600)) / 1000);
             // Gelenkanschläge (JointStops): seitliche Biegung und Überstreckung des Knies, Überdehnung der Schulter
             if (rd.KneeJointRight) { add("Knie rechts.Biegung", g.KneeBendR_deg); add("Knie rechts.Überstreckung", g.KneeHyperR_deg); }
             if (rd.KneeJointLeft) { add("Knie links.Biegung", g.KneeBendL_deg); add("Knie links.Überstreckung", g.KneeHyperL_deg); }

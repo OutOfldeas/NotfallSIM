@@ -185,9 +185,9 @@ namespace NotfallSIM.Crash
                 else if (Bodies.TryGetValue(pair.otherColliderEntityId, out body)) bodyFirst = false;
                 else continue;
                 var otherId = bodyFirst ? pair.otherColliderEntityId : pair.colliderEntityId;
-                // Körperteil auf Körperteil (Arm zwischen Tür und Brustkorb, Bein an Bein): beide Gewebe geben nach — jedes
-                // nimmt die halbe Eindrückung auf. Starr gerechnet entstanden hier 70–240 kN und Stöße durch den ganzen Körper.
-                bool tissuePair = Bodies.ContainsKey(otherId);
+                // Körperteil auf Körperteil (Arm zwischen Tür und Brustkorb, Bein an Bein, Kopf auf Schulter): beide Gewebe geben
+                // nach, das weichere mehr (ImpactModel.ForcePair). Starr gerechnet entstanden hier 70–240 kN.
+                BodyInfo mate; bool tissuePair = Bodies.TryGetValue(otherId, out mate);
                 var bodyId = bodyFirst ? pair.colliderEntityId : pair.otherColliderEntityId;
                 if (Ignored.Contains(PairKey(bodyId, otherId)))
                 {
@@ -206,11 +206,11 @@ namespace NotfallSIM.Crash
                 var key = PairKey(bodyId, otherId);
                 double kObj = obj != null ? obj.Stiffness_N_m : 0, mObj = obj != null ? obj.Mass_kg : 0;
                 int n = pair.contactCount;
-                float maxDelta = 0;
+                float maxDelta = 0, mateDelta = 0;
                 for (int i = 0; i < n; i++)
                 {
                     float sep = pair.GetSeparation(i);
-                    float delta = Mathf.Max(0, -sep) * (tissuePair ? 0.5f : 1f);
+                    float delta = Mathf.Max(0, -sep);
                     Vector3 point = pair.GetPoint(i), normal = pair.GetNormal(i);
                     // VERIFY in Unity: Normale zeigt vom zweiten zum ersten Kollider; Schließgeschwindigkeit positiv, wenn sie sich nähern
                     Vector3 velB = vB + Vector3.Cross(wB, point - pB), velO = vO + Vector3.Cross(wO, point - pO);
@@ -225,12 +225,17 @@ namespace NotfallSIM.Crash
                     }
                     else if (obj != null && obj.Area_cm2 > 0) area = obj.Area_cm2;
                     area = System.Math.Min(area, region.maxArea_cm2);
-                    double f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out double tissueDelta);
+                    double f, tissueDelta, mateTissue = 0;
+                    if (tissuePair)
+                        f = ImpactModel.ForcePair(Model, region, body.Fat_m, mate.Region, mate.Fat_m, delta, closing, System.Math.Min(area, mate.Region.maxArea_cm2), out tissueDelta, out mateTissue);
+                    else
+                        f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out tissueDelta);
                     // Schädel bricht: Kraft bleibt auf der Bruchkraft. Für die Auswertung zählt die geforderte Kraft (Peaks, unten)
                     double fAct = ImpactModel.SkullPlateau(Model, region.region, f, area, out bool skullBroken);
                     if (skullBroken) SkullFractures.TryAdd(key, true);
                     pair.SetMaxImpulse(i, (float)(fAct * dt / n));
                     maxDelta = Mathf.Max(maxDelta, (float)tissueDelta);   // Gewebe unter dem Fett (Thoraxkompression)
+                    mateDelta = Mathf.Max(mateDelta, (float)mateTissue);
                     if (obj != null)
                     {
                         float ff = (float)f, aa = (float)area;
@@ -267,6 +272,7 @@ namespace NotfallSIM.Crash
                     }
                 }
                 if (maxDelta > 0) MaxIndent.AddOrUpdate(bodyId, maxDelta, (_, old) => Mathf.Max(old, maxDelta));
+                if (mateDelta > 0) MaxIndent.AddOrUpdate(otherId, mateDelta, (_, old) => Mathf.Max(old, mateDelta));
             }
         }
     }
