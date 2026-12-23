@@ -187,7 +187,13 @@ Die Sandbox misst am Ragdoll wie an einem Crashtest-Dummy und übersetzt die Wer
 
 **Hals und Femur:** Kraft und Moment im Kopf-Rumpf-Gelenk ergeben Nij (Intercepts FMVSS 208, 50. Perzentil Mann: Zug 6806 N, Druck 6160 N, Flexion 310 Nm, Extension 135 Nm). Die axiale Femurkraft kommt aus dem rechten Hüftgelenk.
 
-**Airbag (PKW frontal):** entfaltet sich 15 ms nach Crashbeginn in 25 ms um 25 cm aus dem Lenkrad und wirkt dann als Feder-Dämpfer-Polster (25 kN/m, 1500 N·s/m). Didaktisch.
+**Halsprüfung (`halsprobe` im Testlauf, 23.12.2026):** Kopf und Hals des Ragdolls am Pendel wie beim Hybrid III (49 CFR 572.33 [147]). Beugung 73,9° bei 103 Nm (Vorgabe 64–78°, 88–108 Nm), Streckung 83,2° (81–106°) bei 55 Nm; alle zwölf Grenzen der Vorschrift eingehalten. Grundsteifigkeit und Beugeanschlag sind daran abgestimmt, der Streckanschlag der Kopfgelenke folgt Leichenversuchen (Versagen bei 49,5 ± 17,6 Nm und 42,4 ± 8,0°, Nightingale 2007 [148]). Seitneigung wie Beugung (**Annahme**).
+
+**Schulter (`RagdollBuilder.SoftShoulder`):** Der Schultergürtel gibt mit 60 kN/m nach. Grundlage: Schlittenversuche mit Leichen gegen eine ungepolsterte Wand (Koh 2001 [149]) — 3,3 kN bei 6,7 m/s, 5,5 kN bei 9 m/s, Abstand BWK 1 zur Wand 88–154 mm kürzer (alle Versuche), rund 25 mm davon Weichteile. Dämpfung 300 Ns/m und Anschlag bei 12 cm sind **Annahmen**. Prüfung in Unity, Fall auf die Seite: 9 m/s → 5–5,5 kN und 108 mm; 6,7 m/s → 4,6 kN und 88 mm (etwas zu steif). Caupp 2014 [150] fand bei 4,5 m/s eine steifere Schulter, 135 ± 59 kN/m (vier Leichen; Weg zwischen beiden Schulterhöhen gemessen). Das Modell folgt Koh, die Abweichung ist offen.
+
+**Airbag (`AirbagGas.cs`):** Gassack mit einheitlichem Druck und Energiebilanz; das Gas entweicht durch zwei Öffnungen, der Insasse verdrängt Volumen, Kraft = Überdruck × Auflagefläche. Maße eines Mittelklassewagens nach Lu & Chan 2005 [151] (Stoffkreis 660 mm, zwei Öffnungen mit 38 mm, 152 kPa im geschlossenen Prüfbehälter; Workshop-Beitrag, **nicht begutachtet**). Aufgeblasen 50 cm breit, 30 cm tief, 44 Liter (Form eines Folienballons). **Annahmen:** Prüfbehälter 60 Liter, Gas 500 K, Ausflussbeiwert 0,7, Gasgenerator liefert 40 ms, höchstens 0,13 m² Auflage; Beifahrersack 110 Liter. PKW frontal 50 km/h: Spitze 59 kPa.
+
+**Gurt (`BeltStrap.cs`):** Schulter- und Beckengurt als Bänder mit 140 kN/m und Gurtlose, Verlust nach Hunt & Crossley 1975 [152]: F = k·s·(1 + λ·ṡ). Die Dämpfung wächst mit der Dehnung, das Band setzt daher weich ein. λ = 0,08 s/m ist eine **Annahme**.
 
 | Messwert | Grenzwert | Kurve | Status |
 |---|---|---|---|
@@ -539,7 +545,17 @@ wirksamen Masse. Die Steifigkeit des Gegenstands liegt in Reihe (Faust 100 kN/m)
 | Kopf (temporoparietal) | 1800 N/mm bei 5 cm², 4200 N/mm bei 52 cm² (log. interpoliert) | Allsop 1991 [95] |
 | Thorax | 26,2 N/mm bis 41 mm, darüber steiler (Melvin: ~120 N/mm ab 76 mm) | Melvin, zit. nach [96]; Kroell 1974 [97] |
 | Abdomen | 27 kN/m (6,3 m/s), 63 kN/m (9,2 m/s) | Hardy 2001 [58] |
-| Becken, Oberschenkel, Unterschenkel, Arm | Größenordnung, **Annahme** | — |
+| Oberschenkel | Weichteile bei 2,0 kN zusammengedrückt, danach Biegung des Femurs mit 300 N/mm | Asanuma 2017 [153] (Femur: Kerrigan 2003, dort zitiert) |
+| Unterschenkel | Weichteile bei 1,5 kN zusammengedrückt, danach Biegung der Tibia mit 185 N/mm | Asanuma 2017 [153] (Tibia: Kerrigan 2003, dort zitiert) |
+| Becken | Weichteile 100 N/mm (**Annahme**), Beckenring quer 450 N/mm (5,03 kN bei 11,2 mm, 9 Becken) | Molz 1997 [154] |
+| Arm | wie Unterschenkel, Weichteile dünner (**Annahme**) | — |
+
+**Ein Gesetz für alles (seit 23.12.2026, `ImpactModel.Contact`).** Gewebe, Fett und Gegenstand liegen in Reihe und tragen dieselbe
+Kraft; das Gewebe bestimmt den Verlust (Restitution). Unter einer schmalen Fläche — Stoßfänger, Kante, Schläger, Hammer — biegt sich
+der getroffene Röhrenknochen, flächig aufliegend bleibt er steif (1000 N/mm, **Annahme**). Der Weg, nach dem die Weichteile
+zusammengedrückt sind (Oberschenkel 25 mm, Unterschenkel 20 mm), ist eine **Annahme**. Vorher galten die Knochenwerte als Sekante;
+4 cm Eindrückung am Becken ergaben so 40 kN. Berühren sich zwei Körperteile, liegen beide Gewebe in Reihe. Je Paar trägt ein Punkt
+mit der Resultierenden, weil PhysX vier Paare gemeinsam löst und die Kraftgrenze sonst bis zu vierfach wirkt (`kontaktprobe`).
 
 Die zweite Thoraxsteifigkeit ist auf 60 kN/m gesenkt (statt ~120 N/mm): Mit Melvins Wert ergibt das Pendel von Kroell
 (23,4 kg, 6,7 m/s) nur etwa 25 % Kompression statt der gemessenen ca. 40 %; mit 60 kN/m sind es 32 % bei 4,7 kN.
@@ -592,8 +608,8 @@ Wurfgeschwindigkeiten sind Größenordnungen.
 
 Die Tischkante steht als Platte in 75 cm Höhe auf vier Beinen.
 
-**Grenzen.** Kantenbreite, Schnitttiefe je N und Gefäßtiefen geschätzt; Steifigkeit von Becken und Extremitäten
-geschätzt; Schädel- und Organwiderstand im Stichkanal geschätzt; Schweinegewebe statt menschlichem in [102–104].
+**Grenzen.** Kantenbreite, Schnitttiefe je N und Gefäßtiefen geschätzt; Steifigkeit des Arms und des Beckens
+in Längsrichtung geschätzt; Röhrenknochen tragen nach dem Bruch weiter; Schädel- und Organwiderstand im Stichkanal geschätzt; Schweinegewebe statt menschlichem in [102–104].
 Qualitativ, nicht forensisch.
 
 ## Körperbau und Fettgewebe (`BodyComposition.cs`, `impact_model.json` › `fat`)
@@ -647,9 +663,10 @@ Kanülenlänge 3–8 cm. Beispiele: BMI 21 mit 5 cm erreicht die Pleura zu > 90 
 
 **Fett im Kontakt.** Das Fett liegt in Reihe vor dem Gewebe, Steifigkeit E·A/Dicke. E hängt stark von der Dehnrate ab:
 Seifert 2023 [113] maß an Schweinefett 4,7 MPa bei 1000/s und 7,3 MPa bei 1900/s; das Modell legt ein Potenzgesetz durch
-beide Punkte und extrapoliert nach unten (bis 20 kPa, **Annahme**). Folge: Bei einem Schlag (6 m/s) ist Fett fast so steif
-wie das Gewebe darunter und dämpft nur wenig (4 cm Fett am Thorax: Kraft wenige Prozent kleiner); bei langsamem Druck ist
-es weich und nimmt den größten Teil der Eindrückung auf. Für die Thoraxkompression (Rippen) zählt nur die Eindrückung
+beide Punkte und extrapoliert nach unten (bis 20 kPa, **Annahme**). Maßgebend ist die Geschwindigkeit beim Auftreffen; mit der
+augenblicklichen wurde das Fett am Ende jedes Stoßes 200-mal weicher, die Kraft brach ein (bis 23.12.2026). Höchstens 70 % werden
+zusammengedrückt (**Annahme**), danach trägt das Gewebe darunter allein. Folge: Bei einem Schlag (6 m/s) ist Fett fast so steif
+wie das Gewebe darunter und dämpft nur wenig; bei langsamem Druck ist es weich und wird zuerst zusammengedrückt. Für die Thoraxkompression (Rippen) zählt nur die Eindrückung
 des Gewebes unter dem Fett. Ein „Polster-Effekt“ für stumpfe Gewalt ergibt sich so nur schwach — klinisch beschrieben
 ist er vor allem für den Bauch (Arbabi 2003 [114]), dessen stumpfe Verletzung die Gewalt-Sandbox noch nicht auswertet.
 
@@ -1077,3 +1094,11 @@ Angaben ohne Link (4, 8, 9, 23, 24, 25, 27, 29, 35) sind aus Referenzlisten übe
 144. Laan N, de Bruin KG, Bartolo D, Josserand C, Bonn D. Maximum Diameter of Impacting Liquid Droplets. Phys Rev Applied 2014;2:044018. [PDF](https://yakari.polytechnique.fr/people/josserand/papier/Radius.pdf)
 145. Hulse-Smith L, Mehdizadeh NZ, Chandra S. Deducing drop size and impact velocity from circular bloodstains. J Forensic Sci 2005;50(1):54–63. [Kurzfassung](https://ojp.gov/ncjrs/virtual-library/abstracts/deducing-drop-size-and-impact-velocity-circular-bloodstains)
 146. Attinger D, Moore C, Donaldson A, Jafari A, Stone HA. Fluid dynamics topics in bloodstain pattern analysis: comparative review and research opportunities. Forensic Sci Int 2013;231(1–3):375–396.
+147. 49 CFR § 572.33 — Hybrid III 50th percentile male, neck. [Link](https://www.law.cornell.edu/cfr/text/49/572.33)
+148. Nightingale RW, Chancey VC, Ottaviano D, Luck JF, Tran L, Prange M, Myers BS. Flexion and extension structural properties and strengths for male cervical spine segments. J Biomech 2007;40(3):535–542. [Link](https://doi.org/10.1016/j.jbiomech.2006.02.015)
+149. Koh S, Cavanaugh J, Zhu J. Injury and Response of the Shoulder in Lateral Sled Tests. Stapp Car Crash Conference 2001, SAE 2001-22-0005. [Link](https://doi.org/10.4271/2001-22-0005) (17 Schlittenversuche)
+150. Caupp S, Kang Y, Moorhouse K, Suntay B, Herriott R, Bolte J. PMHS Shoulder Stiffness Determined by Lateral and Oblique Impacts. Poster, Ohio State University 2014. [PDF](https://ibrc.osu.edu/wp-content/uploads/2014/05/Caupp_Poster_2014.pdf)
+151. Lu Z, Chan P. Finite Element Model Simulation of Airbag-Dummy Interaction. 33rd International Workshop on Injury Biomechanics Research, NHTSA 2005, Beitrag 33-9. [PDF](https://www-nrd.nhtsa.dot.gov/pdf/BIO/Proceedings/2005_33/33-9.pdf) (nicht begutachtet)
+152. Hunt KH, Crossley FRE. Coefficient of Restitution Interpreted as Damping in Vibroimpact. J Appl Mech 1975;42(2):440–445. [Link](https://doi.org/10.1115/1.3423596)
+153. Asanuma H, Yanaoka T, Takahashi Y. Response corridors to evaluate the biofidelity of the lower limbs of pedestrian dummies. 25th ESV Conference 2017, Paper 17-0033. [PDF](https://www-nrd.nhtsa.dot.gov/pdf/ESV/Proceedings/25/25ESV-000033.pdf)
+154. Molz FJ, George PD, Go LS, Bidez MW, King AI, Alonso J. Simulated automotive side impact on the isolated human pelvis: Phase I: Development of a containment device; Phase II: Analysis of pubic symphysis motion and overall pelvic compression. SAE 973321; 1997. [Link](https://doi.org/10.4271/973321)

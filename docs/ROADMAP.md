@@ -3,6 +3,52 @@
 Arbeitsliste von NotfallSIM. Die Modellbeschreibungen und Quellen stehen in [`LITERATUR.md`](LITERATUR.md). Was noch auf Annahmen beruht, listet [`ANNAHMEN.md`](ANNAHMEN.md).
 Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ heißt: im Editor auf dem PC durchgespielt.
 
+## Durchlauf in Unity am 23.12.2026 (14:45–19:15 Uhr, Stand 41e105b)
+
+Schockraum, alle Modi der Unfall-Sandbox und die Gewalt-Sandbox mit Messaufträgen durchgespielt (`Editor/Testlauf.cs`, Anleitung im README), zuletzt ohne eine Ausnahme im Protokoll. Dazu 106 Tests, Abgleich C#/Browser identisch, 322 Shader-Varianten ohne Fehler.
+
+| Fall (50. Perzentil Mann, angegurtet, Airbag) | Messwerte jetzt | vor den Korrekturen |
+|---|---|---|
+| PKW frontal 50 km/h | HIC 268, Nij 0,4, Brustkorb 73 mm / 66 g, Airbag bis 59 kPa | HIC 216, Nij 0,40, 73 mm / 62 g |
+| PKW seitlich 50 km/h | HIC 113, Nij 0,2, Brust 44 g, Becken 6,0 kN, Bauch 3,6 kN | HIC 1550–3035, Nij 0,9–1,1, Brust 94–106 g |
+| PKW Heck Δv 16 km/h | HIC 65, NIC 12,7 m²/s² → HWS-Distorsion 4 % | HIC 59, NIC 12,2 |
+| Fußgänger 40 km/h | Oberschenkel an der Haubenkante 15 kN, Knie rechts 30° seitlich, Kopf auf den Boden HIC 4066 | Oberschenkel bis 34 kN, beide Schultern „luxiert“ |
+| Motorrad 48 km/h gegen PKW-Seite | Becken 6,5 kN, Brustkorb 121 mm (Anschlag, Dachkante), HIC 128 | Becken am Tank 55 kN |
+| Sturz 6 m, Füße voran | Unterschenkel 18–20 kN, LWS 10,9 kN, Becken 13,7 kN | LWS 17 kN, Becken 22,7 kN |
+| Schläger 25 m/s auf den Oberschenkel | 2,7 kN, Femurfraktur 16 % | traf das Becken mit 51 kN |
+| Schläger 25 m/s auf den Oberarm, Person steht | 3,9 kN | 21,9 kN (Messfehler, siehe unten) |
+
+**Gegen Versuche geprüft (in Unity, mit dem echten Ragdoll)**
+- [x] **Hals**: Pendelprüfung des Hybrid III (49 CFR 572.33) bestanden, Beugung 73,9° / 103 Nm, Streckung 83,2° / 55 Nm, alle zwölf Grenzen (`halsprobe`)
+- [x] **Schulter seitlich**: Fall auf die Seite mit 9 m/s — BWK 1 nähert sich dem Boden um 11 cm (Leichen 8,8–15,4 cm je nach Versuch), über den Schultergürtel laufen 5–5,5 kN (Leichen 5,5 kN; Koh 2001). Zusätzlich drückt der Arm mit 5,1 kN auf die Rippen; bei Koh maß eine eigene Platte den Thorax, der Vergleich ist daher nur ungefähr. Mit 6,7 m/s etwa 4,6 kN statt gemessener 3,3 kN
+- [x] **Kontakt**: berechnete Kraft = wirkende Kraft = Sensor, für Kugel, Kapsel und Quader, einzeln und gemeinsam (`kontaktprobe`)
+- [x] **Gelenke**: Vorzeichen und Bezug von `currentForce`/`currentTorque`, Stärke der Antriebe (`gelenkprobe`)
+
+**Fehler in der Physik, gefunden und behoben**
+- [x] Die Kraftgrenze eines Kontakts wirkte bis zu vierfach, sobald sich mehrere Körper berührten (PhysX löst vier Paare gemeinsam) → ein Kontaktpunkt je Paar mit der Resultierenden
+- [x] Drehantriebe der Gelenke (Muskeln, Haltetonus) wirkten nur zu einem Viertel → `SlerpTone`
+- [x] Eine Gelenkgrenze von 0 mit Feder behandelt Unity als gesperrt → Schultergürtel als Antrieb, 60 kN/m
+- [x] Oberarm und Brustkorb berührten sich nicht: Die Tür schob den Arm hinein, bis der Gelenkanschlag 31 kN auf einmal übertrug
+- [x] Unterhautfett wurde am Ende jedes Aufpralls 200-mal weicher (Dehnrate aus der augenblicklichen Geschwindigkeit), die Kraft brach ein. Jetzt gilt die Aufprallgeschwindigkeit, höchstens 70 % Stauchung
+- [x] Kennwerte des Knochens an Becken, Bein und Arm als Sekante gelesen (40 kN bei 4 cm) → Steigungen; Femur, Tibia und Beckenring geben nach (Messwerte)
+- [x] Schließgeschwindigkeit am falschen Bezugspunkt (Form statt Schwerpunkt); quer liegende Schläger zählten als Stoß mit dem Ende; Schnitte an Armen und Beinen saßen verdreht
+- [x] Schulterwinkel sprang bei gehobenem Arm um 360°: falsche Momente, „155° überdehnt“, Luxation 100 %
+- [x] Reibung haftete starr (Kreuzbandriss beim reinen Seitenaufprall) → Scherung der Weichteile
+- [x] Airbag als Gasmodell (Druck, Abströmen) statt Feder; Gurte als Bänder mit Gurtlose
+- [x] Gewalt-Sandbox: Die Schrittweite wechselt zwischen 1 und 0,1 ms, der Sensor teilte den Impuls des vorigen Schritts durch die Länge des neuen. Ein Treffer am Ende eines groben Schritts zählte zehnfach
+- [x] Anprallseite aus der Kraftrichtung (Aufprall von links galt als „von rechts“); Dehnrate der Organe 20-fach zu hoch; NIC nur noch beim Heckanprall; ein Stich über die Segmentgrenze zählte doppelt
+
+**Darstellung, gefunden und behoben**
+- [x] Lagerung auf der Trage (Arme, Beine, Kopfpolster, 30°/45°); gebrochenes Bein schwebte 9 cm; Haar und Stoff flimmerten; Verband rosa
+- [x] Haut nach jeder Berechnung ohne Umgebungslicht, Beine braun bis schwarz (Unity 6000.6 verliert es bei `enabled` aus/an) → `forceRenderingOff`
+
+**Offen**
+- [ ] Wirbelsäule gibt längs nicht nach (LWS 11 kN beim Sturz aus 6 m); brechende Wirbelkörper und Röhrenknochen tragen weiter volle Last
+- [ ] Helm der Motorradfahrer nur als Faktor, nicht sichtbar; Dämpfung durch den EPS-Schaum rechnen
+- [ ] Hals seitlich und Brustkorb seitlich ohne eigene Messdaten (Seitneigung wie Beugung; Rippen seitlich nur als Kontakt); Schulterverletzung aus der Eindrückung (Koh 2001: 106 mm → 50 % MAIS 2)
+- [ ] Schulter bei 6,7 m/s etwas zu steif, Caupp 2014 fand sie aber noch steifer (135 ± 59 kN/m); Kopf-Boden-Aufprall beim Fußgänger streut stark (HIC 3 800–7 900)
+- [ ] „Ältere Fußgängerin“ hat den Männerkörper; Tourniquet, Schiene und Drainage nicht aus der Nähe angesehen
+
 ## Durchlauf in Unity am 17.11.2026 (22–23 Uhr, Stand 87ee34a)
 
 **Geprüft, läuft**
@@ -39,7 +85,7 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 - [~] Sturz: Nach der Hocke schlägt das Gesäß auf (Becken 14–15 kN schon aus 3 m → AIS3+ 97 %). Analyse (16.12.): Die Kurve ist nicht das Problem — senkrechte Beckenbelastung (Präparate im Fallturm) ergibt 50 % AIS3+ schon bei 5,9 kN axial / 6,6 kN resultierend, AIS4 bei 7,5/8,4 kN (Yoganandan 2023); 14 kN wären auch dort fast sicher eine Verletzung. Das Problem ist die Bewegung: Das Ragdoll sinkt kerzengerade in die tiefe Hocke. Energie bei 3 m ≈ 2,2 kJ (+0,4 kJ in der Hocke); die Beine fangen im Modell nur ≈ 1 kJ ab (Kniestrecker 0,75 × 265 Nm, Hüfte bisher mit dem Moment der Beugung, Sprunggelenk starr)
   - [x] Voreinstellung „angespannt“ beim Sturz (Voraktivierung vor dem Aufsetzen, steigt mit der Fallhöhe; 3 m Fall = 0,78 s) — nur offline
   - [x] Landung: Hüfte mit dem Moment der Streckung 214/159 Nm (Harbo 2012 isokinetisch 197/151 Nm, mit dem Verhältnis der Beugung auf isometrisch umgerechnet — Annahme) statt Beugung 167/101 Nm — nur offline. Keine Überhöhung für nachgebende Muskeln: willentlich exzentrisch kaum über isometrisch (Beltman 2004: 270 gegen 252 Nm)
-  - [ ] In Unity nachmessen: 3 m und 6 m Füße voran, Becken- und Unterschenkelkraft gegen die Tabelle oben
+  - [~] In Unity nachgemessen (23.12.): 6 m Füße voran, angespannt — Unterschenkel 17,8/19,7 kN, LWS 10,9 kN, Becken 13,7 kN, Femur 7,9 kN; 3 m offen
   - [ ] Offen: ~~Sprunggelenk~~ (18.12. eingebaut, in Unity nachmessen), Abrollen/Wegkippen statt symmetrischer Hocke (reale Landungen sind nie ganz symmetrisch), Arme zum Abstützen; Beckenkurve für senkrechte Last (Yoganandan 2023) als eigene Messgröße statt des Seitenaufprall-Kriteriums (ES-2-Schambein) — ändert die Größenordnung kaum
 - [x] Wundort der Stichverletzungen aus dem Einstich (16.12., nur offline): `WoundSite` bestimmt aus dem Hauteintritt im Anatomiemodell den Zwischenrippenraum (Rippen und Knorpel in der Projektion: vorn/hinten senkrecht, seitlich waagerecht nach innen), „über der n. Rippe“, „über dem Brustbein in Höhe …“, die Orientierungslinie (parasternal, MCL aus der Schlüsselbeinmitte, vordere/mittlere/hintere Axillarlinie 62°/90°/118° — Annahme, Skapularlinie aus dem unteren Skapulawinkel, paravertebral), Bauchregion (Epigastrium, Ober-/Mittel-/Unterbauch, periumbilikal, Flanke, Lendenregion; Subkostalebene an der 10. Rippe, Beckenkamm), Hals (vorn/seitlich/Nacken), Ober-/Unterschenkel (Seite, Drittel) und den getroffenen Lungenlappen. `injuries.json › siteTexts` sagt, welche Textstelle ersetzt wird; der Fall trägt die Ersetzungen, die Sitzung wendet sie auf ihre Datenbank-Kopie an (IDs bleiben). Beispiel: „Stichwunde im 6. Zwischenrippenraum links in der mittleren Axillarlinie“, CT „Stichkanal durch den 6. ICR, Lungenlazeration im Unterlappen“. In Unity prüfen: Befund im Schockraum nach einem Stich in der Gewalt-Sandbox
 - [ ] Gewalt: Messerstich drückt den liegenden Körper mit 3–5 kN in den Boden („Prellmarke Thorax seitlich (Bodenkontakt)“) — Wucht des Wurfs prüfen
@@ -73,7 +119,7 @@ Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ 
 
 ## Realistische Darstellung: Haut, Gesicht, Wunden, Blut, Fahrzeuge (23.12.2026, nur offline)
 
-Geprüft mit der Offline-Bühne (`Tests/render/`: echter Projektcode, echte Shader mit der URP-Bibliothek, Vulkan auf der CPU), 103 Tests, Abgleich C#/Browser identisch, 322 Shader-Varianten ohne Fehler. **In Unity noch nicht gesehen.** Bilder: `docs/bilder/grafik_raum_gesicht.png`, `grafik_stumpf_fraktur.png`, `grafik_platzwunde_laparotomie.png`, `grafik_fahrzeug.png`
+Geprüft mit der Offline-Bühne (`Tests/render/`: echter Projektcode, echte Shader mit der URP-Bibliothek, Vulkan auf der CPU), 103 Tests, Abgleich C#/Browser identisch, 322 Shader-Varianten ohne Fehler. In Unity gesehen am 23.12. (Abschnitt oben). Bilder: `docs/bilder/grafik_raum_gesicht.png`, `grafik_stumpf_fraktur.png`, `grafik_platzwunde_laparotomie.png`, `grafik_fahrzeug.png`
 
 - [x] **Farben physikalisch gerechnet:** Blut als Schichtdicke in mm (Kubelka–Munk mit gemessenem Hämoglobin, Sättigung, Eintrocknen), Haut = blutleere Haut + Hämoglobin (Blässe, Zyanose, Marmorierung, Hämatom ändern dieselbe Größe), Streuung unter der Haut nach Krümmung und Dicke
 - [x] **Gesicht und Körper:** Augen (Iris, Pupille nach Hirndruck/Kreislaufstillstand, Lidschluss nach GCS), Wimpern, Brauen, kurzes Haar, Lippen mit Mundspalte, Nägel, Venen; Unterhose als eigener Stoff
@@ -82,7 +128,8 @@ Geprüft mit der Offline-Bühne (`Tests/render/`: echter Projektcode, echte Shad
 - [x] **Raum:** gerundete Möbelkanten, Rohrgeländer, PVC-Boden, Licht der OP-Leuchte und Deckenleuchten neu abgestimmt
 - [x] **Fahrzeuge:** Karosserie mit Radläufen, Sicke, A-/B-Säulen, Innenverkleidung, Türfugen, Griffen, Spiegeln, Grill, Kennzeichen; Räder mit Speichenfelgen und Bremsscheibe; scharfe Blechkanten (Ecken an Kanten gedoppelt); Lack/Glas/Gummi mit eigener Glätte. Lenkrad als Ring, Airbag als Kissen, runde Polster. **Sichtbarer Dreipunktgurt** (`BeltVisual`), Verlauf wie die Gurtmarken. PKW-Schlittenmodus: Räder sichtbar, Fahrbahn 27 cm tiefer gezeichnet. Kollider, Kräfte und Verformungsmodell unverändert
 - [x] Dabei gefundene Fehler behoben: Platzwunde mit Schwellung war unsichtbar; Prellungen doppelt gezeichnet; 20-mL-Beule 5 cm hoch (jetzt höchstens 12 mm); Schnitt nach einer Fraktur verlor die Gewichte des Fragments; Röntgenblick aus/an verlor den Werkstoff der Wundwände; alte Wund-Shader ohne Lampenschatten; **Hautzipfel zwischen Arm und Brust sowie zwischen den Beinen** (seit der feinen Haut vom selben Tag: an 17 Ecken Gewichte der Gegenseite); **Beulen in der Achsel** (Haut dort neu gespannt, `tools/anatomy/limb_skin.py`); Gefäße und Nerven blieben bei einem Bruch stehen und ragten aus der Haut
-- [ ] **In Unity prüfen:** Shader nicht rosa (erster Start übersetzt sie, dauert); Lidschluss und Pupillen; Haar und Unterhose am Ragdoll; Spritzer als Kugeln; Röntgenblick an/aus; Laparotomie; Gurt in der Wiedergabe (bewegt sich mit, verschwindet während der Berechnung); PKW frontal/Seite/Heck: Räder, Fahrbahn, Glaswürfel auf der Fahrbahn; Bildrate je Grafikstufe
+- [x] In Unity gesehen (23.12.): Shader in Ordnung, Haar und Unterhose am Ragdoll, Gurt in der Wiedergabe, Räder, Fahrbahn, Glaswürfel; Gewalt-Sandbox 242 Bilder/s
+- [ ] **In Unity noch ansehen:** Lidschluss und Pupillen aus der Nähe, Spritzer, Laparotomie, Bildrate je Grafikstufe
 - [ ] Offen: Endglied-Knochen der Finger und kleinen Zehen ragen stellenweise höchstens gut 1 mm aus der feinen Haut (nur im Röntgenblick zu sehen; `check_anatomy.py` 142 von 145)
 - [ ] Offen: Kleidung am Unfallopfer; Fahrbahn und Barriere ohne Textur; Motorrad noch einfach; Schnitte am Unterarm bleiben bewusst bei der alten, einfachen Darstellung
 - [ ] Verdacht (nicht geprüft): `BakeMesh(useScale)` in `AnatomyPatient.BuildRegions` — Klickflächen könnten um etwa 6 % versetzt sein
@@ -96,7 +143,7 @@ Geprüft mit der Offline-Bühne (`Tests/render/`: echter Projektcode, echte Shad
 - [x] Untersuchung: Region „Hals“ wird mit dem Kopf untersucht (Klickflächen, Verletzungszeichen); Unterhautfett am Hals wie an der Brustwand (wie bisher); Kontaktsteifigkeit am Hals fällt auf die des Thorax zurück
 - [x] Offline: Haut beim Beugen, Strecken, Neigen und Drehen ohne Risse (`docs/bilder/hals.png`); Test „Hals: eigenes Segment …“
 - [ ] Offen: Kontaktsteifigkeit des Halses (Kehlkopf: Melvin et al. 1973, SAE 730967 — Werte noch nicht erschlossen); Verletzungen aus der Bewegung des unteren Gelenks (HWS-Distorsion, Facettengelenke) und Nij-Zuordnung weiterer Verletzungen; Halsfett mit eigener Messung; Unterteilung C0–C1/C1–C2 und Aufteilung Beugung/Streckung nach Daten
-- [ ] In Unity prüfen: Crash frontal und seitlich — Kopfbewegung plausibel, kein Zittern an den kleinen oberen Grenzen (Seitneigung 4,75°), Nij-Werte gegenüber vorher; Schockraum-Lagerung (Oberkörper hoch), Haut am Hals; Gewalt-Sandbox stehend: Kopf bleibt oben (Tonus an beiden Gelenken)
+- [x] In Unity geprüft (23.12.): Halsprüfung bestanden, Nij 0,2–0,5 im PKW, Lagerung mit erhöhtem Oberkörper, Kopf bleibt im Stand oben
 
 ## Brustkorb, Gurt und Rippenrisiko (23.12.2026, nur offline)
 
@@ -109,10 +156,10 @@ Geprüft mit der Offline-Bühne (`Tests/render/`: echter Projektcode, echte Shad
   | 23,1 kg / 7,15 m/s | 5,40 kN, 66,9 mm | 5,34 kN, 67,2 mm (Lobdells Modell) |
 
   Unabhängige Gegenprobe: Restkraft nach Relaxation bei 23 mm ≈ 24 % (Kent 2003: 10–30 %)
-- [x] **Schultergurt als ein Band** (`Crash/ShoulderBelt.cs`): eine Bandkraft, davon **50 % der Kraft** am Brustbein (Kent 2004: Gurt 2,28 kN, Stempel 1,14 kN für 4,6 cm; Kent 2003 mit 2 Leichen eher 33 %). **Fehler behoben**: Vorher waren die 50 % (und die alten 20 %) ein Anteil der Gurt*steifigkeit* — weil das Brustbein nachgibt, kamen dort statisch nur 21–27 % (bzw. 11 %) der Kraft an
+- [x] **Schultergurt als ein Band** (seit 23.12. `Crash/BeltStrap.cs`, Schulter- und Beckengurt): eine Bandkraft, davon **50 % der Kraft** am Brustbein (Kent 2004: Gurt 2,28 kN, Stempel 1,14 kN für 4,6 cm; Kent 2003 mit 2 Leichen eher 33 %). **Fehler behoben**: Vorher waren die 50 % (und die alten 20 %) ein Anteil der Gurt*steifigkeit* — weil das Brustbein nachgibt, kamen dort statisch nur 21–27 % (bzw. 11 %) der Kraft an
 - [x] **Risikokurve Brustkorbeindrückung** aus Kent & Patrie 2005 (93 Leichenversuche, unabhängig von der Belastungsart): 50 % schwere Verletzung (> 6 Rippenfrakturen) bei 95 mm mit 35 J. statt didaktisch 55 mm. Neuer Kurventyp „logistic“. Nötig, weil das Modell jetzt menschliche Eindrückung liefert (Gurtspitze 5 kN ≈ 60 mm), nicht die des steiferen Dummys. Harter Anschlag 12 statt 9 cm (Annahme)
 - [x] 98 Tests, Parität, Platzhalterprüfung ohne Fehler
-- [ ] In Unity prüfen: PKW frontal 50 km/h mit Gurt/Airbag — Eindrückung vorher 44 mm, erwartet je nach Gurtkraft 55–70 mm (Protokoll „Gurt S … N, Brust … mm“), kein Zittern am Brustbein, Gurt hält auch im Szenario, Gurtmarken vorhanden, VC (steigt mit der weicheren Brust, Kurve unverändert)
+- [x] In Unity geprüft (23.12.): PKW frontal 50 km/h 73 mm, VC 0,8 m/s, Gurtmarken vorhanden, Gurt hält auch im Szenario
 - [ ] **Offen, wichtig bei stumpfem Brustanprall**: Die Brustbeinplatte ragt nur 22 mm vor die starre Thorax-Box. Breite Gegenstände (Lenkrad, Armaturenbrett, Schläger) treffen danach die Box — Eindrückung zu klein, Kraft zu groß. Gurt und Airbag nicht betroffen. Lösung: vordere Brustwand als eigener Kollider mit ≈ 12 cm Weg; nur mit Unity-Test
 - [ ] Offen: Bereiche ohne Messdaten — Gurttempo über 46 mm (dort greift die steife zweite Feder, an Stößen bestimmt), Stöße über 7,2 m/s (Kroell 1974, bis 9,8 m/s); Gurtband ohne Kraftbegrenzer (140 kN/m, Annahme); Rippenserienfraktur (≥ 3 Rippen) wird mit der Kurve für > 6 Frakturen eher unterschätzt; Brusttiefe fest 229 mm
 
@@ -121,12 +168,12 @@ Geprüft mit der Offline-Bühne (`Tests/render/`: echter Projektcode, echte Shad
 - [x] **Gemessene Steifigkeit jenseits des Bewegungsumfangs** statt der Eigenfrequenz 100 rad/s (`joint_ranges.json › stops`, Nm/rad, mit Quelle): **Knie seitlich** 1283 Nm/rad — Kajzer et al. 1993 (IRCOBI, 17 dynamische Versuche am gestreckten Knie): erster Schaden (Innenband) bei etwa 10° Biegung mit 101 ± 21 Nm (16 km/h) bzw. 123 ± 35 Nm (20 km/h); linear vom Rand des Modell-Umfangs (5°) bis 112 Nm bei 10°. Der bisherige Standard ergab hier ≈ 1300 Nm/rad — die Annahme lag also richtig. **Sprunggelenk** Inversion 56 / Eversion 171 Nm/rad (Funk et al. 2002, dynamisch ohne Axiallast: 21 Nm bei 38° bzw. 47 Nm bei 28°, ab dem Rand bei 4 Nm nach Schwarz 2011), Dorsalextension 61 / Plantarflexion 135 Nm/rad (Parenteau et al. 1998, quasistatisch: 33,1 Nm bei 44° bzw. 40,1 Nm bei 71,6°). Vorher ≈ 100 Nm/rad in alle Richtungen
 - [x] Unity kennt je Achse nur eine Feder: es bekommt die weichere Seite, der `PassiveJointDriver` ergänzt die steifere (`JointRange.StopSet`, `ExtraStopMoment`; Dämpfungsgrad weiter 0,5). Dabei behoben: Auf der engeren Seitwärtsseite zählte jenseits der Unity-Grenze der Anschlag doppelt (Treiber + Unity)
 - [x] Test „Gelenkanschläge: gemessene Steifigkeit …“ (Werte aus den Versuchen nachgerechnet, Aufteilung Unity/Treiber); Platzhalterprüfung ohne Fehler
-- [ ] In Unity prüfen: Fußgänger 40 km/h und Sturz (Inversion des Fußes jetzt weicher → mehr Inversion, ATFL/CFL-Kraft), kein Zittern am Fuß; Knie seitlich wie vorher
+- [x] In Unity geprüft (23.12.): Fußgänger Inversion 39°, ATFL 0,5 × Bruchlast; Sturz Inversion 32°; ruhig
 - [x] **Knie-Überstreckung** 190 Nm/rad: rein passive Überstreckung an 6 Leichenknien (J Biomech Eng 2011;133:011012) reißt beide Kreuzbänder bei 33,6 ± 11° und 108 ± 46 Nm; linear vom Rand des Umfangs (1,0°) mit 0 Nm. Die Beugeseite bleibt beim Standard (Unity bekommt die Überstreckung, der Treiber ergänzt die Beugung)
 - [x] **Knie-Drehung** 11,3° je Richtung statt ±5° (Ahrens 2011, 6 Präparate, gestreckt mit intaktem VKB: innen 10,3° bei 12,8 Nm, außen 12,3° bei 14,8 Nm), Anschlag danach 70 Nm/rad = Sekante der Laxitätskurve (Torsions-Versagensdaten fehlen → eher zu weich). Vorher teilte sich die Drehung in Unity die Feder mit der Seitwärtsbiegung (1283 Nm/rad) — rund 18-mal zu steif. Jetzt bekommt Unity die weichste Seite der Y/Z-Feder (Drehung), Seitwärts ergänzt der Treiber; neuer Zweig für die Drehung im `PassiveJointDriver` mit eigenem Trägheitsmoment um die Längsachse für die Dämpfung (`stops.rot`, `JointStopSet.KRot/CRot`, `JointRest.UnityZ`)
 - [x] **Sprunggelenk unter Axiallast**: mit 2 kN Druck (Funk 2002, neutral) Inversion 77 ± 27 Nm bei 40° und Eversion 142 ± 100 Nm bei 41° → 226 / 297 Nm/rad statt 56 / 171 ohne Last. Der Treiber liest die Gelenkkraft längs des Unterschenkels und interpoliert linear zwischen 0 und 2 kN, darüber bleibt der 2-kN-Wert (`stops.abdLoaded/addLoaded/loadedAxial_N`, `KAbdAt/KAddAt`; Annahme: nur zwei Laststufen gemessen)
 - [x] Test „Gelenkanschläge …“ erweitert (108 Nm bei 33,6°, Drehung 11,3°, Aufteilung Unity/Treiber am Knie, Interpolation der Axiallast); 97 Tests grün, Parität identisch, Platzhalterprüfung ohne Fehler
-- [ ] In Unity prüfen: **Vorzeichen/Betrag der Axialkraft** (`currentForce` längs des Unterschenkels; Fußgänger und Sturz auf die Füße: Steifigkeit muss steigen), Knie-Drehung beim Fußgänger (Fuß am Boden, Körper dreht) ohne Zittern, Sitzhaltung mit weiterem Drehumfang
+- [x] In Unity geprüft (23.12.): Vorzeichen der Axialkraft (`gelenkprobe`: `currentForce` wirkt auf das Kindsegment)
 - [ ] Offen: Ellbogen, Schulter, Hüfte, Wirbelsäule, Handgelenk und Fußdrehung weiter mit 100 rad/s. Gesucht und nicht verwertbar: Ellbogen-Überstreckung (Duma 2006, 24 Präparate: 50 % Verletzungsrisiko bei 56 Nm, Luxation bei 93 Nm — aber ohne Winkel, also keine Steifigkeit; taugt eher als Verletzungskriterium); Knie-Torsion bis zum Versagen ohne Zahlen gefunden
 
 ## Trägheit der Segmente nach de Leva (23.12.2026, nur offline)
@@ -135,7 +182,7 @@ Geprüft mit der Offline-Bühne (`Tests/render/`: echter Projektcode, echte Shad
 - [x] Unterschied zu vorher (grob, 80 kg): Gliedmaßen meist ±10–25 %, Hand quer −40 %, Becken −25 % (quer), Abdomen +46 %, Thorax −50 % um die Querachse — der Thorax hatte als Box mit gleichmäßiger Dichte zu viel Trägheit beim Beugen
 - [x] **Steifigkeit der weichen Anschläge** jetzt aus dem echten Trägheitsmoment um die Beugeachse durch das Gelenk (Schwerpunktsanteil + Steiner) statt der Näherung m·(d² + 0,01 m²); Ziel weiter 100 rad/s (Annahme). Oberschenkel dadurch etwa +30 % steifer, Hand etwa halb so steif (Untergrenze 30 Nm/rad bleibt)
 - [x] Test „Trägheit …“ (Zahlenprobe Oberschenkel gegen die Tabelle, Schwerpunkt, Achsen, Körperschwerpunkt); Platzhalterprüfung ohne Fehler
-- [ ] In Unity prüfen: Protokollzeile „[Ragdoll] Trägheit nach de Leva …“; Ragdoll stabil (kein Zittern an Hand/Fuß mit den weicheren Anschlägen); Messwerte PKW frontal 50 km/h, Fußgänger 40 km/h, Sturz 3 m gegenüber vorher (HIC, Nij, Femurkraft, Kopfweg)
+- [x] In Unity geprüft (23.12.): Protokollzeile vorhanden, Ragdoll in allen Modi stabil
 
 ## Bandkraft als Verletzungskriterium (22.12.2026, nur offline)
 
@@ -145,7 +192,7 @@ Geprüft mit der Offline-Bühne (`Tests/render/`: echter Projektcode, echte Shad
 - [x] **Kreuzbänder auch aus der Scherkraft**: Das Ragdoll-Knie kann nicht verschieben, die Schublade (Knie am Armaturenbrett → hinteres Kreuzband) zeigt sich nur als Gelenkkraft quer zur Tibia. Hinteres Kreuzband trägt 95 % davon gegen Schub nach hinten, vorderes 86 % gegen Schub nach vorn (Butler, Noyes & Grood 1980), CFC 600; gewertet wird das Größere von Dehnung und Scherkraft. Nicht bei Stürzen in Seiten-/Rückenlage (Gelenkkräfte vom Bodenkontakt verfälscht)
 - [x] Messgrößen „Knie rechts/links.VKB/HKB/Innenband/Außenband“, „Sprunggelenk rechts/links.ATFL/CFL“ = größte Bandkraft / Bruchlast, Normalverteilung um 1 mit der Streuung der Bruchlast (sonst der Reißspannung; HKB 0,25 angenommen) → Kniebandverletzung bzw. Außenbandverletzung OSG. Kniewinkel (EEVC) und Inversion (Fong 2009) bleiben als **Ersatz** für das Ragdoll ohne Bänder: neue Option `unlessMetric` in injury_risk.json schaltet sie ab, sobald die Bandkraft gemessen wurde (sonst zählte dasselbe Ereignis doppelt)
 - [x] Test „Bandkraft …“ (Kennlinie, Bruchlast bei der Bruchdehnung, Streuung = SD, Drehpunkt, VKB/HKB/Kollateralbänder je Beugung, Ersatzkriterium, Röntgentext); Platzhalterprüfung des Unity-Codes ohne Fehler
-- [ ] In Unity prüfen: **Vorzeichen der Scherkraft** (`currentForce` — PKW frontal mit Knieanprall muss das HKB belasten, nicht das VKB; Protokollzeile „[Crash] Bänder — …“); Knie mit neuem Drehpunkt: Sitzhaltung, Haut am Knie, Beugen ohne Zittern; Größenordnung der Bandkräfte frontal 30/50 km/h und Fußgänger (Valgus am Stoßfänger → Innenband)
+- [x] In Unity geprüft (23.12.): Vorzeichen berichtigt (vorher waren vorderes und hinteres Kreuzband vertauscht). Knieanprall beim Motorrad → hinteres Kreuzband 1,7 ×, Fußgänger am Stoßfänger → Innenband 1,4 × Bruchlast, PKW frontal unter 0,3 ×
 - [ ] Offen: Bänder wirken noch nicht auf die Bewegung zurück (der weiche Anschlag mit angenommener Steifigkeit bremst, nicht die Bänder) — nächster Schritt wäre, die Bandkräfte als Kräfte an den Ansatzpunkten anzulegen und den Anschlag dafür zu entschärfen. Schematische Ansatzpunkte: Außenband am längsten in tiefer Beugung (anatomisch in Streckung), ATFL schon in Plantarflexion sehr lang, CFL kürzer als real (1,7 statt 2–3 cm) — deshalb reißt im Modell bei Inversion eher das CFL als das ATFL. Valgus dreht um die Gelenkmitte statt um den lateralen Kondylus (Innenband wird zu wenig gedehnt). Alter der Spender (Bänder werden mit dem Alter deutlich schwächer, Woo 1991) und Dehnrate nicht berücksichtigt
 
 ## Offene Punkte abgearbeitet (18.12.2026, nur offline)
@@ -218,7 +265,7 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 
 - [x] Prellung, Schürfspur (Rillen in Gleitrichtung, Blutpunkte, Hautfetzen, feuchter Glanz, Kruste nach Stunden), Doppelstriemen (Stange/Schläger, `crash_marks.json › patterns`) und Gurtband als Formen in der Ruhelage (`SkinDamage.cs`, `Skin.shader`); Formen aus den Crash-Kontakten (Zeitpunkt, Gleitweg, Gleitrichtung), auf die Haut projiziert und der Krümmung folgend geteilt. Schultergurt über Schlüsselbein, Brustbein, Rippenbogen bis zur rechten Hüfte
 - [x] In Unity (Schockraum nach PKW frontal 50 km/h): Knieschürfungen vom Armaturenbrett, Schulter- und Beckengurt als Band; Ketten ohne Bögen an den Nahtstellen (behoben); Prellungen/Schürfungen des Crashs ersetzen dort die alten Auflagen
-- [ ] **Sandbox-Ragdoll zeigt die Formen noch nicht** (Gewalt: Baseballschläger auf den Oberschenkel, PKW frontal) — Shader ist richtig (Protokoll „Shader NotfallSIM/Skin, Wiedergabe 4 s“, 10 Formen), Übergabe über MaterialPropertyBlock hat nicht geholfen; Ursache offen
+- [x] Sandbox-Ragdoll zeigt die Formen (in Unity gesehen 23.12.: Doppelstriemen vom Schläger, Prellmarke vom Ziegel)
 - [x] Doppelstriemen in Richtung des Gegenstands: Längsachse des Kontaktpartners (Kapsel bzw. längste Boxkante) wird im stärksten Schritt erfasst (16.12., nur offline geprüft)
 - [ ] Platzwunde, Schnitt, Stich, Glassplitter weiter als Auflagen; Zeichen aus der Verletzungsdatenbank (ohne Crash) ebenfalls
 - [x] Frakturen im Schockraum (16.12., nur offline geprüft): Femur, Tibia/Fibula an gezackter Bruchfläche geteilt (quer/schräg/spiral, nahe der Bruchfläche fein unterteilt, Enden geschlossen; `BoneFracture.cs`), distales Fragment samt distalen Segmenten an eigenem Knochen mit Fehlstellung: Varus, Verkürzung, Versatz medial/dorsal, Außenrotation (`FractureSpecs`, Annahmen); Haut und Muskeln distal der Bruchstelle folgen; offener Unterschenkelbruch: proximales Tibiaende ragt sichtbar durch die Haut (`FractureView.cs`)
@@ -239,8 +286,8 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 - [x] Offene Punkte aus `LITERATUR.md` hierher ausgelagert.
 
 **Beim nächsten Durchlauf in Unity prüfen**
-- [ ] Sturz 6 m: Werte „Axiale Kraft Unterschenkel“ und „Axiale Kraft LWS“ plausibel? Vorzeichen von `Joint.currentForce` (ausgewertet wird der Betrag); Kalkaneusfraktur und LWK im Ergebnis und im Schockraum
-- [ ] Fußgänger 40 km/h: HIC nach dem Schädel-Plateau; Schädelfraktur im Ergebnis
+- [x] Sturz 6 m: Unterschenkel 18–20 kN, LWS 10,9 kN (23.12.; die LWS gibt längs noch nicht nach)
+- [x] Fußgänger 40 km/h: HIC 4066 nach dem Schädel-Plateau, Kopf auf den Boden 12,5 kN (23.12.)
 - [ ] Szenario mit Motorrad: schmale Delle in der PKW-Seite
 
 ## Stand 17.11.2026 (abends) — Gewalt-Sandbox: Zielen und Rückmeldung (offline gebaut, in Unity noch nicht geprüft)
@@ -261,8 +308,8 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 
 - [x] Bauchkompression aus der im Kontakt berechneten Eindrückung statt Kraft / 27 kN/m: Vianos Pendel 9,4 m/s → Milz 37 % statt 100 %, 6,5 m/s → 12 % statt 46 % (Viano 1989: Organrisse nur vereinzelt bei 9,4 m/s)
 - [x] Kraftgrenzwert Bauch 2,5 kN (ES-2) nur beim Seitenaufprall; frontal nur Anzeige
-- [ ] In Unity: PKW seitlich 50 km/h und Szenario Kreuzung — Milz/Leber neu ablesen
-- [x] HWS-Fraktur (HWK 5, ohne neurologisches Defizit) in der Datenbank, an Nij gekoppelt (Anteil 0,6; Kurve wie Eppinger 1999). In Unity prüfen: Vorzeichen von Halskraft/-moment, Nij beim Fußgänger (zuletzt 8,7)
+- [x] In Unity: PKW seitlich 50 km/h — Milz 5 % (23.12.)
+- [x] HWS-Fraktur (HWK 5, ohne neurologisches Defizit) in der Datenbank, an Nij gekoppelt (Anteil 0,6; Kurve wie Eppinger 1999). Vorzeichen in Unity geprüft, Nij beim Fußgänger 1,2 (23.12., vorher 8,7)
 
 ## Nächste Schritte (Vorschlag, nach Nutzen)
 
@@ -314,8 +361,8 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 - [x] Thoraxmodell: Parameter von Lobdell 1973 übernommen (23.12., Abschnitt „Brustkorb, Gurt und Rippenrisiko“); Kroell 1974 bei hoher Geschwindigkeit offen
 - [ ] Gewalt-Sandbox in Unity: Vorzeichen der Kontaktnormale, Faustschlag 3–4 kN, Ziegel auf den Kopf, Messer stoppt an Rippe — *9.11.2026: Faustschlag 9 m/s gegen Becken 2,4 kN; Messerstich 6 m/s in den Thorax 15 cm tief „durch den Knochen“ (Messer stoppt also nicht an der Rippe — prüfen); Ziegel auf den Kopf offen*
 - [ ] Körperbau: Brustwand-Streuung bei gleichem BMI, Fettdicke am Unterschenkel, Fett-Modul bei niedrigen Dehnraten belegen
-- [ ] Schädel- und Organwiderstand im Stichkanal, Kantenbreite und Schnitttiefe je N mit Messungen belegen; Steifigkeit von Becken und Extremitäten
-- [ ] Vorzeichen von Halskraft/-moment und Femurkraft aus Joint.currentForce/currentTorque in Unity prüfen
+- [ ] Schädel- und Organwiderstand im Stichkanal, Kantenbreite und Schnitttiefe je N mit Messungen belegen; ~~Steifigkeit von Becken und Extremitäten~~ (23.12., Becken längs und Arm weiter Annahme)
+- [x] Vorzeichen von Halskraft/-moment und Femurkraft aus Joint.currentForce/currentTorque in Unity geprüft und berichtigt (23.12.)
 - [ ] Halsverletzung (HWS) mit Physiologie in die Datenbank aufnehmen, dann Nij zuordnen
 - [ ] Fehlende typische Verletzungen: Kalkaneus und LWK 1 (Sturz) am 17.11. ergänzt, Rippenserie rechts vorhanden; HWS (HWK 5) am 17.11. ergänzt; Herz (Tamponade) und Niere als Stichverletzung am 17.11. ergänzt; offen: übrige Wirbelsäule, Aortenverletzung (Dezeleration)
 - [ ] Anatomie: Zuordnung Verletzung → Strukturen (`anatomy.json`) und schematische Nervenverläufe gegenlesen
@@ -346,11 +393,11 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 - [ ] Automatisches Aktualisieren: Warnung in der Konsole, wenn der neue Stand im Play-Modus geholt wird
 - [ ] Rettung und Vorsichtung (mSTaRT) im Szenario an zwei, drei Vorlagen klinisch gegenlesen
 
-**Unplausible Messwerte** (in Unity am 9.11.2026 gesehen)
+**Unplausible Messwerte** (in Unity am 9.11.2026 gesehen; Werte vom 23.12. in der Tabelle ganz oben)
 
-- [ ] HIC viel zu hoch: PKW seitlich 21 634, Fußgänger 6 392, Motorrad 1 500–3 300, Szenario (Kreuzung 30/50 km/h, angegurtet) 3 500–3 900 — vermutlich Kopfanprall auf starre Kollider (Unfallgegner, Dachkante, A-Säule, Tür); Kontaktsteifigkeit und Kopfairbag/Seitenairbag fehlen
-- [ ] PKW frontal 50 km/h mit Gurt und Airbag: Brustkorbdeflexion 90 mm (94 % AIS3+) trotz HIC 420 — Gurt-/Thoraxmodell prüfen
-- [ ] Fußgänger 40 km/h: axiale Femurkraft 43 kN, Nij 6,2; Seitenaufprall: Nij 6,3 — Größenordnung prüfen (hängt mit dem Vorzeichenpunkt zu Joint.currentForce zusammen)
+- [x] HIC viel zu hoch: PKW seitlich 21 634 → 113, Motorrad 1 500–3 300 → 128; beim Fußgänger bleibt der Kopfaufschlag auf den Boden (4066). Kopf- und Seitenairbag fehlen weiter
+- [x] PKW frontal 50 km/h mit Gurt und Airbag: Brustkorbdeflexion 90 → 73 mm (Gurt als Band, Brustkorb nach Kent 2004)
+- [x] Fußgänger 40 km/h: Nij 6,2 → 1,2; Seitenaufprall: Nij 6,3 → 0,2
 - [ ] Insassenwerte für das verformbare Fahrzeug neu einordnen: Verzögerung kürzer und spitzer als der Halbsinus (50 km/h: ca. 40 g statt 22 g)
 
 **Verformbares Fahrzeug (Punkte und Balken) — Ausbau**
@@ -367,7 +414,7 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 - [ ] Scheiben: alle Schwellen sind Annahmen (3 m/s, 3 cm, 25 cm, 75 cm); Würfel kollidieren nicht; Seitenscheibe bricht nicht durch Kopfanprall; gerissene Frontscheibe wird in der Physik nicht weicher
 - [ ] Frakturen: Physik bleibt unverändert (Bein schwingt wie intakt); nur die Haut knickt, Knochen und Muskeln nicht; im Schockraum keine Fehlstellung; Armfrakturen fehlen in der Verletzungsdatenbank
 - [ ] Motorrad: Nicken auf 75° begrenzt und Umkippen vorgegeben (Annahmen), kein Rollen/Gieren beim Anprall; Gabel-Kennlinie mit Lucernoni 2026 (Volltext) prüfen; im Szenario kein Nicken
-- [ ] Hautzeichen am Ragdoll in der Sandbox zeigen (bisher nur als Liste und im Schockraum)
+- [x] Hautzeichen am Ragdoll in der Sandbox (in Unity gesehen 23.12.)
 
 **Verletzungsmodell (geplant, Reihenfolge wie besprochen)**
 
@@ -385,7 +432,7 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 **Technik**
 
 - [ ] `.meta`-Dateien der neuen Skripte liegen nicht im Repository (Unity erzeugt sie lokal): vom PC aus einchecken
-- [ ] CI prüft nur die reinen Rechenteile; der Unity-Code wird nur lokal gegen Platzhalter kompiliert — Unity-Kompilierung in die CI aufnehmen (Lizenz nötig) oder Platzhalter ins Repository
+- [ ] CI prüft nur die reinen Rechenteile; der Unity-Code wird nur lokal kompiliert (`Tests/unity_compile_check.py` mit den echten Bibliotheken) — Unity-Kompilierung in die CI aufnehmen (Lizenz nötig)
 - [x] Platzhalterprüfung ohne Unity (18.12.): `python3 Tests/unity_stub_check.py` kompiliert alle Skripte gegen automatisch erzeugte, leere Unity-Typen und meldet Fehler, die keinen Unity-Typ betreffen (hätte den `injuries.Add`-Fehler vom 17.12. gefunden). Falsch benutzte Unity-API findet sie nicht
 - [x] Offene Punkte in eigene Datei ausgelagert (diese Datei) — 17.11.
 
@@ -435,7 +482,7 @@ Messwerte danach (50 km/h, Gurt, Airbag, entspannt):
 - [ ] Nur geändert, nicht nachgemessen: „PKW in die Motorradseite“ (Bein nicht mehr zwischen zwei geführten Körpern), Messerstich ohne zusätzlichen Schnitt, Alleinsturz
 - [ ] Fußgänger 40 km/h: HIC 3 800–9 100 kommt jetzt vom Aufschlag des Kopfes auf den Boden (39–72 kN). Die Kontaktkraft steigt über die Bruchlast des Schädels hinaus (Plateau fehlt), und die Aufschlaggeschwindigkeit ist nicht geprüft. Axiale Femurkraft 20–44 kN. Spinnennetz: der Kopf traf in diesen Läufen die Scheibe nicht. — *17.11.: Bruchplateau des Schädels eingebaut (Kraft höchstens Bruchkraft nach Allsop); in Unity noch nicht nachgemessen.*
 - [ ] Seitenaufprall: Endlage ansehen — der Insasse sackt stark zur Beifahrerseite (kein seitlicher Gurthalt mehr, weiche Anschläge)
-- [ ] PKW seitlich und Szenario: Milzruptur 88–99 %, Leber 100 % bei Δv 35 km/h — Organmodell rechnet jede Kontaktkraft am Bauch als örtliche Eindrückung; Grenzwert „Kontaktkraft Abdomen 2,5 kN“ gilt für den Seitenaufprall, wird aber auch frontal angewendet
+- [x] (erledigt: Milz 5 %, 23.12.) PKW seitlich und Szenario: Milzruptur 88–99 %, Leber 100 % bei Δv 35 km/h — Organmodell rechnet jede Kontaktkraft am Bauch als örtliche Eindrückung; Grenzwert „Kontaktkraft Abdomen 2,5 kN“ gilt für den Seitenaufprall, wird aber auch frontal angewendet
 - [ ] Verformbares Fahrzeug: Brustbeschleunigung 75 g (fester Verlauf 42 g) — Verlauf der Zellenverzögerung gegen Messkurve prüfen
 - [x] Weiche Gelenkanschläge als Verletzung (17.11., nur offline): Gelenkwinkel aus der relativen Drehung (`JointStops.cs`); Knie seitliche Biegung (EEVC-Grenzwert 15°) und Überstreckung → **Kapsel-Band-Verletzung Knie**, Schulter über den Bewegungsumfang → **Schulterluxation** (Kurven Annahmen)
 - [ ] In Unity prüfen: Vorzeichen der Kniebeugung (Protokoll „Knie rechts: Beugung …“ — Überstreckung muss bei gestrecktem Bein ≈ 0 sein), Fußgänger 40 km/h → Knieband, Seitenaufprall/Motorrad → Schulter; Größenordnung der Winkel

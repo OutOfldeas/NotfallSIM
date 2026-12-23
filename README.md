@@ -279,6 +279,42 @@ den Schockraum (Schockraum-Szene muss erzeugt sein).
 erreichbar ist), die Verläufe des Mock-Modells und die Bewertungslogik. Braucht `mono-mcs` und
 `libmono-system-runtime-serialization4.0-cil`. Die Tests laufen bei jedem Push automatisch auf GitHub (Reiter *Actions*).
 
+**Ohne Unity, aber mit Unitys Compiler:** `python3 Tests/unity_compile_check.py` übersetzt alle Skripte gegen die echten
+Unity-Bibliotheken (Roslyn, wenige Sekunden). Die Bibliotheken stammen aus einer eigenen Unity-Installation und dürfen nicht
+ins Repository. `python3 Tests/unity_stub_check.py` prüft dasselbe grob mit Platzhaltern, wenn die Bibliotheken fehlen,
+`python3 Tests/shader_check.py` alle Shader-Varianten.
+
+**In Unity ohne Maus (`Editor/Testlauf.cs`).** Einen Auftrag als Text nach `Logs/Testlauf/auftrag.txt` legen und
+*NotfallSIM › Testlauf › Auftrag ausführen* wählen. Solange der Play-Modus läuft, wird jeder weitere Auftrag von selbst
+abgearbeitet, auch im Hintergrund. Protokoll und Bilder liegen danach in `Logs/Testlauf/`. Eine Zeile, ein Befehl, die erste
+Zeile benennt das Ergebnis (`# name …`):
+
+| Befehl | Wirkung |
+|---|---|
+| `szene NAME`, `warte S`, `frames N`, `stop` | Szene laden, warten, Play-Modus beenden |
+| `bild NAME`, `kamera POS ZIEL FOV` / `kamera frei`, `ui an` / `aus`, `fps` | Bild speichern, Kamera stellen, Oberfläche, Bildrate |
+| `lies AUSDRUCK`, `ruf METHODE(…)`, `dump …`, `setze FELD = WERT`, `var x = …` | Werte lesen und setzen, Methoden rufen (auch private) |
+| `bis A == B SEKUNDEN`, `knopf TEXT`, `texte`, `objekte` | auf einen Zustand warten, Knopf drücken, Oberfläche auflisten |
+| `mess NAME[@von-bis] AUSDRUCK; …` … `messende` | Ausdrücke in jedem Rechenschritt aufzeichnen (CSV) |
+| `paare SEGMENT` … `paarende NAME` | alle Kontakte eines Segments je Rechenschritt aufzeichnen |
+| `halsprobe`, `gelenkprobe`, `kontaktprobe`, `lageprobe` | Hals am Pendel, Vorzeichen und Stärke der Gelenke, Kontaktkräfte, Bezugspunkte des Lösers |
+
+Beispiel, PKW frontal berechnen und die Werte lesen:
+
+```
+# name frontal
+szene UnfallSandbox
+warte 2
+ruf CrashSandbox.SelectMechanism("pkw_frontal")
+ruf CrashSandbox.StartCrash()
+bis CrashSandbox.rig.Running == false 240
+lies CrashSandbox.resultText.text
+bild frontal_ende
+```
+
+Neuen Stand holen, ohne den Play-Modus zu verlassen: `ruf AutoGitPull.PullNow()`, `warte 8`, `ruf AssetDatabase.Refresh()`,
+danach länger warten. Unity übersetzt neu und nimmt den nächsten Auftrag an; die erste Zeile des Protokolls nennt den Stand.
+
 Neue Maßnahme: Eintrag in `interventions.json`, danach Szene über das Menü neu erzeugen — der Button entsteht automatisch.
 
 ## Browser-Prototyp
