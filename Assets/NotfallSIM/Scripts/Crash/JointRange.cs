@@ -28,6 +28,9 @@ namespace NotfallSIM.Crash
         [System.Runtime.Serialization.OptionalField] public JointRangeStiffness[] passive;   // nur wo gemessen
         /// <summary>Gemessene Steifigkeit jenseits des Bewegungsumfangs je Richtung (Nm/rad), nur wo Daten vorliegen.</summary>
         [System.Runtime.Serialization.OptionalField] public JointRangeStops stops;
+        /// <summary>Haltetonus des Gelenks innerhalb des Umfangs (Nm/rad) und seine Dämpfung (Nms/rad), nur wo abgestimmt (Hals:
+        /// Prüfung des Hybrid III); 0 = Vorgabe im RagdollBuilder, Dämpfung 0,1 s × Steifigkeit.</summary>
+        [System.Runtime.Serialization.OptionalField] public double tone, toneDamping;
     }
 
     /// <summary>Steifigkeit des Anschlags jenseits des Bewegungsumfangs (Nm/rad) je Richtung; 0 = Standard (Eigenfrequenz).</summary>
@@ -41,6 +44,8 @@ namespace NotfallSIM.Crash
         [System.Runtime.Serialization.OptionalField] public double abdLoaded;
         [System.Runtime.Serialization.OptionalField] public double addLoaded;
         [System.Runtime.Serialization.OptionalField] public double loadedAxial_N;
+        /// <summary>Dämpfungsgrad des Anschlags; 0 = 0,5.</summary>
+        [System.Runtime.Serialization.OptionalField] public double damping;
         public string sourceId, note;
     }
 
@@ -50,10 +55,13 @@ namespace NotfallSIM.Crash
         public double KFlex, KExt, KAbd, KAdd, KRot, KUnityX, KUnityYZ, Inertia, InertiaRot;
         public double KAbdLoaded, KAddLoaded, LoadedAxial_N;
         public bool Measured;
-        /// <summary>Dämpfung zur Steifigkeit k bei Dämpfungsgrad 0,5: c = 2·0,5·√(k·I).</summary>
-        public double C(double k) => Math.Sqrt(Math.Max(0, k * Inertia));
+        /// <summary>Dämpfungsgrad D (0 = Vorgabe 0,5).</summary>
+        public double Damping;
+        double TwoD => 2 * (Damping > 0 ? Damping : 0.5);
+        /// <summary>Dämpfung zur Steifigkeit k: c = 2·D·√(k·I).</summary>
+        public double C(double k) => TwoD * Math.Sqrt(Math.Max(0, k * Inertia));
         /// <summary>Dämpfung um die Längsachse (eigenes Trägheitsmoment).</summary>
-        public double CRot(double k) => Math.Sqrt(Math.Max(0, k * (InertiaRot > 0 ? InertiaRot : Inertia)));
+        public double CRot(double k) => TwoD * Math.Sqrt(Math.Max(0, k * (InertiaRot > 0 ? InertiaRot : Inertia)));
         /// <summary>Seitwärtssteifigkeit unter Axiallast (N, Druck): linear zwischen ohne Last und LoadedAxial_N, darüber gleich.</summary>
         public double KAbdAt(double axial_N) => Loaded(KAbd, KAbdLoaded, axial_N);
         public double KAddAt(double axial_N) => Loaded(KAdd, KAddLoaded, axial_N);
@@ -151,7 +159,7 @@ namespace NotfallSIM.Crash
             {
                 KFlex = k(s?.flex ?? 0), KExt = k(s?.ext ?? 0), KAbd = k(s?.abd ?? 0), KAdd = k(s?.add ?? 0), KRot = s?.rot ?? 0,
                 KAbdLoaded = s?.abdLoaded ?? 0, KAddLoaded = s?.addLoaded ?? 0, LoadedAxial_N = s?.loadedAxial_N ?? 0,
-                Inertia = inertia, InertiaRot = inertiaRot,
+                Inertia = inertia, InertiaRot = inertiaRot, Damping = s?.damping ?? 0,
                 Measured = s != null && (s.flex > 0 || s.ext > 0 || s.abd > 0 || s.add > 0 || s.rot > 0)
             };
             r.KUnityX = Math.Min(r.KFlex, r.KExt);

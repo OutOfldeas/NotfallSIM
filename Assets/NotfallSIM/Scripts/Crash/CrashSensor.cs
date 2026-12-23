@@ -86,9 +86,12 @@ namespace NotfallSIM.Crash
         /// <param name="expectedSteps">Erwartete Schrittzahl, damit die Listen nicht wachsen müssen.</param>
         double _elapsed;
 
+        /// <summary>Größte Drehgeschwindigkeit des Segments (rad/s) während der Aufzeichnung.</summary>
+        public float PeakSpin_rad_s { get; private set; }
+
         public void StartRecording(float dt, int expectedSteps = 0)
         {
-            _elapsed = 0;
+            _elapsed = 0; PeakSpin_rad_s = 0;
             Accel_g.Clear(); Force_kN.Clear(); CushionForce_kN.Clear(); _stepCushion = 0; LateralImpulse = TotalImpulse = 0; Contacts.Clear(); PeakImpulse_Ns = 0; PeakPartner = null;
             if (expectedSteps > Accel_g.Capacity) { Accel_g.Capacity = expectedSteps; Force_kN.Capacity = expectedSteps; }
             _prevV = CrashPhysics.Velocity(_rb);
@@ -105,6 +108,7 @@ namespace NotfallSIM.Crash
             if (!_recording) return;
             Vector3 v = CrashPhysics.Velocity(_rb);
             Accel_g.Add(((v - _prevV) / dt).magnitude / 9.81);
+            PeakSpin_rad_s = Mathf.Max(PeakSpin_rad_s, _rb.angularVelocity.magnitude);
             Force_kN.Add(_stepImpulse / dt / 1000.0);
             CushionForce_kN.Add(_stepCushion / dt / 1000.0);
             _stepCushion = 0;
@@ -332,7 +336,7 @@ namespace NotfallSIM.Crash
         /// Moment, das das Elternsegment im Gelenk insgesamt auf das Kind ausübt (Nm, Welt): Anschläge (currentTorque), passives Moment
         /// (PassiveJointDriver) und Antrieb (Tonus, Muskeln). Unity zählt den Antrieb nicht zu currentTorque, deshalb hier nachgerechnet.
         /// </summary>
-        static Vector3 MomentOnChild(ConfigurableJoint j, JointRest r)
+        public static Vector3 MomentOnChild(ConfigurableJoint j, JointRest r)
         {
             Vector3 m = j.currentTorque;
             if (r == null || j.connectedBody == null) return m;

@@ -15,6 +15,9 @@ namespace NotfallSIM.Anatomy
         class Eye { public Transform T; public Material M; public int Shape = -1; public float Upper = 12, Gap = 29; }
         readonly Eye[] _eye = new Eye[2];
         readonly List<Renderer> _renderers = new List<Renderer>();
+        readonly List<Material> _lash = new List<Material>();
+        static readonly Color LashColor = new Color(0.055f, 0.045f, 0.04f), LidColor = new Color(0.70f, 0.50f, 0.42f);
+        const float LashWidth_m = 0.00014f;
         SkinnedMeshRenderer _skin;
         EyeState _state = new EyeState { PupilRight_mm = EyeSigns.Normal_mm, PupilLeft_mm = EyeSigns.Normal_mm, Awake = true };
         float _closure, _blinkAt = 3, _blink, _gazeAt, _pr = EyeSigns.Normal_mm, _pl = EyeSigns.Normal_mm; Vector2 _gaze, _gazeTo;
@@ -47,7 +50,8 @@ namespace NotfallSIM.Anatomy
                 {
                     EyeSigns.LidMargin(md, si, ctr, side, out var az, out var up, out var gap);
                     int mid = 10; e.Upper = up[mid]; e.Gap = gap[mid];
-                    c._renderers.Add(Lashes(skin, md, hi, names[si], ctr, radius, side, unit, az, up, gap));
+                    var lash = Lashes(skin, md, hi, names[si], ctr, radius, side, unit, az, up, gap);
+                    c._renderers.Add(lash); c._lash.Add(lash.sharedMaterial);
                 }
                 c._eye[k] = e;
             }
@@ -107,11 +111,21 @@ namespace NotfallSIM.Anatomy
             int n = v.Count, src = 0; float best = 9;     // eine Hautecke am Kopf als Träger der Gewichte
             for (int i = 0; i < md.Positions.Length / 3; i++) { float d = (new Vector3(md.Positions[3 * i], md.Positions[3 * i + 1], md.Positions[3 * i + 2]) - c - new Vector3(0, 0.025f, 0.015f)).sqrMagnitude; if (d < best) { best = d; src = i; } }
             var idx = new int[n]; for (int i = 0; i < n; i++) idx[i] = src;
-            var mat = AnatomyBuilder.Lit(new Color(0.055f, 0.045f, 0.04f), 0.35f, true);
+            var mat = AnatomyBuilder.Lit(LashColor, 0.35f, true);
             return SkinOverlay.Create(skin, "Wimpern", idx, v.ToArray(), t.ToArray(), mat, mesh => mesh.AddBlendShapeFrame(shape, 100f, dv.ToArray(), null, null), false).Renderer;
         }
 
-        void Update() => Step(Time.deltaTime);
+        void Update() { Step(Time.deltaTime); FadeLashes(); }
+
+        /// <summary>Ab etwa 25 cm Abstand ist eine Wimper schmaler als ein Pixel: Ihre Farbe geht dann im Verhältnis Breite/Pixel in die
+        /// der Lider über (gleiche mittlere Helligkeit), statt als einzelne schwarze Punkte stehen zu bleiben.</summary>
+        void FadeLashes()
+        {
+            var cam = Camera.main; if (cam == null || _lash.Count == 0 || _eye[0] == null || _eye[0].T == null) return;
+            float px = 2 * Vector3.Distance(cam.transform.position, _eye[0].T.position) * Mathf.Tan(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(1, cam.pixelHeight);
+            var col = Color.Lerp(LidColor, LashColor, Mathf.Clamp01(LashWidth_m / Mathf.Max(px, 1e-6f)));
+            foreach (var m in _lash) if (m != null) m.SetColor("_BaseColor", col);
+        }
 
         void Step(float dt)
         {

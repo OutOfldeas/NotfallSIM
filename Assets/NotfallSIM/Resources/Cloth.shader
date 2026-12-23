@@ -49,7 +49,8 @@ Shader "NotfallSIM/Cloth"
                 float3 p = i.rest, ng = normalize(i.normalWS) * (front ? 1 : -1); NsFrame f = nsFrame(i.positionWS, ng, p);
                 // Fadenrichtungen: Kette entlang y, Schuss rundum — im Ruheraum, je nach Flächenlage x oder z
                 float3 rn = normalize(cross(f.dRy, f.dRx) + 1e-9); float3 u = abs(rn.x) > abs(rn.z) ? float3(0, 0, 1) : float3(1, 0, 0), w = abs(rn.y) > 0.8 ? float3(0, 0, 1) : float3(0, 1, 0); if (abs(rn.y) > 0.8) u = float3(1, 0, 0);
-                float a = dot(p, u) * _Threads, b = dot(p, w) * _Threads, l = nsLod(f, 1 / _Threads);
+                float a = dot(p, u) * _Threads, b = dot(p, w) * _Threads, l = saturate(1.8 - 4.5 * f.px * _Threads);      // Fäden ausblenden, bevor sie unter 2,5 Pixel fallen (sonst Moiré)
+               
                 float par = frac((floor(a) + floor(b)) * 0.5) * 2, ha = sin(frac(a) * PI), hb = sin(frac(b) * PI);      // Leinwand: abwechselnd oben und unten
                 float3 g = 0; g += (par > 0.5 ? u * cos(frac(a) * PI) : w * cos(frac(b) * PI)) * 0.9 * _Relief * l;
                 float gap = lerp(0.12, saturate(1 - max(ha, hb)) * 0.7, l);                                              // Lücken zwischen den Fäden

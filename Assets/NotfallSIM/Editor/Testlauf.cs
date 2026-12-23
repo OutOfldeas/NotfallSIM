@@ -201,6 +201,7 @@ namespace NotfallSIM.EditorTools
                 case "knopf": Say("Knopf „" + arg + "“: " + (Press(arg) ? "gedrückt" : "NICHT gefunden")); yield return null; break;
                 case "texte": Say("Texte:\n" + Texts()); break;
                 case "gelenkprobe": Say(JointProbe()); break;
+                case "halsprobe": Say(NeckProbe(false)); Say(NeckProbe(true)); break;
                 case "csv":
                 {
                     int cut = arg.IndexOf(' '); var names = arg.Substring(cut + 1).Split(';').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
@@ -252,6 +253,53 @@ namespace NotfallSIM.EditorTools
             for (int k = 0; k < js.Count; k++) sb.Append($"\n  {names[k]}: currentForce {Show(js[k].currentForce)} N, currentTorque {Show(js[k].currentTorque)} Nm, Drehung {Show(js[k].transform.eulerAngles)}°");
             SceneManager.UnloadSceneAsync(scene);
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Halsprüfung nach 49 CFR 572.33 mit dem Hals des Ragdolls: Der Thorax ist das Ende eines Pendels (1,79 m), Hals und Kopf hängen
+        /// kopfüber daran. Aufprall mit 7,01 m/s (Beugung) bzw. 6,07 m/s (Streckung), Verzögerung in der Mitte der Vorgabe. Gleiche
+        /// Rechnung ohne Unity: Tests/NotfallSimTests.cs, NeckPendulumChecks.
+        /// </summary>
+        static string NeckProbe(bool extension)
+        {
+            const float R = 1.79f, dt = 0.0001f; float s = extension ? -1 : 1, v = extension ? 6.07f : 7.01f;
+            float[] tp = extension ? new[] { 0f, 3, 10, 20, 30, 42, 46, 999 } : new[] { 0f, 3, 10, 20, 30, 38, 42, 999 }, gp = extension ? new[] { 0f, 18.5f, 19.2f, 16.5f, 13.5f, 5, 0, 0 } : new[] { 0f, 24, 25, 20, 15.5f, 5, 0, 0 };
+            var scene = SceneManager.CreateScene("Halsprobe " + Time.frameCount + extension, new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+            var rd = Crash.RagdollBuilder.Build(new Vector3(0, 1, 0), Quaternion.identity, Crash.RagdollPose.Standing, 1.80f, 78f, true);
+            SceneManager.MoveGameObjectToScene(rd.Root, scene);
+            Rigidbody th = rd.Thorax, neck = rd.Segments["Hals"], head = rd.Head;
+            foreach (var rb in rd.Segments.Values) { rb.detectCollisions = false; if (rb != neck && rb != head) rb.isKinematic = true; if (rb != neck && rb != head && rb != th) rb.gameObject.SetActive(false); }
+            var pivot = rd.LowerNeckJoint.transform.TransformPoint(rd.LowerNeckJoint.anchor) - Vector3.up * R;
+            Vector3 p0 = th.position; var q0 = th.rotation; var rel0 = Quaternion.Inverse(th.rotation) * head.rotation;
+            foreach (var rb in new[] { neck, head }) { rb.angularVelocity = new Vector3(s * v / R, 0, 0); rb.linearVelocity = Vector3.Cross(rb.angularVelocity, rb.worldCenterOfMass - pivot); }
+            var rest = rd.NeckJoint.GetComponent<Crash.JointRest>(); var ps = scene.GetPhysicsScene(); var g = Physics.gravity; Physics.gravity = -g;
+            float w = s * v / R, a = 0, am = 0, at = 0, mm = 0, mt = 0, m0 = 0, a0 = 0, fz = 0; bool md = false, ad = false;
+            for (int i = 0; i < 2300; i++)
+            {
+                float ms = i * dt * 1000; int k = 0; while (tp[k + 1] < ms) k++;
+                float dec = Mathf.Lerp(gp[k], gp[k + 1], (ms - tp[k]) / (tp[k + 1] - tp[k])) * 9.81f; w = s * Mathf.Max(0, s * w - dec / R * dt); a += w * dt;
+                var q = Quaternion.AngleAxis(a * Mathf.Rad2Deg, Vector3.right); th.MovePosition(pivot + q * (p0 - pivot)); th.MoveRotation(q * q0);
+                rd.Passive?.Apply(); ps.Simulate(dt);
+                var f = Quaternion.Inverse(th.rotation) * head.rotation * Quaternion.Inverse(rel0) * Vector3.forward;
+                float ang = s * Mathf.Atan2(-f.y, f.z) * Mathf.Rad2Deg, m = -s * Vector3.Dot(Crash.CrashGauges.MomentOnChild(rd.NeckJoint, rest), head.transform.right);
+                fz = Mathf.Max(fz, -Vector3.Dot(rd.NeckJoint.currentForce, head.transform.up));
+                if (ang > am) { am = ang; at = ms; ad = false; } else if (!ad && ang <= 0) { ad = true; a0 = ms; }
+                if (m > mm) { mm = m; mt = ms; md = false; } else if (!md && m <= 0) { md = true; m0 = ms; }
+            }
+            Physics.gravity = g; var I = neck.inertiaTensor;
+            float ih = Inertia(head, rd.NeckJoint), inn = Inertia(neck, rd.LowerNeckJoint);
+            Object.Destroy(rd.Root); SceneManager.UnloadSceneAsync(scene);
+            var lo = extension ? new[] { 81f, 72, 52.9f, 65, 120, 147 } : new[] { 64f, 57, 88.1f, 47, 97, 113 }; var hi = extension ? new[] { 106f, 82, 80, 79, 148, 174 } : new[] { 78f, 64, 108.5f, 58, 107, 128 };
+            var val = new[] { am, at, mm, mt, m0, a0 }; var n = new[] { "Winkel °", "bei ms", "Moment Nm", "bei ms", "Moment 0 bei ms", "Winkel 0 bei ms" };
+            return $"Halsprüfung {(extension ? "Streckung" : "Beugung")}: " + string.Join(" | ", n.Select((x, i) => $"{x} {val[i]:0.0} [{lo[i]:0.#}–{hi[i]:0.#}]{(val[i] >= lo[i] && val[i] <= hi[i] ? "" : " !")}"))
+                 + $" | Zug {fz:0} N | Hals {neck.mass:0.00} kg {inn:0.0000}, Kopf {head.mass:0.00} kg {ih:0.0000} kg·m² um das Gelenk, Schwerpunkt Kopf {Show(head.transform.InverseTransformPoint(head.worldCenterOfMass) - rd.NeckJoint.anchor)}";
+        }
+
+        static float Inertia(Rigidbody rb, ConfigurableJoint j)
+        {
+            var ax = Quaternion.Inverse(rb.rotation * rb.inertiaTensorRotation) * rb.transform.right; var t = rb.inertiaTensor;
+            var r = rb.worldCenterOfMass - j.transform.TransformPoint(j.anchor); r -= Vector3.Dot(r, rb.transform.right) * rb.transform.right;
+            return t.x * ax.x * ax.x + t.y * ax.y * ax.y + t.z * ax.z * ax.z + rb.mass * r.sqrMagnitude;
         }
 
         static bool Test(string cond)

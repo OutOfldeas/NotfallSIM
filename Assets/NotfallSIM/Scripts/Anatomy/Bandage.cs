@@ -61,7 +61,7 @@ namespace NotfallSIM.Anatomy
             if (r == null) return null;
             float front = 0; foreach (var p in r.sharedMesh.vertices) if (Mathf.Abs(p.x) < 0.05f) front = Mathf.Max(front, p.z);
             float k = 1 / rig.Scale; var joint = AnatomyBuilder.V(h.segments[si].joint);
-            var pad = NotfallSIM.Rooms.TraumaRoom.Box(rig.Bones[si], "Schnalle Beckengurt", c - joint + new Vector3(0, 0, front - 0.0005f * k), new Vector3(0.105f, 0.075f, 0.004f) * k, Stoff(BinderFront, 1100, 0.6f, 0.05f, 0.12f)); Object.Destroy(pad.GetComponent<Collider>());
+            var pad = NotfallSIM.Rooms.TraumaRoom.Box(rig.Bones[si], "Schnalle Beckengurt", c - joint + new Vector3(0, 0, front - 0.0005f * k), new Vector3(0.105f, 0.075f, 0.004f) * k, AnatomyBuilder.Lit(BinderFront, 0.18f)); Object.Destroy(pad.GetComponent<Collider>());
             var buckle = NotfallSIM.Rooms.TraumaRoom.Box(rig.Bones[si], "Schieber Beckengurt", c - joint + new Vector3(0.012f * k, 0, front + 0.004f * k), new Vector3(0.042f, 0.055f, 0.007f) * k, AnatomyBuilder.Lit(new Color(0.05f, 0.05f, 0.055f), 0.5f)); Object.Destroy(buckle.GetComponent<Collider>());
             return r;
         }

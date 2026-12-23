@@ -77,6 +77,7 @@ static class Tests
         Run("Nachträgliche Verletzungen: Kriterien und präklinischer Blutverlust für die Rettungszeit", LateInjuryChecks);
         Run("Bänder und Gelenke: Hüftluxation (Rupp), Supinationstrauma, HWS-Distorsion (NIC)", LigamentInjuryChecks);
         Run("Gelenkanschläge: gemessene Steifigkeit jenseits des Bewegungsumfangs (Knie seitlich, Sprunggelenk)", MeasuredJointStopChecks);
+        Run("Hals: Pendelprüfung des Hybrid III (49 CFR 572.33)", NeckPendulumChecks);
         Run("Trägheit: Schwerpunkt und Trägheitsmomente der Segmente nach de Leva 1996", SegmentInertiaChecks);
         Run("Brustkorb: Gurttempo (Kent 2004) und Pendelstöße (Lobdell 1973) mit einem Parametersatz", ThoraxModelChecks);
         Run("Bandkraft: Kennlinie, Bruchlast je Band mit Quelle, Geometrie um die Epikondylenachse, Kniewinkel nur als Ersatz", LigamentForceChecks);
@@ -1432,6 +1433,64 @@ static class Tests
         Check(hip.KAbdAt(3000) == hip.KAbd && hip.KRot == 0 && hip.KUnityYZ == 500, "Hüfte: keine Lastabhängigkeit, keine eigene Drehsteifigkeit");
     }
 
+    /// <summary>
+    /// Halsprüfung des Hybrid III nach 49 CFR 572.33 mit den Halswerten aus joint_ranges.json: Kopf und Hals hängen kopfüber am Pendel
+    /// (1,79 m), das mit 7,01 m/s (Beugung) bzw. 6,07 m/s (Streckung) auftrifft und in der Mitte der vorgegebenen Kurve verzögert wird.
+    /// Ebene Rechnung mit zwei Gelenken (C7/T1, Kondylen), 0,1 ms. In Unity dieselbe Prüfung mit dem Ragdoll: Testlauf „halsprobe“.
+    /// </summary>
+    static void NeckPendulumChecks()
+    {
+        var f = Load<JointRangeFile>("joint_ranges.json");
+        JointRangeEntry lo = f.joints.First(e => e.segments.Contains("Hals")), hi = f.joints.First(e => e.segments.Contains("Kopf"));
+        Check(lo.tone > 0 && hi.tone > 0 && lo.toneDamping > 0 && hi.toneDamping > 0 && lo.stops.damping > 0 && hi.stops.damping > 0, "Hals: Tonus und Dämpfung hinterlegt");
+        Check(Math.Abs(hi.stops.ext * (42.4 - hi.ext_male) * Math.PI / 180 - 49.5) < 0.3, $"Kopfgelenke: 49,5 Nm bei 42,4° Streckung (Nightingale 2007; {hi.stops.ext} Nm/rad)");
+        var names = new[] { "Winkel (°)", "Zeit des Winkels (ms)", "Moment (Nm)", "Zeit des Moments (ms)", "Moment wieder 0 (ms)", "Winkel wieder 0 (ms)" };
+        var min = new[] { new[] { 64, 57, 88.1, 47, 97, 113 }, new[] { 81, 72, 52.9, 65, 120, 147 } };
+        var max = new[] { new[] { 78, 64, 108.5, 58, 107, 128 }, new[] { 106, 82, 80.0, 79, 148, 174 } };
+        for (int e = 0; e < 2; e++)
+        {
+            var o = NeckPendulum(lo, hi, e == 1);
+            for (int i = 0; i < 6; i++) Check(o[i] >= min[e][i] && o[i] <= max[e][i], $"{(e == 0 ? "Beugung" : "Streckung")}: {names[i]} {o[i]:0.0}, Vorgabe {min[e][i]}–{max[e][i]}");
+        }
+    }
+
+    static double NeckStop(JointStopSet k, double q, double w, double flex_deg, double ext_deg)
+    {
+        double a = flex_deg * Math.PI / 180, b = ext_deg * Math.PI / 180;
+        return q > a ? k.KFlex * (q - a) + k.C(k.KFlex) * w : q < -b ? k.KExt * (q + b) + k.C(k.KExt) * w : 0;
+    }
+
+    /// <summary>Ergebnis: größter Winkel (°), Zeit (ms), größtes Moment an den Kondylen (Nm), Zeit, Nulldurchgang von Moment und Winkel (ms).</summary>
+    static double[] NeckPendulum(JointRangeEntry lo, JointRangeEntry hi, bool ext)
+    {
+        // Maße des Ragdolls (1,80 m, 78 kg): Halslänge, Massen, Kopfschwerpunkt vor und über den Kondylen, Trägheit um die Gelenke
+        const double L = 0.109, m1 = 1.29, m2 = 4.12, I1 = 0.0022, I2 = 0.0257, hx = 0.0166, hy = 0.0565, R = 1.79, dt = 1e-4, g = 9.81;
+        double[] tp = ext ? new double[] { 0, 3, 10, 20, 30, 42, 46, 999 } : new double[] { 0, 3, 10, 20, 30, 38, 42, 999 };
+        double[] gp = ext ? new[] { 0, 18.5, 19.2, 16.5, 13.5, 5, 0, 0 } : new[] { 0, 24, 25, 20, 15.5, 5, 0, 0 };
+        JointStopSet k1 = JointRange.StopSet(lo, 0, I1 + m1 * L * L / 4), k2 = JointRange.StopSet(hi, 0, I2 + m2 * (hx * hx + hy * hy));
+        double s = ext ? -1 : 1, v = ext ? 6.07 : 7.01, wb = s * v / R, tb = 0, qa = 0, qb = 0, wa = wb, wc = wb;
+        double am = 0, at = 0, mm = 0, mt = 0, m0 = 0, a0 = 0; bool md = false, ad = false;
+        for (int i = 0; i < 2300; i++)
+        {
+            double ms = i * dt * 1000; int n = 0; while (tp[n + 1] < ms) n++;
+            double a = v <= 0 ? 0 : (gp[n] + (gp[n + 1] - gp[n]) * (ms - tp[n]) / (tp[n + 1] - tp[n])) * g; v -= a * dt; wb -= s * a / R * dt; tb += wb * dt;
+            double q1 = qa - tb, q2 = qb - qa, r1 = wa - wb, r2 = wc - wa;
+            double M1 = -(lo.tone * q1 + lo.toneDamping * r1 + NeckStop(k1, q1, r1, lo.flex_male, lo.ext_male));
+            double M2 = -(hi.tone * q2 + hi.toneDamping * r2 + NeckStop(k2, q2, r2, hi.flex_male, hi.ext_male));
+            double sa = Math.Sin(qa), ca = Math.Cos(qa), sb = Math.Sin(qb), cb = Math.Cos(qb);
+            double ax = L * ca, ay = -L * sa, bx = -hx * sb + hy * cb, by = -hy * sb - hx * cb;      // Weg der Punkte je Winkel
+            double A11 = I1 + m1 * L * L / 4 + m2 * L * L, A12 = m2 * (ax * bx + ay * by), A22 = I2 + m2 * (hx * hx + hy * hy);
+            double cx = -L * sa * wa * wa, cy = -L * ca * wa * wa, dx = (-hx * cb - hy * sb) * wc * wc, dy = (-hy * cb + hx * sb) * wc * wc, gx = -s * a, gy = -g;
+            double b1 = -(m1 * (ax / 2 * (gx + cx / 2) + ay / 2 * (gy + cy / 2)) + m2 * (ax * (gx + cx + dx) + ay * (gy + cy + dy))) + M1 - M2;
+            double b2 = -m2 * (bx * (gx + cx + dx) + by * (gy + cy + dy)) + M2, det = A11 * A22 - A12 * A12;
+            wa += (b1 * A22 - b2 * A12) / det * dt; wc += (A11 * b2 - A12 * b1) / det * dt; qa += wa * dt; qb += wc * dt;
+            double ang = s * (qb - tb) * 180 / Math.PI, m = -s * M2;
+            if (ang > am) { am = ang; at = ms; ad = false; } else if (!ad && ang <= 0) { ad = true; a0 = ms; }
+            if (m > mm) { mm = m; mt = ms; md = false; } else if (!md && m <= 0) { md = true; m0 = ms; }
+        }
+        return new[] { am, at, mm, mt, m0, a0 };
+    }
+
     static void ThoraxModelChecks()
     {
         // Kennlinie: zweite Feder erst ab dem Einsatzpunkt; Dämpfung wächst stärker als das Tempo, Entlasten stärker als Eindrücken
@@ -2649,6 +2708,7 @@ static class Tests
         Check(!NotfallSIM.Crash.GlassBreak.Breaks(new NotfallSIM.Crash.DeformState { Left = 0.02f, LeftPos = zc }, p, NotfallSIM.Crash.Pane.LeftFront), "2 cm Eindrückung: Scheibe hält");
         Check(NotfallSIM.Crash.GlassBreak.Breaks(new NotfallSIM.Crash.DeformState { Rear = 0.3f }, p, NotfallSIM.Crash.Pane.Rear), "Heck 30 cm: Heckscheibe zerfällt");
         Check(!NotfallSIM.Crash.GlassBreak.Breaks(new NotfallSIM.Crash.DeformState { Front = 1f }, p, NotfallSIM.Crash.Pane.Front), "Frontscheibe (VSG) zerfällt nie");
+        Check(Math.Abs(GlassBreak.HeadEquivalentSpeed(9, 0.5f) - 3) < 1e-4 && GlassBreak.HeadEquivalentSpeed(4, 4.5f) == 4 && GlassBreak.HeadEquivalentSpeed(4, 30) == 4, "Frontscheibe: Hand braucht die dreifache Geschwindigkeit, schwere Teile zählen wie der Kopf");
         Check(Math.Abs(NotfallSIM.Crash.GlassBreak.CrackRadius(3) - 0.07f) < 1e-4 && NotfallSIM.Crash.GlassBreak.CrackRadius(40) <= 0.35f, "Rissradius 7 cm an der Schwelle, höchstens 35 cm");
 
         // Rissbild: deterministisch, im Radius

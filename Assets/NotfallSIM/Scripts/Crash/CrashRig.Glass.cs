@@ -100,8 +100,8 @@ namespace NotfallSIM.Crash
                     if (w.Cracked || !hadPrev || !(dtPrev > 1e-5f)) continue;
                     // Geschwindigkeit senkrecht zur Scheibe (Dicke = lokale y-Achse), relativ zum Fahrzeug
                     var vLocal = (local - prev) / dtPrev;
-                    float vn = Mathf.Abs(vLocal.y);
-                    if (vn < GlassBreak.CrackSpeed_m_s) continue;
+                    float vn = Mathf.Abs(vLocal.y), vEq = GlassBreak.HeadEquivalentSpeed(vn, col.attachedRigidbody != null ? col.attachedRigidbody.mass : 4.5f);
+                    if (vEq < GlassBreak.CrackSpeed_m_s) continue;
                     w.Cracked = true; w.Speed = vn;
                     var c = col.bounds.center;
                     var n = st.up;
@@ -111,7 +111,7 @@ namespace NotfallSIM.Crash
                     VehicleShape.ShieldNormal(w.Vis.Profile, out ny, out nz);
                     var outward = w.Vis.Go.transform.TransformDirection(new Vector3(0, ny, nz));
                     var motion = st.rotation * new Vector3(0, vLocal.y, 0);
-                    float radius = GlassBreak.CrackRadius(vn);
+                    float radius = GlassBreak.CrackRadius(vEq);
                     float x = m.x, z = m.z;
                     VehicleShape.ClampToShield(w.Vis.Profile, ref x, ref z);
                     w.Vis.ShieldX = x; w.Vis.ShieldZ = z; w.Vis.ShieldSign = Vector3.Dot(motion, outward) >= 0 ? 1 : -1;
@@ -138,7 +138,7 @@ namespace NotfallSIM.Crash
         {
             var rb = c.attachedRigidbody;
             string n = rb != null ? rb.name : c.name;
-            return n.StartsWith("Kopf") ? "des Kopfes" : n.StartsWith("Thorax") || n.StartsWith("Sternum") ? "des Brustkorbs" : n.StartsWith("Becken") ? "des Beckens"
+            return n.StartsWith("Kopf") ? "des Kopfes" : n.StartsWith("Thorax") || n.StartsWith("Sternum") ? "des Brustkorbs" : n.StartsWith("Becken") ? "des Beckens" : n.StartsWith("Hand") ? "einer Hand"
                  : n.StartsWith("Oberarm") || n.StartsWith("Unterarm") ? "eines Arms" : n.StartsWith("Ober") || n.StartsWith("Unter") || n.StartsWith("Fuß") ? "eines Beins" : "des Körpers";
         }
 

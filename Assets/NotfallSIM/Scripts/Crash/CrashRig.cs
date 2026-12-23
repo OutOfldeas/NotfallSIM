@@ -1222,7 +1222,7 @@ namespace NotfallSIM.Crash
         public bool Landing;
         readonly bool _male;
         double _lastActivation = double.NaN;
-        class Driven { public string Segment; public ConfigurableJoint Joint; public float Passive; }
+        class Driven { public string Segment; public ConfigurableJoint Joint; public float Passive, PassiveDamper; }
         readonly List<Driven> _joints = new List<Driven>();
         /// <summary>Masse des Ragdolls und Höhe seines Schwerpunkts über den Sprunggelenken (Ausgangshaltung) — für die innere
         /// Sprunggelenksteifigkeit im Stand (Loram & Lakie 2002).</summary>
@@ -1235,7 +1235,7 @@ namespace NotfallSIM.Crash
             {
                 var j = kv.Value.GetComponent<ConfigurableJoint>();
                 if (j == null || f.joints.All(x => x.segment != kv.Key)) continue;
-                _joints.Add(new Driven { Segment = kv.Key, Joint = j, Passive = j.slerpDrive.positionSpring });
+                _joints.Add(new Driven { Segment = kv.Key, Joint = j, Passive = j.slerpDrive.positionSpring, PassiveDamper = j.slerpDrive.positionDamper });
             }
             Vector3 com = Vector3.zero; double ankleY = 0; int nAnkle = 0;
             foreach (var kv in rd.Segments) { _mass_kg += kv.Value.mass; com += kv.Value.mass * kv.Value.worldCenterOfMass; }
@@ -1265,7 +1265,7 @@ namespace NotfallSIM.Crash
                 d.Joint.slerpDrive = new JointDrive
                 {
                     positionSpring = spring,
-                    positionDamper = 0.1f * spring,
+                    positionDamper = d.PassiveDamper + 0.1f * (spring - d.Passive),
                     // aktiv: Moment begrenzt (Muskelkraft sättigt); passiv wie bisher unbegrenzt
                     maximumForce = a > 0 ? passive + (float)tmax : float.MaxValue
                 };

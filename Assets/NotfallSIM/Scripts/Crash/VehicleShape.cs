@@ -552,6 +552,10 @@ namespace NotfallSIM.Crash
         /// <summary>Anprall eines Körperteils auf die Frontscheibe ab dieser Geschwindigkeit senkrecht zur Scheibe: Spinnennetz (m/s).</summary>
         public const float CrackSpeed_m_s = 3.0f;
 
+        /// <summary>Geschwindigkeit eines Kopfes (4,5 kg) mit derselben Energie: Eine Hand (0,5 kg) reißt die Scheibe erst dreimal so schnell;
+        /// schwerere Teile zählen wie der Kopf, weil nicht ihre ganze Masse auf die Scheibe wirkt (Annahme).</summary>
+        public static float HeadEquivalentSpeed(float speed_m_s, float mass_kg) => speed_m_s * (float)Math.Sqrt(Math.Max(0, Math.Min(1, mass_kg / 4.5f)));
+
         /// <summary>Radius des Rissbilds (m) aus der Anprallgeschwindigkeit: 7 cm an der Schwelle, +3 cm je m/s, höchstens 35 cm.</summary>
         public static float CrackRadius(float speed_m_s) => Math.Max(0.07f, Math.Min(0.35f, 0.07f + 0.03f * (speed_m_s - CrackSpeed_m_s)));
 

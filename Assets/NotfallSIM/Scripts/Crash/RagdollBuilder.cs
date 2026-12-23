@@ -66,6 +66,12 @@ namespace NotfallSIM.Crash
         {
             foreach (var rb in Segments.Values) CrashPhysics.SetVelocity(rb, v);
         }
+
+        /// <summary>Obergrenze der Drehgeschwindigkeit: nur gegen Rechenfehler. Ein Unterschenkel dreht beim Fußgängeranprall und eine
+        /// Hand beim Schleudern über 60 rad/s — die frühere Grenze hätte dort Drehimpuls verschluckt.</summary>
+        public const float MaxSpin_rad_s = 300, MaxSpinLive_rad_s = 60;
+        /// <summary>Beim Ziehen und Halten in der Gewalt-Sandbox (Schritt 10 ms) enger, sonst springen die Gelenke.</summary>
+        public void LimitSpin(float max_rad_s) { foreach (var rb in Segments.Values) if (rb != null) rb.maxAngularVelocity = max_rad_s; }
     }
 
     /// <summary>
@@ -625,7 +631,7 @@ namespace NotfallSIM.Crash
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             rb.solverIterations = 30;
             rb.solverVelocityIterations = 15;
-            rb.maxAngularVelocity = 60;
+            rb.maxAngularVelocity = Ragdoll.MaxSpin_rad_s;
             var sensor = go.AddComponent<CrashSensor>();
             sensor.Configure(region, rd.Root.transform);
             rd.Segments[name] = rb;
@@ -737,7 +743,10 @@ namespace NotfallSIM.Crash
             j.angularXLimitSpring = new SoftJointLimitSpring { spring = kX, damper = cX };
             j.angularYZLimitSpring = new SoftJointLimitSpring { spring = kYZ, damper = cYZ };
             j.rotationDriveMode = RotationDriveMode.Slerp;
-            j.slerpDrive = new JointDrive { positionSpring = tone, positionDamper = tone * 0.1f, maximumForce = float.MaxValue };
+            // Haltetonus: Vorgabe je Gelenk (Annahme, Dämpfung 0,1 s × Steifigkeit); am Hals aus der Halsprüfung des Hybrid III
+            if (range != null && range.tone > 0) tone = (float)range.tone;
+            float toneC = range != null && range.toneDamping > 0 ? (float)range.toneDamping : tone * 0.1f;
+            j.slerpDrive = new JointDrive { positionSpring = tone, positionDamper = toneC, maximumForce = float.MaxValue };
             j.projectionMode = JointProjectionMode.PositionAndRotation;
             j.projectionDistance = 0.02f;
             j.projectionAngle = 180;   // Winkel nicht zurücksetzen: der weiche Anschlag darf überschritten werden

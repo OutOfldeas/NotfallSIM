@@ -80,10 +80,10 @@ namespace NotfallSIM.Anatomy
             _rig = AnatomyBuilder.Build(transform, height, true, _skin, _shorts, LayerMaterial, bmi, pp == null || pp.IsMale);
             Pose();
             foreach (var p in _rig.Parts) p.Renderer.enabled = false;
-            // Verstellbare Trage: Gelenke an denselben Punkten wie der Körper (Becken–LWS, Hüften)
+            // Verstellbare Trage: Gelenke an denselben Punkten wie der Körper (Mitte der LWS, Hüften)
             _stretcher = NotfallSIM.Rooms.Stretcher.Find();
             if (_stretcher != null)
-                _stretcher.Build(_rig.Bone("Abdomen").position, (_rig.Bone("Oberschenkel rechts").position + _rig.Bone("Oberschenkel links").position) / 2);
+                _stretcher.Build((_rig.Bone("Abdomen").position + _rig.Bone("Thorax").position) / 2, (_rig.Bone("Oberschenkel rechts").position + _rig.Bone("Oberschenkel links").position) / 2);
             // Verletzungszeichen vor den Klickflächen: eine Amputation verändert die Haut
             _visuals = gameObject.AddComponent<InjuryVisuals>();
             _visuals.Init(sim, _rig, mattressTop, () => _xrayOn);
@@ -121,20 +121,48 @@ namespace NotfallSIM.Anatomy
         {
             var root = _rig.Root.transform;
             root.localRotation = Quaternion.Euler(0, 0, 180) * Quaternion.Euler(90, 0, 0);
-            // Arme nach dorsal (auf die Matratze) und leicht adduziert, damit sie innerhalb der Liegefläche liegen
-            // (geprüft außerhalb von Unity: Arme bis 0,31 m seitlich, Rückseite auf der Matratze, Hände 3 cm neben dem Becken)
-            _rig.Bone("Oberarm rechts").localRotation = Quaternion.Euler(14, 0, -4);
-            _rig.Bone("Oberarm links").localRotation = Quaternion.Euler(14, 0, 4);
+            // Arme und Beine so gedreht, dass Ellenbogen, Handrücken, Waden und Fersen aufliegen (aus dem Hautnetz gerechnet; vorher
+            // schwebten Hände 2 und Fersen 4 cm über der Matratze). Beine leicht gespreizt und außenrotiert wie bei schlaffer Muskulatur.
+            foreach (var side in new[] { "rechts", "links" })
+            {
+                float s = side == "rechts" ? 1 : -1;
+                _rig.Bone("Oberarm " + side).localRotation = Quaternion.Euler(ArmDown_deg, 0, -4 * s);
+                _rig.Bone("Unterarm " + side).localRotation = Quaternion.Euler(ForearmDown_deg, 0, 0);
+                _rig.Bone("Oberschenkel " + side).localRotation = LegFlat(s, 0);
+            }
             // Auf die Matratze legen. Nach der Drehung gilt: Welt-y = Modell-z (vorn oben), Welt-z = Modell-y (Kopf).
             // Der hinterste Hautpunkt (Rücken/Gesäß) liegt damit auf der Liegefläche.
             var pos = _rig.Data.Meshes[0].Positions;
             float minZ = float.MaxValue;
             for (int i = 2; i < pos.Length; i += 3) minZ = Mathf.Min(minZ, pos[i]);
-            root.localPosition = new Vector3(0, mattressTop - minZ * _rig.Scale, 0);
+            root.localPosition = new Vector3(0, mattressTop - minZ * _rig.Scale - Sink_m, 0);
+            HeadPad(root.localPosition.y);
+        }
+
+        const float ArmDown_deg = 10.5f, ForearmDown_deg = 7.5f, Sink_m = 0.015f;   // Gesäß sinkt 1,5 cm ein, dann liegt der Rücken auf
+
+        /// <summary>Bein flach (raise = 0) oder in dieser Haltung um raise Grad angehoben; s = +1 rechts, −1 links.</summary>
+        static Quaternion LegFlat(float s, float raise_deg) => Quaternion.Euler(-raise_deg, 0, 0) * Quaternion.Euler(0.8f, 14 * s, 6 * s);
+
+        /// <summary>Flaches Kopfpolster unter dem Hinterkopf (Neutralstellung der HWS); ohne lag der Kopf 3 cm über der Matratze in der Luft.</summary>
+        void HeadPad(float rootY)
+        {
+            var md = _rig.Data.Meshes[0]; int hi = _rig.Data.SegmentIndex("Kopf"); if (hi < 0) return;
+            float low = float.MaxValue, at = 0;
+            for (int i = 0; i < md.Positions.Length / 3; i++)
+            {
+                if ((md.Weight0[i] >= 128 ? md.Bones[2 * i] : md.Bones[2 * i + 1]) != hi) continue;
+                if (md.Positions[3 * i + 2] < low) { low = md.Positions[3 * i + 2]; at = md.Positions[3 * i + 1]; }
+            }
+            float h = rootY + low * _rig.Scale - mattressTop + 0.006f;   // Hinterkopf sinkt 6 mm ein
+            if (h < 0.008f) return;
+            var pad = NotfallSIM.Rooms.TraumaRoom.Box(_rig.Bone("Thorax"), "Kopfpolster", Vector3.zero, new Vector3(0.34f, h, 0.24f), AnatomyBuilder.Lit(new Color(0.78f, 0.82f, 0.86f), 0.25f));
+            pad.transform.SetPositionAndRotation(transform.TransformPoint(new Vector3(0, mattressTop + h / 2, at * _rig.Scale)), transform.rotation);
         }
 
         /// <summary>Lagerung sichtbar machen — mit denselben Winkeln, mit denen die Physiologie die Höhe der Blutungsorte rechnet
-        /// (MockPhysiologyEngine.Positions). Oberkörper um die Lendenwirbelsäule, Beine um die Hüfte, Arme um die Schulter.
+        /// (MockPhysiologyEngine.Positions). Oberkörper je zur Hälfte an beiden Enden der Lendenwirbelsäule (an einem einzigen
+        /// Gelenk schob sich die Bauchhaut ineinander), Beine um die Hüfte, Arme um die Schulter.
         /// Die Trage stellt Rücken- und Beinteil mit denselben Winkeln (Stretcher); ein einzelnes Bein liegt auf einem Keil.
         /// Ein hochgehaltener Arm hat keine Auflage (wird gehalten bzw. am Infusionsständer hochgelagert).</summary>
         void ApplyPosition(string id)
@@ -142,11 +170,18 @@ namespace NotfallSIM.Anatomy
             if (!NotfallSIM.Engines.MockPhysiologyEngine.Positions.TryGetValue(id ?? "", out var a)) return;
             _positionId = id;
             // Modellachsen: x rechts, y kopfwärts, z ventral. Positiver x-Winkel kippt kopfwärts nach ventral (= nach oben).
-            _rig.Bone("Abdomen").localRotation = Quaternion.Euler((float)a[0], 0, 0);
-            _rig.Bone("Oberschenkel rechts").localRotation = Quaternion.Euler(-(float)a[1], 0, 0);
-            _rig.Bone("Oberschenkel links").localRotation = Quaternion.Euler(-(float)a[2], 0, 0);
-            _rig.Bone("Oberarm rechts").localRotation = a[3] > 0 ? Quaternion.Euler(-(float)a[3], 0, -4) : Quaternion.Euler(14, 0, -4);
-            _rig.Bone("Oberarm links").localRotation = a[4] > 0 ? Quaternion.Euler(-(float)a[4], 0, 4) : Quaternion.Euler(14, 0, 4);
+            _rig.Bone("Abdomen").localRotation = _rig.Bone("Thorax").localRotation = Quaternion.Euler((float)a[0] / 2, 0, 0);
+            _rig.Bone("Oberschenkel rechts").localRotation = LegFlat(1, (float)a[1]);
+            _rig.Bone("Oberschenkel links").localRotation = LegFlat(-1, (float)a[2]);
+            // Arme: Hand liegt auf Sitz- bzw. Beinteil. Winkel (Schulter, Ellenbogen) aus dem Hautnetz gerechnet, für 30° und 45°
+            float up = (float)a[0] / 30, legs = Mathf.Min((float)a[1], (float)a[2]) / 45;
+            float shoulder = ArmDown_deg + 1f * up + 1.5f * legs, elbow = ForearmDown_deg - 26.5f * up - 13.5f * legs;
+            foreach (var side in new[] { "rechts", "links" })
+            {
+                float s = side == "rechts" ? 1 : -1, raised = (float)a[side == "rechts" ? 3 : 4];
+                _rig.Bone("Oberarm " + side).localRotation = Quaternion.Euler(raised > 0 ? -raised : shoulder, 0, -4 * s);
+                _rig.Bone("Unterarm " + side).localRotation = Quaternion.Euler(raised > 0 ? 0 : elbow, 0, 0);
+            }
             if (_stretcher != null)
                 _stretcher.Apply((float)a[0], (float)a[1], (float)a[2], _rig.Bone("Oberschenkel rechts").position, _rig.Bone("Oberschenkel links").position);
             Physics.SyncTransforms();

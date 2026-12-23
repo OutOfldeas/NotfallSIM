@@ -82,6 +82,7 @@ namespace NotfallSIM.Crash
             Penetrations = new PenetrationSystem(model, p.Seed);
             try { Penetrations.Anatomy = Anatomy.AnatomyBuilder.Load(); } catch (System.Exception e) { Debug.LogWarning("[Gewalt] Anatomiemodell nicht geladen, Stichkanal ohne Strukturen: " + e.Message); }
             SoftContact.Enabled = false;   // zwischen den Würfen normale (starre) Kontakte: stabil beim Ziehen
+            Ragdoll.LimitSpin(Ragdoll.MaxSpinLive_rad_s);
         }
 
         /// <summary>Alle Körperkollider beim nachgiebigen Kontakt anmelden (Region, Unterhautfett nach BMI). false ohne Modell.</summary>
@@ -226,6 +227,7 @@ namespace NotfallSIM.Crash
             SoftContact.ResetIndentation();
             SoftContact.TakeActivity();
             SoftContact.Enabled = true;
+            Ragdoll.LimitSpin(Ragdoll.MaxSpin_rad_s);
             foreach (var s in Ragdoll.Sensors) s.StartRecording(crashStep_s);
             var bodies = _trackedBodies.Where(rb => rb != null && !rb.isKinematic).ToList();
             var watch = new System.Diagnostics.Stopwatch();
@@ -288,6 +290,7 @@ namespace NotfallSIM.Crash
             }
             if (_frameTimes[_frameTimes.Count - 1] < t) RecordFrame(t);
             foreach (var s in Ragdoll.Sensors) s.StopRecording();
+            Ragdoll.LimitSpin(Ragdoll.MaxSpinLive_rad_s);
             SoftContact.Enabled = false;
             record.Duration_s = t;
             CollectBlunt(record);

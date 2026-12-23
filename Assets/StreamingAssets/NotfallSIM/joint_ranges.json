@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "note": "Bewegungsumfang (Neutral-0-Methode, Grad je Richtung) und passive Gelenkmomente des Ragdolls. Beugung = flex, Streckung = ext, Abduktion/Seitneigung = abd/add, Drehung = rot (je Richtung). flexionSense: Drehsinn der Beugung um die Querachse des Körpers (rechte Hand, Achse nach rechts): +1 = das Kindsegment kippt nach vorn, wenn es nach oben zeigt bzw. nach hinten, wenn es nach unten zeigt (Knie, Wirbelsäule, Kopf), −1 = Hüfte, Schulter, Ellbogen. kind: kugel (Winkel des Kindsegments gegenüber der Längsachse des Elternsegments), scharnier (Winkel zwischen den beiden Segmentachsen), wirbelsaeule bzw. ruhelage (Winkel aus der Drehung gegenüber der Ruhelage des Modells: aufrecht, Arme hängend, Handflächen nach vorn, Fuß rechtwinklig; ruhelage mit Seite). Handgelenk: eigene Achsen aus body.bin (Beugung = zur Handfläche, Seitwärts = Radialabduktion positiv).",
-  "stopNote": "Jenseits des Bewegungsumfangs bremst weiter der weiche Anschlag (RagdollBuilder: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — Annahme). Unity kennt für die Seitwärtsachse nur symmetrische Grenzen; die engere Seite übernimmt der PassiveJointDriver mit derselben Steifigkeit. Gemessene Anschlagsteifigkeit (stops, Nm/rad) ersetzt die Eigenfrequenz für das Knie seitlich (Kajzer 1993), in Überstreckung (J Biomech Eng 2011) und Drehung (Ahrens 2011) sowie das Sprunggelenk (Funk 2002 mit Axiallast, Parenteau 1998); Unity bekommt je Achse die weichere Seite, die steifere ergänzt der PassiveJointDriver.",
+  "stopNote": "Jenseits des Bewegungsumfangs bremst weiter der weiche Anschlag (RagdollBuilder: Eigenfrequenz 100 rad/s, Dämpfungsgrad 0,5 — Annahme). Unity kennt für die Seitwärtsachse nur symmetrische Grenzen; die engere Seite übernimmt der PassiveJointDriver mit derselben Steifigkeit. Gemessene Anschlagsteifigkeit (stops, Nm/rad) ersetzt die Eigenfrequenz für das Knie seitlich (Kajzer 1993), in Überstreckung (J Biomech Eng 2011) und Drehung (Ahrens 2011) sowie das Sprunggelenk (Funk 2002 mit Axiallast, Parenteau 1998) und den Hals (Pendelprüfung des Hybrid III, Kopfgelenke in Streckung Nightingale 2007); Unity bekommt je Achse die weichere Seite, die steifere ergänzt der PassiveJointDriver.",
   "passiveNote": "Passive Momente wirken zusätzlich zum Haltetonus und werden gegenüber der Ausgangshaltung gerechnet (Moment(Winkel) − Moment(Ausgangshaltung)): die Ausgangshaltung hält weiter der Tonusantrieb, die gemessenen Kurven liefern, wie viel stärker das Gewebe bei Auslenkung zurückzieht. Jeder Exponentialterm wird oberhalb von maxTerm_Nm linear fortgesetzt (jenseits der Messung; danach übernimmt der Anschlag).",
   "maxTerm_Nm": 100,
   "joints": [
@@ -255,7 +255,18 @@
       "abdSourceId": "zhou2020",
       "rot": 11.6,
       "rotSourceId": "zhou2020",
-      "note": "Gesamtumfang C2–T1 in vivo: Beugung+Streckung 77,3°, Seitneigung 59,1°, Drehung 23,2°; je Richtung die Hälfte (Aufteilung Beugung/Streckung Annahme)."
+      "note": "Gesamtumfang C2–T1 in vivo: Beugung+Streckung 77,3°, Seitneigung 59,1°, Drehung 23,2°; je Richtung die Hälfte (Aufteilung Beugung/Streckung Annahme).",
+      "tone": 85,
+      "toneDamping": 0.5,
+      "stops": {
+        "flex": 580,
+        "ext": 280,
+        "abd": 580,
+        "add": 580,
+        "damping": 0.2,
+        "sourceId": "cfr572_33",
+        "note": "C2–T1: Haltetonus, Anschlag und Dämpfung zusammen mit den Kopfgelenken so gewählt, dass der Hals die Pendelprüfung des Hybrid III besteht (49 CFR 572.33, nachgerechnet in den Tests: Beugung 64–78° bei 88–108 Nm, Streckung 81–106° bei 53–80 Nm, dazu alle Zeitfenster). Dieser Hals ist aus Freiwilligen- und Leichenversuchen abgeleitet, und auf ihn beziehen sich die Grenzwerte des Nij. Seitneigung wie Beugung (Annahme). Vorher: Tonus 60 Nm/rad mit 6 Nms/rad, Anschlag aus der Eigenfrequenz des leichten Halssegments — der Kopf neigte sich in der Prüfung nur 46° und das Moment blieb bei 40 Nm."
+      }
     },
     {
       "name": "Kopfgelenke C0–C2",
@@ -275,7 +286,18 @@
       "abdSourceId": "zhou2020",
       "rot": 38.3,
       "rotSourceId": "zhou2020",
-      "note": "Gesamtumfang C0–C2: Beugung+Streckung 20°, Seitneigung 9,5°, Drehung 76,6°; je Richtung die Hälfte."
+      "note": "Gesamtumfang C0–C2: Beugung+Streckung 20°, Seitneigung 9,5°, Drehung 76,6°; je Richtung die Hälfte.",
+      "tone": 20,
+      "toneDamping": 0.75,
+      "stops": {
+        "flex": 300,
+        "ext": 87.5,
+        "abd": 300,
+        "add": 300,
+        "damping": 0.2,
+        "sourceId": "nightingale2007",
+        "note": "Streckung: O–C2 männlich versagt bei 49,5 ± 17,6 Nm und 42,4 ± 8,0° (Nightingale 2007), linear ab dem Rand des Umfangs (10°): 87,5 Nm/rad. Beugung mit Muskeln und Kinn-Brust-Kontakt steifer als die Bänder allein (39,0 Nm bei 58,7°): aus der Pendelprüfung des Hybrid III, siehe C2–T1. Seitneigung wie Beugung (Annahme)."
+      }
     }
   ],
   "coupled": [
@@ -450,6 +472,16 @@
   ],
   "coupledNote": "Silder et al. 2007, Mittelwerte von 20 Probanden: Moment = exp(Σ gain·Winkel + offsetGain·offset), Winkel in rad (Beugung positiv), Moment in Nm, positiv = beugend. Zweigelenkige Muskeln wirken auf Hüfte und Knie (Faktor = Verhältnis der Hebel, gain Knie / gain Hüfte). Sprunggelenk: Dorsalextension positiv (Beugung des Fußes). Ohne Fußsegment (Grundkörper-Ragdoll) entfällt der Gastrocnemius-Term. Segmente ohne Seitenangabe gelten für beide Seiten (die Seite des Gelenks).",
   "sources": [
+    {
+      "id": "nightingale2007",
+      "citation": "Nightingale RW, Chancey VC, Ottaviano D, Luck JF, Tran L, Prange M, Myers BS. Flexion and extension structural properties and strengths for male cervical spine segments. J Biomech. 2007;40(3):535–542.",
+      "url": "https://doi.org/10.1016/j.jbiomech.2006.02.015"
+    },
+    {
+      "id": "cfr572_33",
+      "citation": "49 CFR § 572.33 Neck (Hybrid III, 50. Perzentil): Halsprüfung am Pendel, Beugung 64–78° bei 88–108 Nm, Streckung 81–106°.",
+      "url": "https://www.law.cornell.edu/cfr/text/49/572.33"
+    },
     {
       "id": "soucie2011",
       "citation": "Soucie JM, Wang C, Forsyth A, et al. Range of motion measurements: reference values and a database for comparison studies. Haemophilia 2011;17(3):500–507",

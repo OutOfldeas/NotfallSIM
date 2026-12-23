@@ -51,7 +51,7 @@ Shader "NotfallSIM/Hair"
             half4 frag (Varyings i) : SV_Target
             {
                 float id = nsHairClip(i.uv0, i.uv1); float3 n = normalize(i.normalWS), v = normalize(GetWorldSpaceViewDir(i.positionWS));
-                float3 t = normalize(i.tanWS + (nsHash(int3(floor(i.uv0 * _Strands * 0.33))) - 0.5) * 0.35);
+                float3 t = normalize(i.tanWS + (nsHash(int3(floor(i.uv0 * _Strands * 0.33))) - 0.5) * 0.35 * (1 - 0.8 * nsHairFar(i.uv0)));
                 float3 col = _HairColor.rgb * (0.55 + 0.9 * id); float deep = lerp(0.22, 1, smoothstep(0.0, 0.85, i.uv1.x));          // zwischen den Haaren dunkel
                 // Blut verklebt das Haar zu glänzenden Strähnen
                 float wet = _Wet, bl = -1; if (_BloodA.w > 0) bl = 1 - distance(i.uv0, _BloodA.xyz) / _BloodA.w; if (_BloodB.w > 0) bl = max(bl, 1 - distance(i.uv0, _BloodB.xyz) / _BloodB.w);

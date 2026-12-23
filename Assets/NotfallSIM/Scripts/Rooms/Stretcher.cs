@@ -5,13 +5,14 @@ namespace NotfallSIM.Rooms
 {
     /// <summary>
     /// Verstellbare Liegefläche der Trage: Rückenteil, Sitzteil und Beinteil. Die Teile drehen um dieselben Punkte wie der
-    /// Körper (Rückenteil um das Gelenk Becken–Lendenwirbelsäule, Beinteil um die Hüftgelenke), damit der Patient bei jeder
-    /// Lagerung aufliegt. Ein einzelnes hochgelagertes Bein liegt auf einem Lagerungskeil.
+    /// Körper (Rückenteil um die Mitte der Lendenwirbelsäule, Beinteil um die Hüftgelenke), damit der Patient bei jeder
+    /// Lagerung aufliegt. Dazwischen schließt je ein Stück Matratze im halben Winkel den Knick. Ein einzelnes hochgelagertes
+    /// Bein liegt auf einem Lagerungskeil.
     /// Ersetzt zur Laufzeit die einteilige „Liegefläche“ (auch in älteren Szenen).
     /// </summary>
     public class Stretcher : MonoBehaviour
     {
-        Transform _back, _leg, _wedgeR, _wedgeL;
+        Transform _back, _leg, _foldBack, _foldLeg, _wedgeR, _wedgeL;
         float _top, _halfWidth, _halfLength, _thickness;
         Material _mattress, _cushion;
         bool _built;
@@ -49,6 +50,8 @@ namespace NotfallSIM.Rooms
             _leg = Pivot("Gelenk Beinteil", new Vector3(center.x, hip.y, zHip));
             Section("Liegefläche Beinteil", _leg, center.x, zMin, zHip, _leg.localPosition);
             mattressTr.gameObject.SetActive(false);
+            _foldBack = Fold("Knick Rückenteil", _back.localPosition);
+            _foldLeg = Fold("Knick Beinteil", _leg.localPosition);
 
             var c = _mattress.color;
             _cushion = new Material(_mattress) { color = new Color(c.r * 1.6f, c.g * 1.6f, c.b * 1.5f) };
@@ -61,6 +64,25 @@ namespace NotfallSIM.Rooms
             p.SetParent(transform, false);
             p.localPosition = local;
             return p;
+        }
+
+        /// <summary>Matratzenstück im Knick (flach unsichtbar): dreht um den Gelenkpunkt mit dem halben Winkel; seine Oberseite schließt
+        /// tangential an beide Nachbarn an, die Länge richtet sich nach dem Winkel.</summary>
+        Transform Fold(string name, Vector3 pivotLocal)
+        {
+            var p = Pivot("Gelenk " + name, pivotLocal);
+            var go = TraumaRoom.Box(p, name, new Vector3(0, _top - _thickness / 2 - pivotLocal.y, 0), new Vector3(_halfWidth * 2 - 0.002f, _thickness, 0.1f), _mattress);
+            go.layer = 0; go.SetActive(false);
+            return p;
+        }
+
+        void SetFold(Transform fold, float angleDeg)
+        {
+            var box = fold.GetChild(0); bool on = Mathf.Abs(angleDeg) > 0.5f;
+            box.gameObject.SetActive(on); if (!on) return;
+            fold.localRotation = Quaternion.Euler(angleDeg / 2, 0, 0);
+            float depth = fold.localPosition.y - _top + _thickness;      // Gelenkpunkt bis Unterseite der Matratze
+            box.localScale = new Vector3(box.localScale.x, box.localScale.y, 2 * depth * Mathf.Tan(Mathf.Abs(angleDeg) / 2 * Mathf.Deg2Rad));
         }
 
         void Section(string name, Transform parent, float x, float z0, float z1, Vector3 pivotLocal)
@@ -78,6 +100,7 @@ namespace NotfallSIM.Rooms
             _back.localRotation = Quaternion.Euler(-trunkDeg, 0, 0);
             bool both = legRDeg > 0 && Mathf.Abs(legRDeg - legLDeg) < 0.1f;
             _leg.localRotation = Quaternion.Euler(both ? legRDeg : 0, 0, 0);
+            SetFold(_foldBack, -trunkDeg); SetFold(_foldLeg, both ? legRDeg : 0);
             Wedge(ref _wedgeR, "Lagerungskeil rechts", !both && legRDeg > 0 ? legRDeg : 0, hipRWorld);
             Wedge(ref _wedgeL, "Lagerungskeil links", !both && legLDeg > 0 ? legLDeg : 0, hipLWorld);
         }
