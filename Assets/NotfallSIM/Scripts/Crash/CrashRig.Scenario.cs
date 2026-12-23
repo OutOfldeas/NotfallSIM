@@ -567,6 +567,7 @@ namespace NotfallSIM.Crash
                         if (h.Muscles != null && t >= h.BraceAt && p.Occupant == OccupantState.Entspannt) h.Muscles.SetState(OccupantState.Angespannt);
                         if (h.Released) h.Muscles?.Apply(fine ? t - CrashStart : 0);
                         if (h.Released) h.Rd?.Passive?.Apply();
+                        if (h.Released) h.Rd?.Chest?.Apply(dt);
                         if (!fine) continue;
                         foreach (var s in h.Rd.Sensors) s.Step(dt);
                         ConfigurableJoint j;

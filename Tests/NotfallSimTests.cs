@@ -73,6 +73,7 @@ static class Tests
         Run("Bänder und Gelenke: Hüftluxation (Rupp), Supinationstrauma, HWS-Distorsion (NIC)", LigamentInjuryChecks);
         Run("Gelenkanschläge: gemessene Steifigkeit jenseits des Bewegungsumfangs (Knie seitlich, Sprunggelenk)", MeasuredJointStopChecks);
         Run("Trägheit: Schwerpunkt und Trägheitsmomente der Segmente nach de Leva 1996", SegmentInertiaChecks);
+        Run("Brustkorb nach Lobdell 1973: Pendelversuche, Hybrid-III-Prüffenster, Hysterese", ThoraxModelChecks);
         Run("Bandkraft: Kennlinie, Bruchlast je Band mit Quelle, Geometrie um die Epikondylenachse, Kniewinkel nur als Ersatz", LigamentForceChecks);
         Run("Gelenke: Bewegungsumfang mit Quellen, Grenzen ab Neutral-0, passive Momente (Silder 2007, McGill 1994)", JointRangeChecks);
         Run("Gewebe: jedes Anatomieteil zugeordnet, jede Zahl mit Quelle, Werte plausibel", TissueData);
@@ -1421,6 +1422,35 @@ static class Tests
               && st.KAbdAt(5000) == ankle.stops.abdLoaded && st.KAddAt(2000) == ankle.stops.addLoaded, "Axiallast: linear bis 2 kN, darüber konstant");
         Check(hip.KAbdAt(3000) == hip.KAbd && hip.KRot == 0 && hip.KUnityYZ == 500, "Hüfte: keine Lastabhängigkeit, keine eigene Drehsteifigkeit");
     }
+
+    static void ThoraxModelChecks()
+    {
+        // Kennlinie: bis 31,8 mm 26,3 kN/m, danach zusätzlich 78,8 kN/m
+        Check(Math.Abs(ThoraxModel.Elastic(0.03) - 789) < 1 && Math.Abs(ThoraxModel.Elastic(0.05) - (26.3e3 * 0.05 + 78.8e3 * 0.0182)) < 1e-6,
+              $"Federkraft 30 mm {ThoraxModel.Elastic(0.03):0} N, 50 mm {ThoraxModel.Elastic(0.05):0} N");
+        Check(ThoraxModel.Secondary(0.03) == 0 && ThoraxModel.Damping(1) == 525 && ThoraxModel.Damping(-1) == 1230, "zweite Feder erst ab 31,8 mm; Dämpfung je Richtung");
+        // Maxwell-Glied: bei konstanter Geschwindigkeit gegen c·v, Zeitkonstante c/k = 13,6 ms; implizit auch bei 1 ms stabil
+        double fm = 0; for (int i = 0; i < 1000; i++) fm = ThoraxModel.MaxwellStep(fm, 1, 1e-4);
+        Check(Math.Abs(fm - 180) < 1, $"Maxwell nach 100 ms bei 1 m/s: {fm:0} N (→ 180)");
+        fm = 1000; for (int i = 0; i < 20; i++) fm = ThoraxModel.MaxwellStep(fm, 0, 1e-3);
+        Check(fm > 0 && fm < 1000 * Math.Exp(-20e-3 / 0.0136) * 1.3, $"Maxwell entspannt bei 1 ms ohne Schwingen: {fm:0} N");
+
+        // Hybrid III 50 % (49 CFR 572.34): Pendel 6,71 m/s (22 ft/s) — Brustbein 68,1 ± 4,6 mm, Kraft 5,53 ± 0,37 kN,
+        // Hysterese 69–85 %. Pendelmasse 23,4 kg (572.36, Annahme der Umrechnung). Die Norm beschreibt den Dummy, abgeleitet
+        // aus Kroells Leichenversuchen; als Plausibilitätsband für das Modell
+        ThoraxModel.SimulateImpact(23.4, 6.71, out double f, out double d, out double hyst);
+        Console.WriteLine($"        Lobdell, 23,4 kg / 6,71 m/s: {f / 1000:0.00} kN, {d * 1000:0.0} mm, Hysterese {hyst:P0}");
+        Check(d > 0.0635 && d < 0.0727, $"Eindrückung im Prüffenster 63,5–72,7 mm: {d * 1000:0.0} mm");
+        Check(f > 4.6e3 && f < 5.9e3, $"Kraft nahe 5,16–5,90 kN: {f / 1000:0.00} kN");
+        // Menschliche Brust dämpft stärker als der Dummy (Patrick 1981: Kraft schon null bei noch großer Eindrückung)
+        Check(hyst > 0.69 && hyst < 0.95, $"Hysterese {hyst:P0} (Dummy 69–85 %, Leiche darüber)");
+        // Lobdells Versuchsbedingungen: 19,5 kg / 4,92 m/s und 23,1 kg / 7,15 m/s — schneller tiefer und kräftiger
+        ThoraxModel.SimulateImpact(19.5, 4.92, out double fL, out double dL, out _);
+        ThoraxModel.SimulateImpact(23.1, 7.15, out double fH, out double dH, out _);
+        Console.WriteLine($"        19,5 kg / 4,92 m/s: {fL / 1000:0.00} kN, {dL * 1000:0.0} mm · 23,1 kg / 7,15 m/s: {fH / 1000:0.00} kN, {dH * 1000:0.0} mm");
+        Check(fH > fL && dH > dL && dH < RagdollBuilder_MaxChest, "schnellerer Stoß: mehr Kraft und Eindrückung, unter dem harten Anschlag 9 cm");
+    }
+    const double RagdollBuilder_MaxChest = 0.09;   // RagdollBuilder.MaxChestDeflection_m (Unity-Code, hier nicht kompiliert)
 
     static void SegmentInertiaChecks()
     {

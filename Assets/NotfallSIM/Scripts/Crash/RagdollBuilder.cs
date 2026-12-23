@@ -44,6 +44,8 @@ namespace NotfallSIM.Crash
         public ConfigurableJoint ShoulderJointRight, ShoulderJointLeft;   // Überdehnung → Luxation (JointStops)
         /// <summary>Passive Gelenkmomente und engere Seitwärtsanschläge (joint_ranges.json); vor jedem Physikschritt Apply().</summary>
         public PassiveJointDriver Passive;
+        /// <summary>Brustkorb nach Lobdell 1973 (zweite Feder, Dämpfung je Richtung, Maxwell-Glied); vor jedem Schritt Apply(dt).</summary>
+        public ThoraxDriver Chest;
         public Transform Body => Root.transform;
         /// <summary>Für die Risiko-Heatmap: je Segment ein einfärbbarer Körper (beim anatomischen Ragdoll anfangs unsichtbar).</summary>
         public readonly Dictionary<string, Renderer> Heat = new Dictionary<string, Renderer>();
@@ -357,6 +359,7 @@ namespace NotfallSIM.Crash
             rd.Skin = AnatomyBuilder.BuildSkinForBones(T, bones, k, AnatomyBuilder.SkinMaterial(new Color(0.86f, 0.67f, 0.55f)), CrashPhysics.Mat(new Color(0.12f, 0.15f, 0.22f)),
                                                        Core.BodyComposition.Bmi(mass_kg, H * 100), male);
             rd.Passive = PassiveJointDriver.Create(rd, ranges);
+            rd.Chest = ThoraxDriver.Create(rd);
             AddLigaments(rd, data, rbs, k);
             return rd;
         }
@@ -538,12 +541,16 @@ namespace NotfallSIM.Crash
             rd.KneeJointLeft = Joint(usL, osL, P(kneeL), T, kneeLow, kneeHigh, 5, 5, 30, hingeFromStraight: true, range: JointRange.Entry(ranges, "Unterschenkel links"), male: male, invert: invertKneeFlexion, segment: "Unterschenkel links");
             AddSternum(rd, thorax, T, H, (shoulderY + 0.015f * H - abdomenTop));
             rd.Passive = PassiveJointDriver.Create(rd, ranges);
+            rd.Chest = ThoraxDriver.Create(rd);
             return rd;
         }
 
-        // Brustkorb als Feder-Dämpfer zwischen Sternum und Wirbelsäule, angelehnt an das Thoraxmodell von Lobdell (1973).
-        // Steifigkeit und Dämpfung sind Größenordnungen, keine validierten Werte (VERIFY gegen Lobdell 1973 / Kroell 1974).
-        public const float ChestStiffness_N_per_m = 26000f, ChestDamping_Ns_per_m = 520f, SternumMass_kg = 0.45f;
+        // Brustkorb als Feder-Dämpfer zwischen Sternum und Wirbelsäule nach Lobdell et al. 1973 (ThoraxModel): Unity hält die
+        // erste Feder 26,3 kN/m und die Dämpfung (Richtung setzt ThoraxDriver), zweite Feder ab 31,8 mm und Maxwell-Glied gibt
+        // ThoraxDriver. Harter Anschlag 9 cm bleibt Annahme (Rippen an der Wirbelsäule).
+        public const float ChestStiffness_N_per_m = (float)ThoraxModel.PrimaryStiffness_N_per_m,
+                           ChestDamping_Ns_per_m = (float)ThoraxModel.DampingCompression_Ns_per_m,
+                           SternumMass_kg = (float)ThoraxModel.SternumMass_kg;
         public const float MaxChestDeflection_m = 0.09f;
 
         static void AddSternum(Ragdoll rd, Rigidbody thorax, Transform body, float H, float thoraxHeight)
