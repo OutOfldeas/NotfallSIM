@@ -151,7 +151,7 @@ namespace NotfallSIM.Anatomy
             var clav = Mesh(d, $"{side} clavicle");
             double mcl = clav != null ? (Verts(clav).Min(v => Math.Abs(v.x)) + Verts(clav).Max(v => Math.Abs(v.x))) / 2 : 0.08;
             var scap = Mesh(d, $"{side} scapula");
-            var tip = scap != null ? Verts(scap).OrderBy(v => v.y).First() : (0.1f, 0f, -0.1f);
+            (float x, float y, float z) tip = scap != null ? Verts(scap).OrderBy(v => v.y).First() : (0.1f, 0f, -0.1f);
             var spine = Mesh(d, "sixth thoracic vertebra");
             float spineHalf = spine != null ? Verts(spine).Max(v => Math.Abs(v.x)) : 0.035f;
             if (!front && Math.Abs(x) < spineHalf * 0.5f) return "über der Wirbelsäule";

@@ -52,15 +52,15 @@ namespace NotfallSIM.Rendering
         {
             var lv = Current;
             ApplyPipeline(lv);
-            foreach (var cam in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) ApplyCamera(cam);
-            foreach (var l in Object.FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var cam in Object.FindObjectsByType<Camera>()) ApplyCamera(cam);
+            foreach (var l in Object.FindObjectsByType<Light>())
             {
                 if (l.shadows == LightShadows.None) continue;
                 l.shadows = lv == Level.Niedrig ? LightShadows.Hard : LightShadows.Soft;
                 l.shadowResolution = lv == Level.Niedrig ? LightShadowResolution.Low : lv == Level.Mittel ? LightShadowResolution.Medium
                                    : lv == Level.Hoch ? LightShadowResolution.High : LightShadowResolution.VeryHigh;
             }
-            foreach (var p in Object.FindObjectsByType<ReflectionProbe>(FindObjectsSortMode.None))
+            foreach (var p in Object.FindObjectsByType<ReflectionProbe>())
             {
                 p.resolution = lv == Level.Niedrig ? 64 : lv == Level.Mittel ? 128 : lv == Level.Hoch ? 256 : 512;
                 p.enabled = lv != Level.Niedrig;

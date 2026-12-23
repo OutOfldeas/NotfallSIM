@@ -16,11 +16,11 @@ namespace NotfallSIM.Crash
         public string Segment;
         public int Side = 1;
         /// <summary>Anatomische Stellung beim Anlegen (Neutral-0, Grad).</summary>
-        public JointAngles RestAngles;
+        [System.NonSerialized] public JointAngles RestAngles;
         /// <summary>Symmetrische Seitwärtsgrenze in Unity (Grad) und Steifigkeit/Dämpfung des weichen Anschlags.</summary>
         public float UnityY, UnityZ, StopK, StopC;
         /// <summary>Anschlagsteifigkeit je Seite (gemessen oder Standard) und die Werte in Unity.</summary>
-        public JointStopSet Stops;
+        [System.NonSerialized] public JointStopSet Stops;
 
         /// <summary>Anatomische Stellung aus den Winkeln gegenüber der Bezugslage (JointStops.Components).</summary>
         public JointAngles Anatomical(double twist, double swingY, double swingZ) =>

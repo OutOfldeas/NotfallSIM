@@ -662,7 +662,7 @@ namespace NotfallSIM.Crash
 
         /// <summary>Dreipunktgurt vereinfacht: Beckengurt als Gelenk am Fahrzeug, Schultergurt als Band (<see cref="ShoulderBelt"/>).</summary>
         public readonly Dictionary<string, ConfigurableJoint> BeltJoints = new Dictionary<string, ConfigurableJoint>();
-        public ShoulderBelt Shoulder;
+        [System.NonSerialized] public ShoulderBelt Shoulder;
         /// <summary>Gurtkraft über die Zeit (Schulter- und Beckengurt) für Gurtmarken.</summary>
         public double ShoulderBeltImpulse_Ns, LapBeltImpulse_Ns;
 
