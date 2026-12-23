@@ -3907,6 +3907,19 @@ static class Tests
         {
             Check(part.stiffness_N_m > 0 && part.clearance_m > 0, part.part + ": Kennwerte");
             Check(part.evidence == "annahme" || part.evidence == "kalibriert" || srcIds.Contains(part.sourceId), part.part + ": Quelle fehlt");
+            if (part.crush != null) Check(part.crush.Valid && part.crush.points.Zip(part.crush.points.Skip(1), (p0, p1) => p1.x_m > p0.x_m && p1.F_N >= p0.F_N).All(ok => ok), part.part + ": Kennlinie steigt stetig");
+        }
+        // Verbeulende Front: Kraft wie die Kennlinie begrenzt, Beule bleibt, Rückprall klein
+        {
+            var part = vm.pedestrianFront.First(q => q.part == "Haubenvorderkante"); var thigh = NotfallSIM.Crash.ImpactModel.Region(m, "Oberschenkel rechts");
+            Check(Math.Abs(part.crush.Load_N(0.07) - 5400) < 1 && Math.Abs(part.crush.Depth_m(5400) - 0.07) < 1e-6 && part.crush.Force_N(0.05, 0.05) == 0, "Kennlinie Haubenkante");
+            double x = 0, v = 9, dent = 0, peak = 0, mass = 8, dt = 1e-5, out_ = 0;
+            for (double t = 0; t < 0.2; t += dt)
+            {
+                double fo = NotfallSIM.Crash.ImpactModel.ForceCrush(m, thigh, x, v, 60, part.crush, 0.005, ref dent, out _, 9);
+                peak = Math.Max(peak, fo); v -= fo / mass * dt; x += v * dt; if (v < 0 && fo <= 0) { out_ = -v; break; }
+            }
+            Check(peak > 5000 && peak < 9000 && dent > 0.03 && out_ > 0 && out_ < 4, $"Oberschenkel (8 kg, 9 m/s) an der Haubenkante: {peak:0} N, Beule {dent * 100:0.0} cm, Rückprall {out_:0.0} m/s");
         }
 
         // Seitenaufprall (Reichert 2018: 1500 kg gegen 1530 kg bei 50 km/h, B-Säule 9,5 m/s, Restabstand 13 cm ≈ 29 cm Eindringen)

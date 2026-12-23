@@ -44,6 +44,7 @@ namespace NotfallSIM.Crash
             public string Shape;            // "sphere" | "box" | "capsule" — Kontaktfläche aus der Geometrie
             public Vector3 Size;            // Maße mit Längsachse z (m)
             public double CutLoad_N;        // Andruck, ab dem die Schneide beim Ziehen schneidet (0 = keine Schneide)
+            public CrushCurve Crush;        // verbeulendes Fahrzeugteil (statt Steifigkeit und Federweg)
             public double Clearance_m;      // Federweg bis zum starren Anschlag (Motorhaube → Motorblock), 0 = keiner
         }
 
@@ -189,7 +190,7 @@ namespace NotfallSIM.Crash
         public static void Clear()
         {
             foreach (var n in Neighbours.Values) if (n.Arm != null && n.Trunk != null) Physics.IgnoreCollision(n.Arm, n.Trunk, true);   // starr sprengte es die Schulter
-            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear(); Impact.Clear(); Neighbours.Clear(); Frames.Clear(); BodyFrames.Clear(); Twins.Clear(); Touched.Clear();
+            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear(); Impact.Clear(); Neighbours.Clear(); Frames.Clear(); BodyFrames.Clear(); Twins.Clear(); Touched.Clear(); Dents.Clear();
             lock (Cuts) Cuts.Clear();
             while (PenetrationRequests.TryDequeue(out _)) { }
         }
@@ -228,7 +229,7 @@ namespace NotfallSIM.Crash
             {
                 Def = def, Collider = c, Body = body, SkinForce_N = skinForce_N,
                 Area_cm2 = def.contactArea_cm2, Stiffness_N_m = def.stiffness_N_m, Mass_kg = body != null ? body.mass : 0,
-                Shape = def.shape, Size = size, CutLoad_N = cutLoad_N, Clearance_m = def.clearance_m
+                Shape = def.shape, Size = size, CutLoad_N = cutLoad_N, Clearance_m = def.clearance_m, Crush = def.crush
             };
         }
 
@@ -277,9 +278,11 @@ namespace NotfallSIM.Crash
 
         /// <summary>Größte Eindrücktiefe an einem Kollider seit dem letzten <see cref="ResetIndentation"/>.</summary>
         public static float MaxIndentation(Collider c) => c != null && MaxIndent.TryGetValue(c.GetEntityId(), out float d) ? d : 0;
-        public static void ResetIndentation() { MaxIndent.Clear(); Peaks.Clear(); SkullFractures.Clear(); lock (Cuts) Cuts.Clear(); }
+        public static void ResetIndentation() { MaxIndent.Clear(); Peaks.Clear(); SkullFractures.Clear(); Dents.Clear(); lock (Cuts) Cuts.Clear(); }
 
         /// <summary>Paare, bei denen der Schädel die Bruchkraft erreicht hat (Kraftplateau aktiv).</summary>
+        /// <summary>Bleibende Beule im Fahrzeugteil je Kontaktpaar (m).</summary>
+        static readonly ConcurrentDictionary<PairId, double> Dents = new ConcurrentDictionary<PairId, double>();
         static readonly System.Collections.Concurrent.ConcurrentDictionary<PairId, bool> SkullFractures = new System.Collections.Concurrent.ConcurrentDictionary<PairId, bool>();
         public static bool SkullFractured(Collider body) { if (body == null) return false; var id = body.GetEntityId(); foreach (var k in SkullFractures.Keys) if (k.Body.Equals(id)) return true; return false; }
 
@@ -404,6 +407,12 @@ namespace NotfallSIM.Crash
                     double f, tissueDelta, mateTissue = 0;
                     if (tissuePair)
                         f = ImpactModel.ForcePair(Model, region, body.Fat_m, mate.Region, mate.Fat_m, delta, closing, System.Math.Min(area, mate.Region.maxArea_cm2), out tissueDelta, out mateTissue, impact);
+                    else if (obj != null && obj.Crush != null)
+                    {
+                        Dents.TryGetValue(key, out double dent);
+                        f = ImpactModel.ForceCrush(Model, region, delta, closing, area, obj.Crush, body.Fat_m, ref dent, out tissueDelta, impact);
+                        Dents[key] = dent;
+                    }
                     else
                         f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out tissueDelta, impact, !Twins.ContainsKey(bodyId) && Bends(region, obj, normal, invObj * normal, fB));
                     f /= shared;

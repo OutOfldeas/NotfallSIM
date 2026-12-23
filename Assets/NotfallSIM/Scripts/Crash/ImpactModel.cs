@@ -81,6 +81,49 @@ namespace NotfallSIM.Crash
         public string evidence, sourceId, note;
         /// <summary>Kante oder Rohr: trifft Arm und Bein nur an einer Stelle, der Knochen biegt sich (<see cref="RegionContact.bend_N_m"/>).</summary>
         [System.Runtime.Serialization.OptionalField] public bool narrow;
+        /// <summary>Gemessene Kennlinie statt Steifigkeit und Federweg: Das Teil verbeult bleibend.</summary>
+        [System.Runtime.Serialization.OptionalField] public CrushCurve crush;
+        /// <summary>Eindrückung des Teils (m) bei der größten Kraft.</summary>
+        public double Depth_m(double force_N) => crush != null && crush.Valid ? crush.Depth_m(force_N) : Math.Min(clearance_m, stiffness_N_m > 0 ? force_N / stiffness_N_m : 0);
+    }
+
+    [Serializable] public class CrushPoint { public double x_m, F_N; }
+
+    /// <summary>
+    /// Kraft-Weg-Kennlinie eines Blech- oder Schaumteils: Belastung entlang der Punkte (stetig steigend), danach mit <see cref="end_N_m"/>
+    /// steifer; Entlastung steil mit <see cref="unload_N_m"/>, die Beule bleibt.
+    /// </summary>
+    [Serializable]
+    public class CrushCurve
+    {
+        public CrushPoint[] points;
+        public double unload_N_m, end_N_m;
+        // JsonUtility legt für fehlende Felder leere Objekte an
+        public bool Valid => points != null && points.Length >= 2 && unload_N_m > 0;
+
+        public double Load_N(double x_m)
+        {
+            if (x_m <= 0) return 0;
+            for (int i = 1; i < points.Length; i++)
+                if (x_m <= points[i].x_m)
+                    return points[i - 1].F_N + (points[i].F_N - points[i - 1].F_N) * (x_m - points[i - 1].x_m) / (points[i].x_m - points[i - 1].x_m);
+            var e = points[points.Length - 1];
+            return e.F_N + end_N_m * (x_m - e.x_m);
+        }
+
+        public double Depth_m(double force_N)
+        {
+            for (int i = 1; i < points.Length; i++)
+                if (force_N <= points[i].F_N)
+                    return points[i].F_N > points[i - 1].F_N ? points[i - 1].x_m + (points[i].x_m - points[i - 1].x_m) * Math.Max(0, force_N - points[i - 1].F_N) / (points[i].F_N - points[i - 1].F_N) : points[i - 1].x_m;
+            var e = points[points.Length - 1];
+            return e.x_m + (force_N - e.F_N) / end_N_m;
+        }
+
+        /// <summary>Kraft bei der Eindrückung x mit der bleibenden Beule <paramref name="dent_m"/> (m).</summary>
+        public double Force_N(double x_m, double dent_m) => Math.Min(Load_N(x_m), unload_N_m * Math.Max(0, x_m - dent_m));
+        /// <summary>Bleibende Beule, nachdem das Teil bei der Eindrückung x die Kraft F trägt.</summary>
+        public double Dent_m(double x_m, double force_N, double dent_m) => Math.Max(dent_m, x_m - force_N / unload_N_m);
     }
     /// <summary>Seitenaufprall als Feder-Masse-Modell: stoßendes und getroffenes Fahrzeug, Front und Seite in Reihe.</summary>
     [Serializable]
@@ -227,6 +270,7 @@ namespace NotfallSIM.Crash
         public bool HasEdge => !string.IsNullOrEmpty(edge);
         [System.Runtime.Serialization.OptionalField] public double clearance_m;   // Federweg bis zum starren Anschlag (0 = keiner)
         [System.Runtime.Serialization.OptionalField] public bool narrow;          // Kante oder Rohr (VehiclePart.narrow)
+        [NonSerialized] public CrushCurve crush;                                  // verbeulendes Fahrzeugteil (VehiclePart.crush)
     }
 
     [Serializable] public class SandboxObjectFile { public string version, note; public SandboxObject[] objects; public ImpactSource[] sources; }
@@ -550,6 +594,28 @@ namespace NotfallSIM.Crash
             double fRigid = Force(m, r, delta_m - objectClearance_m, closing_m_s, area_cm2, 0, objectMass_kg, fat_m, out double td, impact_m_s, bends);
             tissueDelta_m = td;
             return Math.Max(fStop, fRigid);
+        }
+
+        /// <summary>
+        /// Körperteil gegen ein verbeulendes Fahrzeugteil (<see cref="CrushCurve"/>): Gewebe und Teil liegen in Reihe, die Kraft ist auf beiden
+        /// Seiten gleich. <paramref name="dent_m"/> ist die bleibende Beule dieses Kontakts und wächst mit.
+        /// </summary>
+        public static double ForceCrush(ImpactModelFile m, RegionContact r, double delta_m, double closing_m_s, double area_cm2, CrushCurve part,
+                                        double fat_m, ref double dent_m, out double tissueDelta_m, double impact_m_s = -1)
+        {
+            tissueDelta_m = 0;
+            if (delta_m <= 0) return 0;
+            double v0 = Math.Max(impact_m_s, Math.Abs(closing_m_s)), lo = 0, hi = delta_m, f = 0, damp = 2 * DampingRatio(r.restitution);
+            for (int i = 0; i < 24; i++)
+            {
+                double x = 0.5 * (lo + hi), w = delta_m - x, body = Contact(m, r, w, 0, v0, area_cm2, 0, 0, fat_m, false, out tissueDelta_m), obj = part.Force_N(x, dent_m);
+                // Dämpfung nur für den Anteil der Geschwindigkeit, mit dem das Gewebe selbst zusammengedrückt wird
+                body = Math.Max(0, body + damp * Math.Sqrt(body / w * r.effectiveMass_kg) * closing_m_s * w / delta_m);
+                f = 0.5 * (body + obj);
+                if (obj < body) lo = x; else hi = x;
+            }
+            dent_m = part.Dent_m(0.5 * (lo + hi), f, dent_m);
+            return f;
         }
 
         /// <summary>

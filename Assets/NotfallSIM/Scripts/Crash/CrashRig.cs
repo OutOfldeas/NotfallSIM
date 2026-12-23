@@ -118,7 +118,8 @@ namespace NotfallSIM.Crash
                 var def = new SandboxObject
                 {
                     id = "fahrzeug:" + part.part, label = part.part, kind = "stumpf", mode = "statisch", shape = "box",
-                    stiffness_N_m = part.stiffness_N_m, clearance_m = part.clearance_m, narrow = part.narrow, sourceId = part.sourceId
+                    stiffness_N_m = part.stiffness_N_m, clearance_m = part.clearance_m, narrow = part.narrow, sourceId = part.sourceId,
+                    crush = part.crush != null && part.crush.Valid ? part.crush : null
                 };
                 // Fahrzeug kinematisch bzw. Boden: unendlich schwer (keine Masse im Kontakt); Motorrad (bewegt): mit seiner Masse.
                 // Kontaktfläche aus der Geometrie
@@ -243,7 +244,7 @@ namespace NotfallSIM.Crash
                     if (!bumper && !hood) continue;
                     float f = cols.Max(col => SoftContact.PeakWith(col, "fahrzeug:" + part.part).Force_N);
                     if (f <= 0) continue;
-                    float depth = Mathf.Min((float)part.clearance_m, f / (float)part.stiffness_N_m);
+                    float depth = (float)part.Depth_m(f);
                     var local = tr.InverseTransformPoint(kv.Value.worldCenterOfMass);
                     if (bumper)
                     {
