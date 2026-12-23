@@ -22,6 +22,7 @@ namespace NotfallSIM.Crash
             public Vector3 A, B, C;   // Gelenkachsen im Kindrahmen: Beugung, seitwärts, Drehung (wie JointStops.Components)
             public bool CheckAbd, CheckAdd;
             public double AbdEdge, AddEdge;   // Grenzen des symmetrischen Unity-Anschlags (anatomisch, Grad)
+            public bool OwnFlexStop;          // Schulter im Unfall: Anschlag der Beugung hier statt in Unity
         }
 
         readonly List<J> _joints = new List<J>();
@@ -71,6 +72,36 @@ namespace NotfallSIM.Crash
             Debug.Log(sb.Append($" {_model.Terms} passive Terme").ToString());
         }
 
+        /// <summary>
+        /// Unfall beginnt bzw. endet. Die Beugung der Schulter endet bei 169°, 11° vor dem Sprung von +180° auf −180°. Ein hochgerissener Arm kommt
+        /// über den Anschlag dorthin; Unity zieht ihn danach zur anderen Grenze, der Arm dreht sich einmal herum (gemessen: „155° überdehnt“). Im
+        /// Unfall bremst deshalb dieser Treiber mit durchgehendem Winkel, sonst (große Schritte beim Ziehen) wieder Unity.
+        /// </summary>
+        public void BeginCrash(bool on)
+        {
+            foreach (var j in _joints)
+            {
+                if (j.Rest.Range.kind != "kugel" || !j.Rest.Segment.StartsWith("Oberarm") || j.Joint == null) continue;
+                j.OwnFlexStop = on;
+                j.Joint.angularXMotion = on ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Limited;
+                j.Rest.ResetTwist();
+            }
+        }
+
+        /// <summary>Anschlag der Beugung mit der Steifigkeit und Dämpfung, die sonst Unity bekommt; bremst nur, zieht nie nach außen.</summary>
+        static void FlexStop(J j)
+        {
+            j.Rest.Decompose(j.Parent.rotation, j.Child.rotation, j.A, j.B, out double tw, out _, out _);
+            double over = tw > j.Joint.highAngularXLimit.limit ? tw - j.Joint.highAngularXLimit.limit : tw < j.Joint.lowAngularXLimit.limit ? tw - j.Joint.lowAngularXLimit.limit : 0;
+            if (over == 0) return;
+            Vector3 a = j.Child.transform.TransformDirection(j.A);
+            // twist zählt gegen den Drehsinn der Achse (JointStops.SwingTwist)
+            double m = j.Rest.Stops.KUnityX * over * System.Math.PI / 180 - j.Rest.Stops.C(j.Rest.Stops.KUnityX) * Vector3.Dot(j.Child.angularVelocity - j.Parent.angularVelocity, a);
+            if (m * over <= 0) return;
+            if (!j.Child.isKinematic) j.Child.AddTorque((float)m * a);
+            if (!j.Parent.isKinematic) j.Parent.AddTorque((float)-m * a);
+        }
+
         /// <summary>Momente für den nächsten Physikschritt setzen (vor jedem Physics.Simulate).</summary>
         public void Apply()
         {
@@ -81,6 +112,7 @@ namespace NotfallSIM.Crash
                 var j = _joints[i];
                 if (j.Child.isKinematic && j.Parent.isKinematic) continue;
                 if (j.Joint.xMotion == ConfigurableJointMotion.Free) ShoulderStop(j);
+                if (j.OwnFlexStop) FlexStop(j);
                 var r = j.Rest;
                 double mFlex = _moments[i].Flex - _restMoments[i].Flex, mAbd = _moments[i].Abd - _restMoments[i].Abd, mRot = _moments[i].Rot - _restMoments[i].Rot;
                 var tr = j.Child.transform;

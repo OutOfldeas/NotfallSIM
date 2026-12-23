@@ -942,7 +942,7 @@ namespace NotfallSIM.Crash
             _heatView = on;
             if (rig == null || rig.Ragdoll == null) return;
             bool heat = on && _heat.Count > 0;
-            if (rig.Ragdoll.Skin) rig.Ragdoll.Skin.enabled = !heat;
+            if (rig.Ragdoll.Skin) rig.Ragdoll.Skin.forceRenderingOff = heat;   // nicht enabled, siehe CrashRig.SetVisible
             else heat = _heat.Count > 0;   // Ragdoll aus Grundkörpern: es gibt nur die Segmente
             foreach (var kv in rig.Ragdoll.Heat)
             {

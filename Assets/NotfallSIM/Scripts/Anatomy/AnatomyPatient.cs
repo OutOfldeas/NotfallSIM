@@ -405,7 +405,7 @@ namespace NotfallSIM.Anatomy
                 _rig.Skin.sharedMaterials = ms.ToArray();
             }
             _rig.Skin.shadowCastingMode = _xrayOn ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
-            if (_dress != null) foreach (var r in _dress.Renderers()) if (r != null) r.enabled = !_xrayOn;
+            if (_dress != null) foreach (var r in _dress.Renderers()) if (r != null) r.forceRenderingOff = _xrayOn;   // nicht enabled: das kostet das Umgebungslicht (CrashRig.SetVisible)
             if (_cavity != null) _cavity.SetVisible(!_xrayOn);
             if (_xrayOn && !_collidersBuilt) BuildPartColliders();
             ApplyLayers();

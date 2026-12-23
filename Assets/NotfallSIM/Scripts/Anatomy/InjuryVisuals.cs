@@ -425,7 +425,7 @@ namespace NotfallSIM.Anatomy
                     st.Reveal = Mathf.Min(1.2f, st.Reveal + (float)(u * dt / st.Length_m));
                 }
                 if (active.Contains(st)) m.OnSkin_mL += st.Width_m * st.Thickness_m * Mathf.Min(1, st.Reveal) * st.Length_m * 1e6;
-                st.Renderer.enabled = on && st.Reveal > 0;
+                st.Renderer.forceRenderingOff = !(on && st.Reveal > 0);   // nicht enabled, siehe CrashRig.SetVisible
                 st.Mpb.SetFloat("_Reveal", st.Reveal);
                 st.Mpb.SetFloat("_Dry", dry);
                 st.Mpb.SetFloat("_Amount", 1);
@@ -708,7 +708,7 @@ namespace NotfallSIM.Anatomy
                 }
                 if (m.Overlay != null)
                 {
-                    m.Overlay.enabled = amount > 0 && (!xray || m.Def.amputation);
+                    m.Overlay.forceRenderingOff = !(amount > 0 && (!xray || m.Def.amputation));
                     m.Mpb.SetFloat("_Amount", (float)amount);
                     double lostNow = eng.InjuryBloodLoss_mL(m.Def.injuryId);
                     double prevLost = m.LastLost;

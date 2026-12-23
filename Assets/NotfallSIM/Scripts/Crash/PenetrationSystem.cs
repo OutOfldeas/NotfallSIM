@@ -29,6 +29,7 @@ namespace NotfallSIM.Crash
             public bool BoneHit, Embedded;
             public PenetrationResult Result;
             public float ClosedAt;          // Zeitpunkt, an dem die Klinge herausgezogen wurde (Rückprall)
+            public readonly List<SoftContact.BodyInfo> Also = new List<SoftContact.BodyInfo>();   // Nachbarsegmente, die dieselbe Klinge durchquert
         }
 
         readonly ImpactModelFile _model;
@@ -59,6 +60,15 @@ namespace NotfallSIM.Crash
                 var obj = SoftContact.Object(r.ObjectCollider);
                 if (body == null || obj == null || body.Collider == null || obj.Collider == null) continue;
                 if (_active.Exists(a => a.Obj == obj && (a.Body == body || SameSegment(a.Body, body)))) continue;
+                // Klinge steckt schon im Nachbarsegment (Bauch neben Brustkorb): derselbe Stichkanal. Das Anatomiemodell verfolgt die Bahn
+                // über die Segmentgrenze; als zweiter Kanal gezählt gab ein Bauchstich zusätzlich alle Thoraxverletzungen
+                var through = _active.Find(a => a.Obj == obj && Jointed(a.Body, body));
+                if (through != null)
+                {
+                    if (through.Also.Contains(body)) continue;
+                    through.Also.Add(body); Passes(obj, body, true);
+                    continue;
+                }
                 Begin(obj, body, r.Point);
             }
         }
@@ -94,8 +104,7 @@ namespace NotfallSIM.Crash
                 Length = (float)obj.Def.bladeLength_m,
                 BoneHit = rule != null && _rng.NextDouble() < rule.boneHitProbability,
             };
-            SoftContact.SetIgnored(body.Collider.GetEntityId(), obj.Collider.GetEntityId(), true);
-            Physics.IgnoreCollision(obj.Collider, body.Collider, true);
+            Passes(obj, body, true);
 
             // Führung im Stichkanal: nur längs der Klinge beweglich, keine Drehung (Gelenk am Gegenstand bzw. am Körper, wenn er statisch ist)
             Rigidbody owner = obj.Body != null ? obj.Body : bodyRb;
@@ -151,6 +160,24 @@ namespace NotfallSIM.Crash
 
         /// <summary>Gleiche Region: Thorax-Kapsel und Brustbeinplatte sind zwei Kollider, aber ein Stichkanal
         /// (in Unity gesehen: ein Stich ergab zwei Kanäle, 15 und 13,5 cm, mit denselben Organen).</summary>
+        /// <summary>Kontakt zwischen Klinge und Segment abschalten (sie steckt darin) bzw. wieder zulassen.</summary>
+        static void Passes(SoftContact.ObjectInfo obj, SoftContact.BodyInfo body, bool on)
+        {
+            if (obj.Collider == null || body.Collider == null) return;
+            Physics.IgnoreCollision(obj.Collider, body.Collider, on);
+            SoftContact.SetIgnored(body.Collider.GetEntityId(), obj.Collider.GetEntityId(), on);
+        }
+
+        /// <summary>Zwei Segmente sind durch ein Gelenk verbunden.</summary>
+        static bool Jointed(SoftContact.BodyInfo x, SoftContact.BodyInfo y)
+        {
+            Rigidbody a = x?.Collider != null ? x.Collider.attachedRigidbody : null, b = y?.Collider != null ? y.Collider.attachedRigidbody : null;
+            if (a == null || b == null) return false;
+            foreach (var j in a.GetComponents<ConfigurableJoint>()) if (j.connectedBody == b) return true;
+            foreach (var j in b.GetComponents<ConfigurableJoint>()) if (j.connectedBody == a) return true;
+            return false;
+        }
+
         static bool SameSegment(SoftContact.BodyInfo x, SoftContact.BodyInfo y) =>
             x?.Sensor != null && y?.Sensor != null && x.Sensor.Region == y.Sensor.Region;
 
@@ -258,11 +285,9 @@ namespace NotfallSIM.Crash
                 a.Joint.xMotion = ConfigurableJointMotion.Free;   // sofort lösen, Destroy greift erst am Frame-Ende
                 Object.Destroy(a.Joint);
             }
-            if (a.Obj.Collider != null && a.Body.Collider != null)
-            {
-                Physics.IgnoreCollision(a.Obj.Collider, a.Body.Collider, false);
-                SoftContact.SetIgnored(a.Body.Collider.GetEntityId(), a.Obj.Collider.GetEntityId(), false);
-            }
+            Passes(a.Obj, a.Body, false);
+            foreach (var b in a.Also) Passes(a.Obj, b, false);
+            a.Also.Clear();
             a.Result.Embedded = embedded;
         }
 

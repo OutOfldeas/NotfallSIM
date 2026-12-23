@@ -50,7 +50,7 @@ namespace NotfallSIM.Crash
         {
             var rd = _rig.Ragdoll;
             var skin = rd != null ? rd.Skin : null;
-            if (skin == null || !skin.enabled || !skin.gameObject.activeInHierarchy) return false;
+            if (skin == null || !skin.enabled || skin.forceRenderingOff || !skin.gameObject.activeInHierarchy) return false;
             bool moved = (rd.Pelvis.position - _bakedPelvis).sqrMagnitude > 1e-4f || (rd.Head.position - _bakedHead).sqrMagnitude > 1e-4f;
             if (!_skinDirty && !moved && _skinVerts != null) return true;
             if (_bake == null) _bake = new Mesh();
@@ -127,6 +127,17 @@ namespace NotfallSIM.Crash
 
         // ---------------------------------------------------------------- Ausführung planen
 
+        /// <summary>
+        /// Lage eines Schlägers quer zur Schlagrichtung: waagerecht oder in der senkrechten Ebene, je nachdem, was das Glied (Längsachse
+        /// <paramref name="limb"/>) eher kreuzt. Immer waagerecht lag er beim liegenden Körper längs auf und traf statt des Oberschenkels das Becken.
+        /// </summary>
+        static Vector3 Across(Vector3 dir, Vector3 limb)
+        {
+            Vector3 flat = Vector3.Cross(dir, Vector3.up); if (flat.sqrMagnitude < 1e-4f) flat = Vector3.right;
+            flat.Normalize(); Vector3 steep = Vector3.Cross(dir, flat).normalized;
+            return Mathf.Abs(Vector3.Dot(steep, limb)) < Mathf.Abs(Vector3.Dot(flat, limb)) - 0.05f ? steep : flat;
+        }
+
         Plan MakePlan(SandboxObject o, AimHit a, bool slash)
         {
             var plan = new Plan();
@@ -186,8 +197,7 @@ namespace NotfallSIM.Crash
                     plan.Verb = o.Sharp ? "Stich" : "Schlag";
                     plan.Dir = dir;
                     plan.Start = a.Point - dir * 0.35f;
-                    plan.Rot = o.Sharp || o.shape != "capsule" ? Quaternion.LookRotation(dir)
-                             : Quaternion.LookRotation(Vector3.Cross(dir, Vector3.up).sqrMagnitude > 1e-4f ? Vector3.Cross(dir, Vector3.up) : Vector3.right, -dir);
+                    plan.Rot = o.Sharp || o.shape != "capsule" ? Quaternion.LookRotation(dir) : Quaternion.LookRotation(Across(dir, a.Segment != null ? a.Segment.transform.up : Vector3.zero), -dir);
                     plan.Velocity = dir * s;
                     plan.Path.Add(plan.Start); plan.Path.Add(a.Point);
                     return plan;

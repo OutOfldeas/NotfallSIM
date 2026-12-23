@@ -16,6 +16,17 @@ namespace NotfallSIM.Crash
         public double k1_N_m, k2_N_m, knee1_m, knee2_m;
         public AreaStiffness[] areaStiffness;
         public double restitution, effectiveMass_kg, depth_m, maxArea_cm2;
+        /// <summary>
+        /// true: k1 und k2 sind die Steigungen der Kraft-Weg-Kurve (Weichteile, dann Knochen), dazwischen wächst die Steigung linear.
+        /// false: Sekanten, F = k(δ)·δ — so sind Thorax und Bauch an den Pendelversuchen abgeglichen. Als Sekante gelesen ergaben die
+        /// Knochenwerte von Becken und Bein 40 kN bei 4 cm Eindrückung.
+        /// </summary>
+        [System.Runtime.Serialization.OptionalField] public bool incremental;
+        /// <summary>
+        /// Nachgiebigkeit des Knochens als Steifigkeit in Reihe (N/m, 0 = starr): Biegung von Femur, Tibia und Humerus, wenn nur ein Teil
+        /// getroffen wird (Stoßfänger, Kante, Schläger); beim Becken der Ring bei jeder Last quer zur Längsachse.
+        /// </summary>
+        [System.Runtime.Serialization.OptionalField] public double bend_N_m;
         public string evidence, sourceId, note;
     }
 
@@ -62,7 +73,15 @@ namespace NotfallSIM.Crash
 
     // ---------- vehicle_model.json ----------
     /// <summary>Nachgiebiges Fahrzeugteil (Fußgängerfront): Steifigkeit in Reihe zum Körper, Federweg bis zum Anschlag.</summary>
-    [Serializable] public class VehiclePart { public string part; public double stiffness_N_m, clearance_m; public string evidence, sourceId, note; }
+    [Serializable]
+    public class VehiclePart
+    {
+        public string part;
+        public double stiffness_N_m, clearance_m;
+        public string evidence, sourceId, note;
+        /// <summary>Kante oder Rohr: trifft Arm und Bein nur an einer Stelle, der Knochen biegt sich (<see cref="RegionContact.bend_N_m"/>).</summary>
+        [System.Runtime.Serialization.OptionalField] public bool narrow;
+    }
     /// <summary>Seitenaufprall als Feder-Masse-Modell: stoßendes und getroffenes Fahrzeug, Front und Seite in Reihe.</summary>
     [Serializable]
     public class SideImpactModel
@@ -207,6 +226,7 @@ namespace NotfallSIM.Crash
         public bool Sharp => kind == "spitz";
         public bool HasEdge => !string.IsNullOrEmpty(edge);
         [System.Runtime.Serialization.OptionalField] public double clearance_m;   // Federweg bis zum starren Anschlag (0 = keiner)
+        [System.Runtime.Serialization.OptionalField] public bool narrow;          // Kante oder Rohr (VehiclePart.narrow)
     }
 
     [Serializable] public class SandboxObjectFile { public string version, note; public SandboxObject[] objects; public ImpactSource[] sources; }
@@ -293,9 +313,16 @@ namespace NotfallSIM.Crash
             return y0 * Math.Pow(y1 / y0, t);
         }
 
-        /// <summary>Steifigkeit der Region bei Eindrücktiefe δ (stückweise linear) und Kontaktfläche (nur Kopf).</summary>
+        /// <summary>Sekantensteifigkeit F/δ der Region bei Eindrücktiefe δ und Kontaktfläche (nur Kopf); siehe <see cref="RegionContact.incremental"/>.</summary>
         public static double Stiffness(RegionContact r, double delta_m, double area_cm2)
         {
+            if (r.incremental)
+            {
+                if (delta_m <= r.knee1_m) return r.k1_N_m;
+                double u = Math.Min(delta_m, r.knee2_m) - r.knee1_m;
+                double f = r.k1_N_m * (r.knee1_m + u) + 0.5 * (r.k2_N_m - r.k1_N_m) / (r.knee2_m - r.knee1_m) * u * u;
+                return (f + r.k2_N_m * Math.Max(0, delta_m - r.knee2_m)) / delta_m;
+            }
             double k1 = r.k1_N_m, k2 = r.k2_N_m;
             if (r.areaStiffness != null && r.areaStiffness.Length >= 2)
             {
@@ -325,7 +352,7 @@ namespace NotfallSIM.Crash
         /// m = reduzierte Masse aus Region und Gegenstand (0 = unendlich schwer, z. B. Boden).
         /// </summary>
         public static double Force(RegionContact r, double delta_m, double closing_m_s, double area_cm2, double objectStiffness_N_m, double objectMass_kg) =>
-            Contact(null, r, delta_m, closing_m_s, 0, area_cm2, objectStiffness_N_m, objectMass_kg, 0, out _);
+            Contact(null, r, delta_m, closing_m_s, 0, area_cm2, objectStiffness_N_m, objectMass_kg, 0, false, out _);
 
         /// <summary>
         /// Größte Stauchung der Fettschicht (Anteil der Dicke): Dann ist das Fett verdrängt, weiter geben nur Gewebe und Gegenstand nach
@@ -341,6 +368,16 @@ namespace NotfallSIM.Crash
         {
             if (delta_m <= 0) return 0;
             if (kappa <= 0) return delta_m;
+            if (r.incremental)
+            {
+                double p = 1 + kappa * r.k1_N_m, y = delta_m / p;
+                if (y <= r.knee1_m) return y;
+                double g = kappa * (r.k2_N_m - r.k1_N_m) / (r.knee2_m - r.knee1_m), rest = delta_m - p * r.knee1_m;
+                double u = g > 0 ? (Math.Sqrt(p * p + 2 * g * rest) - p) / g : rest / p;   // g/2·u² + p·u = Rest
+                if (r.knee1_m + u <= r.knee2_m) return r.knee1_m + u;
+                double f2 = Stiffness(r, r.knee2_m, area_cm2) * r.knee2_m;
+                return r.knee2_m + (delta_m - r.knee2_m - kappa * f2) / (1 + kappa * r.k2_N_m);
+            }
             double k1 = Stiffness(r, 0, area_cm2), k2 = Stiffness(r, 1, area_cm2), x = delta_m / (1 + kappa * k1);
             if (x <= r.knee1_m) return x;
             double b = r.knee2_m > r.knee1_m ? (k2 - k1) / (r.knee2_m - r.knee1_m) : 0;   // k = a + b·x zwischen den Knicken
@@ -357,13 +394,14 @@ namespace NotfallSIM.Crash
         /// Das Kontaktgesetz: Gewebe, Fett (k = E·A/Dicke) und Gegenstand in Reihe, dazu Dämpfung c = 2ζ√(k·m). E des Fetts gilt für die
         /// Dehnrate des Aufpralls (<paramref name="impact_m_s"/> / Dicke), so wie es gemessen ist (Fallwerk, Seifert 2022). Mit der
         /// augenblicklichen Geschwindigkeit wurde das Fett am Ende der Eindrückung 200-mal weicher und die Kraft brach ein.
+        /// <paramref name="bends"/>: Der Knochen gibt nach (<see cref="RegionContact.bend_N_m"/>).
         /// </summary>
         static double Contact(ImpactModelFile m, RegionContact r, double delta_m, double closing_m_s, double impact_m_s, double area_cm2,
-                              double objectStiffness_N_m, double objectMass_kg, double fat_m, out double tissue_m)
+                              double objectStiffness_N_m, double objectMass_kg, double fat_m, bool bends, out double tissue_m)
         {
             tissue_m = 0;
             if (delta_m <= 0 && closing_m_s <= 0) return 0;
-            double d = Math.Max(0, delta_m), obj = objectStiffness_N_m > 0 ? 1 / objectStiffness_N_m : 0;
+            double d = Math.Max(0, delta_m), obj = (objectStiffness_N_m > 0 ? 1 / objectStiffness_N_m : 0) + (bends && r.bend_N_m > 0 ? 1 / r.bend_N_m : 0);
             double kFat = fat_m > 0 && m?.fat != null ? FatModulus_Pa(m, impact_m_s / fat_m) * area_cm2 * 1e-4 / fat_m : 0, kappa = obj + (kFat > 0 ? 1 / kFat : 0);
             double x = TissueDelta(r, area_cm2, kappa, d), f = Stiffness(r, x, area_cm2) * x;
             if (kFat > 0 && f > FatMaxStrain * fat_m * kFat)
@@ -491,22 +529,22 @@ namespace NotfallSIM.Crash
         /// begann; ohne Angabe die augenblickliche.
         /// </summary>
         public static double Force(ImpactModelFile m, RegionContact r, double delta_m, double closing_m_s, double area_cm2,
-                                   double objectStiffness_N_m, double objectMass_kg, double fat_m, out double tissueDelta_m, double impact_m_s = -1) =>
-            Contact(m, r, delta_m, closing_m_s, Math.Max(impact_m_s, Math.Abs(closing_m_s)), area_cm2, objectStiffness_N_m, objectMass_kg, fat_m, out tissueDelta_m);
+                                   double objectStiffness_N_m, double objectMass_kg, double fat_m, out double tissueDelta_m, double impact_m_s = -1, bool bends = false) =>
+            Contact(m, r, delta_m, closing_m_s, Math.Max(impact_m_s, Math.Abs(closing_m_s)), area_cm2, objectStiffness_N_m, objectMass_kg, fat_m, bends, out tissueDelta_m);
 
         /// <summary>
         /// Wie oben, dazu ein Gegenstand mit begrenztem Federweg (<paramref name="objectClearance_m"/>, z. B. Motorhaube bis
         /// zum Motorblock): Ist der Federweg aufgebraucht, wirkt der Gegenstand starr, die Kraft steigt dann mit dem Gewebe.
         /// </summary>
         public static double Force(ImpactModelFile m, RegionContact r, double delta_m, double closing_m_s, double area_cm2,
-                                   double objectStiffness_N_m, double objectMass_kg, double fat_m, double objectClearance_m, out double tissueDelta_m, double impact_m_s = -1)
+                                   double objectStiffness_N_m, double objectMass_kg, double fat_m, double objectClearance_m, out double tissueDelta_m, double impact_m_s = -1, bool bends = false)
         {
-            double f = Force(m, r, delta_m, closing_m_s, area_cm2, objectStiffness_N_m, objectMass_kg, fat_m, out tissueDelta_m, impact_m_s);
+            double f = Force(m, r, delta_m, closing_m_s, area_cm2, objectStiffness_N_m, objectMass_kg, fat_m, out tissueDelta_m, impact_m_s, bends);
             if (objectClearance_m <= 0 || objectStiffness_N_m <= 0) return f;
             // Weg des Gegenstands = Kraft der Federn / seine Steifigkeit
             double fStop = objectStiffness_N_m * objectClearance_m;
             if (Stiffness(r, tissueDelta_m, area_cm2) * tissueDelta_m <= fStop) return f;
-            double fRigid = Force(m, r, delta_m - objectClearance_m, closing_m_s, area_cm2, 0, objectMass_kg, fat_m, out double td, impact_m_s);
+            double fRigid = Force(m, r, delta_m - objectClearance_m, closing_m_s, area_cm2, 0, objectMass_kg, fat_m, out double td, impact_m_s, bends);
             tissueDelta_m = td;
             return Math.Max(fStop, fRigid);
         }

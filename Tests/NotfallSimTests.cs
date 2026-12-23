@@ -1431,6 +1431,10 @@ static class Tests
         JointStops.SwingTwist(up[0], up[1], up[2], up[3], X, Y, out t, out y, out z);
         Console.WriteLine($"        Arm 165° gebeugt, 72° schräg gekippt: Drehvektor {t2:0}/{y2:0}/{z2:0}°, PhysX {t:0}/{y:0}/{z:0}°");
         Check(Math.Abs(t + 165) < 1e-6 && Math.Abs(t2 + 165) > 20, "Beugung bleibt erhalten, im Drehvektor nicht");
+        // durchgehender Winkel über ±180° hinweg
+        double run = 0; bool smooth = true;
+        for (double w = 0; w <= 400; w += 7) { var q = rot(X, w); JointStops.SwingTwist(q[0], q[1], q[2], q[3], X, Y, out t, out y, out z); double next = JointStops.Unwrap(t, run); if (Math.Abs(next - run) > 7.001) smooth = false; run = next; }
+        Check(smooth && run < -395, $"Beugung läuft über 180° durch ({run:0}°)");
     }
 
     static void JointStopChecks()
@@ -4093,6 +4097,21 @@ static class Tests
         double slowFat = NotfallSIM.Crash.ImpactModel.Force(m, thx, 0.03, 0.05, 100, 0, 20, 0.04, out double td2);
         Check(withFat < noFat && withFat > 0.8 * noFat && td1 < td0, $"Fett 4 cm beim Schlag (6 m/s): Kraft {withFat:0} statt {noFat:0} N, Thorax eingedrückt {td1 * 1000:0} statt {td0 * 1000:0} mm");
         Check(td2 < 0.5 * td0, $"langsames Drücken: Fett weich, Gewebe nur {td2 * 1000:0} mm eingedrückt");
+        // Becken, Bein, Arm: Steigungen statt Sekanten; quer getroffene Knochen biegen sich (Asanuma 2017, Molz 1997)
+        Func<string, double, bool, double> F = (reg, d, bends) => NotfallSIM.Crash.ImpactModel.Force(m, NotfallSIM.Crash.ImpactModel.Region(m, reg), d, 0, 80, 0, 0, 0, out _, 0, bends);
+        Func<string, bool, double> slope = (reg, bends) => (F(reg, 0.061, bends) - F(reg, 0.060, bends)) / 1.0;   // N je mm
+        Check(Math.Abs(F("Oberschenkel rechts", 0.025, false) - 2000) < 1 && Math.Abs(F("Unterschenkel rechts", 0.020, false) - 1500) < 1, "Weichteile bei 2000 bzw. 1500 N zusammengedrückt");
+        double sThigh = slope("Oberschenkel rechts", true), sLeg = slope("Unterschenkel rechts", true), sPelvis = slope("Becken", true);
+        Check(sThigh > 190 && sThigh < 260 && sLeg > 120 && sLeg < 180, $"Oberschenkel {sThigh:0} N/mm (gemessen ≈ 200), Unterschenkel {sLeg:0} N/mm (≈ 125)");
+        Check(sPelvis > 250 && sPelvis < 450 && slope("Becken", false) > 900, $"Becken quer {sPelvis:0} N/mm (Ring 450), längs {slope("Becken", false):0} N/mm");
+        foreach (var reg in new[] { "Becken", "Oberschenkel rechts", "Unterschenkel rechts", "Oberarm rechts" })
+            foreach (var bends in new[] { false, true })
+            {
+                double prev = 0; bool ok = true;
+                for (double d = 0.0005; d < 0.09; d += 0.0005) { double f = F(reg, d, bends); if (f <= prev || f - prev > 520) ok = false; prev = f; }
+                Check(ok, reg + (bends ? " (biegt sich)" : "") + ": Kraft steigt stetig, höchstens 1000 N/mm");
+            }
+        Console.WriteLine($"        Kraft bei 4 cm: Becken quer {F("Becken", 0.04, true) / 1000:0.0} kN, längs {F("Becken", 0.04, false) / 1000:0.0} kN; Oberschenkel {F("Oberschenkel rechts", 0.04, true) / 1000:0.0} kN, Unterschenkel {F("Unterschenkel rechts", 0.04, true) / 1000:0.0} kN");
         // Kontaktgesetz: Fett höchstens zu 70 % gestaucht, Kraft wächst mit der Tiefe und bricht am Umkehrpunkt nicht ein, Reihe im Gleichgewicht
         var arm = NotfallSIM.Crash.ImpactModel.Region(m, "Oberarm links");
         double fatArm = NotfallSIM.Crash.ImpactModel.FatThickness_m(m, "Oberarm links", 24, true), last = 0, jump = 0; bool rising = true, series = true;

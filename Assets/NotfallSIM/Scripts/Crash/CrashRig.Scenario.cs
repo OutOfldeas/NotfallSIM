@@ -509,6 +509,7 @@ namespace NotfallSIM.Crash
             AirbagSparesSternum();
             if (soft) RegisterSoftVehicleParts();
             SoftContact.Enabled = soft;
+            foreach (var rd in AllRagdolls()) rd.Passive?.BeginCrash(true);
             var tone = LoadMuscleTone();
             foreach (var h in Humans) h.Muscles = tone != null ? new MuscleToneDriver(h.Rd, tone, p.Occupant, p.Male) : null;
             var watch = new System.Diagnostics.Stopwatch();
@@ -564,6 +565,7 @@ namespace NotfallSIM.Crash
             }
             if (_frameTimes[_frameTimes.Count - 1] < t) RecordFrame(t);
             SoftContact.Enabled = false;
+            foreach (var rd in AllRagdolls()) rd.Passive?.BeginCrash(false);
 
             // Messung je Person
             foreach (var h in Humans)

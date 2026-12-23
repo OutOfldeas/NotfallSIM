@@ -28,35 +28,35 @@
     },
     {
       "region": "Becken",
-      "k1_N_m": 100000, "k2_N_m": 1000000, "knee1_m": 0.02, "knee2_m": 0.04,
+      "k1_N_m": 100000, "k2_N_m": 1000000, "knee1_m": 0.02, "knee2_m": 0.04, "incremental": true, "bend_N_m": 450000,
       "areaStiffness": [],
       "restitution": 0.3, "effectiveMass_kg": 20, "depth_m": 0.3, "maxArea_cm2": 200,
-      "evidence": "annahme", "sourceId": "",
-      "note": "Weichteile über dem Beckenring, dann Knochen. Annahme."
+      "evidence": "human", "sourceId": "molz1997",
+      "note": "Weichteile über dem Beckenring (100 N/mm bis 2 cm), dann Knochen (Steigung 1000 N/mm ab 4 cm): Annahme. Quer zur Längsachse gibt der Beckenring nach (bend_N_m 450 N/mm): isolierte Becken unter 25,2 kg mit 4,5 m/s gegen den Trochanter major, im Mittel 5,03 kN und 11,2 mm Kompression zwischen den Spinae iliacae anteriores inferiores (Molz 1997)."
     },
     {
       "region": "Oberschenkel",
-      "k1_N_m": 50000, "k2_N_m": 1000000, "knee1_m": 0.025, "knee2_m": 0.04,
+      "k1_N_m": 80000, "k2_N_m": 1000000, "knee1_m": 0.025, "knee2_m": 0.035, "incremental": true, "bend_N_m": 300000,
       "areaStiffness": [],
       "restitution": 0.3, "effectiveMass_kg": 8, "depth_m": 0.15, "maxArea_cm2": 150,
-      "evidence": "annahme", "sourceId": "",
-      "note": "Muskel über dem Femur, dann Knochen. Annahme."
+      "evidence": "human", "sourceId": "asanuma2017",
+      "note": "Weichteile bis 2000 N zusammengedrückt (Asanuma 2017, quer in Oberschenkelmitte; der Weg dafür, 25 mm, ist eine Annahme), dann Knochen (Steigung 1000 N/mm, Annahme). Trifft eine Kante oder ein Rohr, biegt sich der Femur: 300 N/mm (Kerrigan 2003, zitiert nach Asanuma 2017). Zusammen 230 N/mm, gemessen am Oberschenkel mit Weichteilen rund 200 N/mm."
     },
     {
       "region": "Unterschenkel",
-      "k1_N_m": 50000, "k2_N_m": 1000000, "knee1_m": 0.01, "knee2_m": 0.02,
+      "k1_N_m": 75000, "k2_N_m": 1000000, "knee1_m": 0.02, "knee2_m": 0.028, "incremental": true, "bend_N_m": 185000,
       "areaStiffness": [],
       "restitution": 0.3, "effectiveMass_kg": 3.5, "depth_m": 0.1, "maxArea_cm2": 80,
-      "evidence": "annahme", "sourceId": "",
-      "note": "Schienbeinkante nur dünn bedeckt. Annahme."
+      "evidence": "human", "sourceId": "asanuma2017",
+      "note": "Weichteile bis 1500 N zusammengedrückt (Asanuma 2017, quer in Wadenmitte; der Weg dafür, 20 mm, ist eine Annahme), dann Knochen. Trifft eine Kante, biegt sich die Tibia: 185 N/mm (Kerrigan 2003, zitiert nach Asanuma 2017). Zusammen 156 N/mm, gemessen rund 125 N/mm. Vorn am Schienbein ist die Bedeckung dünner (nicht abgebildet)."
     },
     {
       "region": "Arm",
-      "k1_N_m": 30000, "k2_N_m": 800000, "knee1_m": 0.012, "knee2_m": 0.025,
+      "k1_N_m": 30000, "k2_N_m": 800000, "knee1_m": 0.012, "knee2_m": 0.025, "incremental": true, "bend_N_m": 185000,
       "areaStiffness": [],
       "restitution": 0.3, "effectiveMass_kg": 2, "depth_m": 0.08, "maxArea_cm2": 60,
       "evidence": "annahme", "sourceId": "",
-      "note": "Annahme."
+      "note": "Weichteile, dann Knochen: Annahme. Biegung des Knochens wie bei der Tibia (Annahme)."
     }
   ],
   "fractures": {
@@ -147,6 +147,8 @@
     { "id": "allsop1991", "citation": "Allsop DL, Perl TR, Warner CY. Force/deflection and fracture characteristics of the temporo-parietal region of the human head. SAE Technical Paper 912907. Stapp Car Crash Conference 1991.", "url": "https://doi.org/10.4271/912907", "note": "Steifigkeit 1800 bzw. 4200 N/mm, Fraktur 5,0 bzw. 12,5 kN (5 bzw. 52 cm²)" },
     { "id": "melvin1988", "citation": "Melvin JW, et al. Thoracic impact response (zitiert in: Thorax Injury Biomechanics, in: Accidental Injury, Springer).", "url": "https://musculoskeletalkey.com/thorax-injury-biomechanics/", "note": "Bis 41 mm ca. 26,2 N/mm, ab 76 mm ca. 120 N/mm; Kroell: AIS = −3,78 + 19,56·C" },
     { "id": "hardy2001", "citation": "Hardy WN, Schneider LW, Rouhana SW. Abdominal impact response to rigid-bar, seatbelt, and airbag loading. Stapp Car Crash J. 2001;45:1-32.", "url": "https://doi.org/10.4271/2001-22-0001", "note": "Dynamische Bauchsteifigkeit 27 bzw. 63 kN/m (6,3 bzw. 9,2 m/s), siehe organ_model.json" },
+    { "id": "asanuma2017", "citation": "Asanuma H, Yanaoka T, Takahashi Y. Response corridors to evaluate the biofidelity of the lower limbs of pedestrian dummies. 25th ESV Conference, 2017, Paper 17-0033.", "url": "https://www-nrd.nhtsa.dot.gov/pdf/ESV/Proceedings/25/25ESV-000033.pdf", "note": "Dreipunktbiegung von lateral, Oberschenkel und Unterschenkel mit Weichteilen (Daten: Ivarsson 2004): Weichteile bei 2000 bzw. 1500 N zusammengedrückt, danach 200 bzw. 125 N/mm; nackter Femur 300, Tibia 185 N/mm (Kerrigan 2003)" },
+    { "id": "molz1997", "citation": "Molz FJ, George PD, Go LS, Bidez MW, King AI, Alonso J. Simulated automotive side impact on the isolated human pelvis: Phase I: Development of a containment device; Phase II: Analysis of pubic symphysis motion and overall pelvic compression. SAE Technical Paper 973321. Stapp Car Crash Conference 1997.", "url": "https://doi.org/10.4271/973321", "note": "9 isolierte Becken, 25,2 kg mit 4,52 m/s gegen den Trochanter major: 5,03 ± 1,92 kN, Kompression 11,2 ± 6,1 mm (5,9 %)" },
     { "id": "kerrigan2004", "citation": "Kerrigan JR, Drinkwater DC, Kam CY, et al. Tolerance of the human leg and thigh in dynamic latero-medial bending. Int J Crashworthiness. 2004;9(6):607-623.", "url": "https://doi.org/10.1533/ijcr.2004.0315", "note": "50 % Frakturrisiko: Femur Mitte 447 Nm, distal 372 Nm, Unterschenkel Mitte 312 Nm" },
     { "id": "kroell1974", "citation": "Kroell CK, Schneider DC, Nahum AM. Impact tolerance and response of the human thorax II. SAE Technical Paper 741187. 1974.", "url": "https://doi.org/10.4271/741187", "note": "AIS = −3,78 + 19,56 · Kompression (lineare Anpassung)" },
     { "id": "niannaidh2015", "citation": "Ní Annaidh A, Cassidy M, Curtis M, Destrade M, Gilchrist MD. Toward a predictive assessment of stab-penetration forces. Am J Forensic Med Pathol. 2015;36(3):162-166.", "url": "https://doi.org/10.1097/PAF.0000000000000075", "note": "Durchstichkraft = −15,45 + 0,016·Spitzenradius(µm) + 0,69·Spitzenwinkel(°) + 0,16·Schneidwinkel(°); Jeans ca. +50 %" },

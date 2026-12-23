@@ -202,7 +202,7 @@ namespace NotfallSIM.Anatomy
             float dry = (float)UpdateDryness(o, lost, t);
             if (w.Level != null)
             {
-                w.Level.enabled = !xray;
+                w.Level.forceRenderingOff = xray;
                 w.Mpb.SetFloat("_Clot", Mathf.Clamp01((float)(t / 600)) * (hem ? 0.5f : 1f)); w.Mpb.SetFloat("_So2", hem ? 0.75f : 0.5f); w.Mpb.SetFloat("_Fill", 1);
                 w.Level.SetPropertyBlock(w.Mpb);
             }

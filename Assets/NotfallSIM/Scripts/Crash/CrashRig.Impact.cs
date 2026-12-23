@@ -236,6 +236,7 @@ namespace NotfallSIM.Crash
             SoftContact.Enabled = true;
             SoftContact.WatchAll(_spawned.Where(g => g != null).SelectMany(g => g.GetComponentsInChildren<Collider>(true)));
             Ragdoll.LimitSpin(Ragdoll.MaxSpin_rad_s);
+            Ragdoll.Passive?.BeginCrash(true);
             foreach (var s in Ragdoll.Sensors) s.StartRecording(crashStep_s);
             var bodies = _trackedBodies.Where(rb => rb != null && !rb.isKinematic).ToList();
             var watch = new System.Diagnostics.Stopwatch();
@@ -299,6 +300,7 @@ namespace NotfallSIM.Crash
             if (_frameTimes[_frameTimes.Count - 1] < t) RecordFrame(t);
             foreach (var s in Ragdoll.Sensors) s.StopRecording();
             Ragdoll.LimitSpin(Ragdoll.MaxSpinLive_rad_s);
+            Ragdoll.Passive?.BeginCrash(false);
             SoftContact.Enabled = false;
             record.Duration_s = t;
             CollectBlunt(record);

@@ -32,6 +32,9 @@ namespace NotfallSIM.Crash
             swingZ = rx * c[0] + ry * c[1] + rz * c[2];
         }
 
+        /// <summary>Winkel (Grad) um ganze Umdrehungen versetzt, sodass er dem letzten am nächsten liegt.</summary>
+        public static double Unwrap(double angle, double last) => angle + 360 * Math.Round((last - angle) / 360);
+
         /// <summary>Gelenkrahmen: axis, dazu senkrecht secondaryAxis (wie Unity), dann die dritte Achse.</summary>
         static void Frame(double[] axis, double[] secondary, out double[] a, out double[] b, out double[] c)
         {

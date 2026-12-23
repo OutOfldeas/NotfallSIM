@@ -61,7 +61,7 @@ namespace NotfallSIM.Anatomy
             return false;
         }
 
-        public void SetVisible(bool on) { foreach (var r in _parts) if (r != null) r.enabled = on; }
+        public void SetVisible(bool on) { foreach (var r in _parts) if (r != null) r.forceRenderingOff = !on; }
         public void Beat(double hr, bool arrest) { _hr = hr; _arrest = arrest; }
 
         void Update()

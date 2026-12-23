@@ -12,8 +12,8 @@
     "note": "Stoßendes Fahrzeug (IIHS-Barriere 1500 kg) und getroffenes (Camry 1530 kg, Reichert 2018), Front und Seitenstruktur als Federn in Reihe, plastisch (Entlastung 30-fach steifer, Stoßzahl ca. 0,2; Tür bleibt eingedrückt). Verhältnis Front/Seite 2,43 wie die statischen Steifigkeiten bei Digges 2001 (Front ca. 730 N/mm, Seite 250–350 N/mm); Betrag so gewählt, dass die Tür bei 50 km/h ca. 29 cm eindringt (Restabstand der B-Säule zur Sitzmitte 13 cm, Reichert 2018). Prüfung: Spitzengeschwindigkeit der Tür ≈ Anteil der Seite × v ≈ 9,9 m/s (gemessen an der B-Säule: 9,5 m/s). Trägheit der Tür als Verzögerung 3 ms (Annahme)."
   },
   "pedestrianFront": [
-    { "part": "Stoßfänger", "stiffness_N_m": 80000, "clearance_m": 0.07, "evidence": "annahme", "sourceId": "", "note": "Schaum vor dem Querträger: ca. 7 cm Weg, dann starr (Annahme)." },
-    { "part": "Haubenvorderkante", "stiffness_N_m": 150000, "clearance_m": 0.05, "evidence": "annahme", "sourceId": "", "note": "Schlossträger und Kante: steifer, kurzer Weg (Annahme)." },
+    { "part": "Stoßfänger", "narrow": true, "stiffness_N_m": 80000, "clearance_m": 0.07, "evidence": "annahme", "sourceId": "", "note": "Schaum vor dem Querträger: ca. 7 cm Weg, dann starr (Annahme)." },
+    { "part": "Haubenvorderkante", "narrow": true, "stiffness_N_m": 150000, "clearance_m": 0.05, "evidence": "annahme", "sourceId": "", "note": "Schlossträger und Kante: steifer, kurzer Weg (Annahme)." },
     { "part": "Motorhaube", "stiffness_N_m": 60000, "clearance_m": 0.08, "evidence": "kalibriert", "sourceId": "", "note": "So gewählt, dass ein Kopfaufprall wie im Euro-NCAP-Kopftest (4,5 kg, 40 km/h) HIC ca. 1250 und ca. 105 g ergibt (übliche Haubenmitte); 8 cm bis zum Motorblock (Annahme)." },
     { "part": "Windschutzscheibe", "stiffness_N_m": 14000, "clearance_m": 0.2, "evidence": "kalibriert", "sourceId": "stammen2001", "note": "Verbundglas gibt stark nach: so gewählt, dass derselbe Kopfaufprall HIC ca. 260 ergibt (Rekonstruktion Scheibenaufprall: HIC 257, Stammen 2001)." }
   ],
@@ -21,7 +21,7 @@
     { "part": "Boden", "stiffness_N_m": 50000000, "clearance_m": 0, "evidence": "annahme", "sourceId": "", "note": "Fahrbahn/Boden (Asphalt, Beton): praktisch starr — die Nachgiebigkeit liefert das Gewebe (Kopfschwarte, Weichteile; impact_model.json). Ohne Eintrag war jeder Bodenkontakt starr gerechnet, ohne Gewebe (Kopf auf Boden 40–80 kN)." },
     { "part": "Tank", "stiffness_N_m": 120000, "clearance_m": 0.10, "evidence": "annahme", "sourceId": "", "note": "Motorradtank: dünnes Blech um einen Hohlraum, beult rund 10 cm ein, dann starr (Annahme). Mit 3 cm Weg entstanden am Becken über 50 kN." },
     { "part": "Sitzbank", "stiffness_N_m": 40000, "clearance_m": 0.06, "evidence": "annahme", "sourceId": "", "note": "Schaumpolster der Sitzbank." },
-    { "part": "Lenker", "stiffness_N_m": 400000, "clearance_m": 0.01, "evidence": "annahme", "sourceId": "", "note": "Stahlrohr, kaum nachgiebig; kleine Fläche." },
+    { "part": "Lenker", "narrow": true, "stiffness_N_m": 400000, "clearance_m": 0.01, "evidence": "annahme", "sourceId": "", "note": "Stahlrohr, kaum nachgiebig; kleine Fläche." },
     { "part": "Rumpf", "stiffness_N_m": 300000, "clearance_m": 0.02, "evidence": "annahme", "sourceId": "", "note": "Motorrad: Rahmen und Motor mit Verkleidung." },
     { "part": "Airbag", "stiffness_N_m": 120000, "clearance_m": 0.15, "evidence": "annahme", "sourceId": "", "note": "Nur die örtliche Mulde im Stoff; die eigentliche Nachgiebigkeit rechnet das Gasmodell (AirbagGas: Druck, Abströmen, Auflagefläche). Ohne Eintrag wirkte der sich entfaltende Airbag als starre Platte mit 10 m/s (102 kN am Kopf)." },
     { "part": "Tür", "stiffness_N_m": 150000, "clearance_m": 0.05, "evidence": "annahme", "sourceId": "fmvss201", "note": "Türverkleidung, Brüstung, Säulenverkleidung: so gewählt, dass der freie Prüfkopf (4,5 kg) mit 24 km/h etwa den Grenzwert HIC(d) 1000 der FMVSS 201U erreicht. Gilt für alle Teile, deren Name mit „Tür“ beginnt, und die Fahrertür." },
@@ -30,7 +30,7 @@
     { "part": "Armaturenbrett", "stiffness_N_m": 150000, "clearance_m": 0.05, "evidence": "annahme", "sourceId": "fmvss201", "note": "Gepolsterte Schalttafel (FMVSS 201: 80 g über 3 ms bei 19 km/h) — hier wie Tür angesetzt." },
     { "part": "Fußraum", "stiffness_N_m": 150000, "clearance_m": 0.025, "evidence": "annahme", "sourceId": "", "note": "Bodenblech, Trittblech und Stirnwand mit Teppich, Dämmung und Schuhsohle davor: 25 mm nachgiebig, dann starr (Annahme). Gilt für alle Teile, deren Name mit „Fußraum“ beginnt (auch das Gestell des Vordersitzes)." },
     { "part": "Mittelkonsole", "stiffness_N_m": 150000, "clearance_m": 0.03, "evidence": "annahme", "sourceId": "fmvss201", "note": "wie Tür" },
-    { "part": "Lenkrad", "stiffness_N_m": 100000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "Lenkradkranz und energieaufnehmende Lenksäule (Annahme)." },
+    { "part": "Lenkrad", "narrow": true, "stiffness_N_m": 100000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "Lenkradkranz und energieaufnehmende Lenksäule (Annahme)." },
     { "part": "Lehne", "stiffness_N_m": 60000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "Sitzschaum (Annahme); gilt auch für Sitzpolster, Rückbank, Lehne Rückseite." },
     { "part": "Kopfstütze", "stiffness_N_m": 60000, "clearance_m": 0.05, "evidence": "annahme", "sourceId": "", "note": "Schaum der Kopfstütze wie die Lehne, kürzerer Weg bis zum Gestell (Annahme). Abstand zum Hinterkopf 6 cm (CrashRig.HeadRestBackset_m, Annahme)." },
     { "part": "Sitzpolster", "stiffness_N_m": 60000, "clearance_m": 0.08, "evidence": "annahme", "sourceId": "", "note": "wie Lehne" },

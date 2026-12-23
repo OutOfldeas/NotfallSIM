@@ -118,7 +118,7 @@ namespace NotfallSIM.Crash
                 var def = new SandboxObject
                 {
                     id = "fahrzeug:" + part.part, label = part.part, kind = "stumpf", mode = "statisch", shape = "box",
-                    stiffness_N_m = part.stiffness_N_m, clearance_m = part.clearance_m, sourceId = part.sourceId
+                    stiffness_N_m = part.stiffness_N_m, clearance_m = part.clearance_m, narrow = part.narrow, sourceId = part.sourceId
                 };
                 // Fahrzeug kinematisch bzw. Boden: unendlich schwer (keine Masse im Kontakt); Motorrad (bewegt): mit seiner Masse.
                 // Kontaktfläche aus der Geometrie
@@ -750,6 +750,7 @@ namespace NotfallSIM.Crash
             AirbagSparesSternum();
             if (soft) RegisterSoftVehicleParts();
             SoftContact.Enabled = soft;
+            foreach (var rd in AllRagdolls()) rd.Passive?.BeginCrash(true);
             var tone = LoadMuscleTone();
             var muscles = tone != null ? new MuscleToneDriver(Ragdoll, tone, p.Occupant, p.Male) : null;
             if (muscles != null && p.MechanismId == "sturz_hoehe" && FallOrientation == 0) { muscles.Landing = true; muscles.Refresh(); muscles.Apply(0); }
@@ -847,6 +848,7 @@ namespace NotfallSIM.Crash
             }
             foreach (var s in Ragdoll.Sensors) s.StopRecording();
             SoftContact.Enabled = false;
+            foreach (var rd in AllRagdolls()) rd.Passive?.BeginCrash(false);
             gauges.Stop();
             LastGauges = gauges;
             AbdomenLoad abdomen;
@@ -879,7 +881,7 @@ namespace NotfallSIM.Crash
         readonly List<float> _frameTimes = new List<float>();
         readonly List<Vector3[]> _framePos = new List<Vector3[]>();
         readonly List<Quaternion[]> _frameRot = new List<Quaternion[]>();
-        readonly List<(Renderer r, bool on)> _renderers = new List<(Renderer, bool)>();
+        readonly List<(Renderer r, bool off)> _renderers = new List<(Renderer, bool)>();
         SimulationMode _savedMode; bool _modeSaved;
         float _simTime;
 
@@ -1002,11 +1004,13 @@ namespace NotfallSIM.Crash
                 var all = new List<Renderer>();
                 foreach (var rd in AllRagdolls()) all.AddRange(rd.Root.GetComponentsInChildren<Renderer>(true));
                 foreach (var tr in _tracked) if (tr) all.AddRange(tr.GetComponentsInChildren<Renderer>(true));
-                foreach (var r in all.Distinct()) { _renderers.Add((r, r.enabled)); r.enabled = false; }
+                // forceRenderingOff statt enabled: Nach enabled aus/an bekommt das Hautnetz in Unity 6000.6 kein Umgebungslicht mehr, die
+                // Beine wurden braun bis schwarz (in Unity gesehen; erst GameObject aus/an half)
+                foreach (var r in all.Distinct()) { _renderers.Add((r, r.forceRenderingOff)); r.forceRenderingOff = true; }
             }
             else
             {
-                foreach (var e in _renderers) if (e.r) e.r.enabled = e.on;
+                foreach (var e in _renderers) if (e.r) e.r.forceRenderingOff = e.off;
                 _renderers.Clear();
             }
         }

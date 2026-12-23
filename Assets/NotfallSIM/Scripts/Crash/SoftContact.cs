@@ -279,6 +279,14 @@ namespace NotfallSIM.Crash
             lock (Cuts) { var l = new List<CutTrack>(Cuts.Values); Cuts.Clear(); return l; }
         }
 
+        /// <summary>Gibt der Knochen nach? Arm und Bein, wenn der Gegenstand schmal ist oder nur einen Teil trifft; das Becken quer zur Längsachse.</summary>
+        static bool Bends(RegionContact r, ObjectInfo obj, double area_cm2, Vector3 normal, Frame body)
+        {
+            if (r.bend_N_m <= 0) return false;
+            if (r.region == "Becken") return body != null && Mathf.Abs(Vector3.Dot(normal, body.Of.Rot * Vector3.up)) < 0.7f;
+            return obj != null && (obj.Def != null && obj.Def.narrow || area_cm2 < 0.5 * r.maxArea_cm2);
+        }
+
         static void Modify(PhysicsScene scene, NativeArray<ModifiableContactPair> pairs)
         {
             if (!Enabled)
@@ -370,7 +378,7 @@ namespace NotfallSIM.Crash
                     if (tissuePair)
                         f = ImpactModel.ForcePair(Model, region, body.Fat_m, mate.Region, mate.Fat_m, delta, closing, System.Math.Min(area, mate.Region.maxArea_cm2), out tissueDelta, out mateTissue, impact);
                     else
-                        f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out tissueDelta, impact);
+                        f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out tissueDelta, impact, Bends(region, obj, area, normal, fB));
                     // Schädel bricht: Kraft bleibt auf der Bruchkraft. Für die Auswertung zählt die geforderte Kraft (Peaks, unten)
                     double fAct = ImpactModel.SkullPlateau(Model, region.region, f, area, out bool skullBroken);
                     if (skullBroken) SkullFractures.TryAdd(key, true);
