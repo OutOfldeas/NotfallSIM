@@ -56,17 +56,38 @@ namespace NotfallSIM.Offline
             Debug.Quiet = S("still", "0") == "1";
             Mathf.PerlinNoise(0, 0);
 
+            if (S("unfall", "0") == "1") { Unfall.Build(D); Dump(S("aus", "/tmp/szene")); return 0; }
             var scn = InjuryDatabase.LoadScenario(S("szenario", "motorrad_beckenfraktur"));
             if (o.ContainsKey("verletzungen"))
                 scn.injuries = S("verletzungen", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => { var p = x.Split(':'); return new ScenarioInjury { injuryId = p[0], severity = p.Length > 1 ? double.Parse(p[1], Inv) : 1, onsetTime_s = 0 }; }).ToArray();
             if (o.ContainsKey("bmi")) scn.patient.weight_kg = NotfallSIM.Core.BodyComposition.WeightForBmi(D("bmi", 24), scn.patient.height_cm);
             NotfallSIM.Crash.CrashHandoff.Pending = scn;
 
+            // Hautschäden wie aus dem Crash-Simulator: schaeden=1 zeigt Gurtmarke, Schürfung, Prellung, Doppelstriemen
+            if (S("schaeden", "0") == "1")
+            {
+                var d = AnatomyBuilder.Load(); float sc = 1.78f / d.Header.modelHeight; var l = new List<DamageStamp>(); var rules = JsonUtility.FromJson<CrashMarkRules>(File.ReadAllText(Path.Combine(Application.streamingAssetsPath, "NotfallSIM", "crash_marks.json")));
+                l.AddRange(SkinDamage.Belt(d, rules.shoulderBelt, sc, 8, 11.3f)); l.AddRange(SkinDamage.Belt(d, rules.lapBelt, sc, 6, 23.9f));
+                Action<DamageKind, string, float[], float[], float, float, float> Add = (k, seg, a, b, hw, dep, inten) => l.AddRange(SkinDamage.Chain(d, a, b, new HashSet<int> { d.SegmentIndex(seg) }, sc, new DamageStamp { Kind = k, HalfWidth = hw / sc, Window = 0.025f / sc, Intensity = inten, Depth = dep, Seed = a[1] * 31, Slide = new[] { 0f, -1f, 0f } }));
+                Add(DamageKind.Abrasion, "Oberarm links", new[] { -0.24f, 0.44f, 0.03f }, new[] { -0.25f, 0.33f, 0.03f }, 0.028f, 0.8f, 1); Add(DamageKind.Abrasion, "Unterschenkel links", new[] { -0.07f, -0.47f, 0.05f }, new[] { -0.075f, -0.60f, 0.05f }, 0.024f, 0.6f, 1);
+                Add(DamageKind.Contusion, "Oberschenkel links", new[] { -0.09f, -0.22f, 0.09f }, new[] { -0.09f, -0.25f, 0.09f }, 0.045f, 0, 0.9f); Add(DamageKind.Tramline, "Oberschenkel rechts", new[] { 0.03f, -0.25f, 0.09f }, new[] { 0.14f, -0.28f, 0.06f }, 0.020f, 0, 1);
+                InjuryVisuals.PendingDamage = l; InjuryVisuals.PendingCrashMarks = new List<CrashMark>();
+            }
+
             var sim = new GameObject("Simulation").AddComponent<SimulationManager>();
             Call(sim, "Start");
             var patient = UnityEngine.Object.FindAnyObjectByType<AnatomyPatient>();
             var sw = System.Diagnostics.Stopwatch.StartNew(); Call(patient, "Start"); Console.WriteLine($"Aufbau Patient {sw.ElapsedMilliseconds} ms");
             var visuals = patient.GetComponent<InjuryVisuals>();
+            if (S("zeiten", "0") == "1")
+            {
+                var data = AnatomyBuilder.Load(); var rig = AnatomyBuilder.Build(new GameObject("T").transform, 1.75f, false, AnatomyBuilder.SkinMaterial(Color.white), AnatomyBuilder.Lit(Color.white, 0)); var md = rig.Data.Meshes[0];
+                foreach (var part in new[] { "Hair", "Shorts", "Shorts" })
+                {
+                    var mi = typeof(PatientDress).GetMethod(part, BindingFlags.Static | BindingFlags.NonPublic); sw.Restart(); mi.Invoke(null, part == "Hair" ? new object[] { rig.Skin, md, 1f, 16 } : new object[] { rig.Skin, md, 1f }); Console.WriteLine($"  {part} {sw.ElapsedMilliseconds} ms");
+                }
+                sw.Restart(); PatientEyes.Add(rig.Skin, rig.Data, md, 1f); Console.WriteLine($"  Augen {sw.ElapsedMilliseconds} ms"); rig.Root.SetActive(false);
+            }
             // Ablauf in Schritten: Simulation, Patient, Verletzungszeichen
             double until = D("zeit", 60); float step = 0.5f;
             var acts = new Queue<(double t, string id)>(S("massnahmen", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(x => { var p = x.Split('@'); return (p.Length > 1 ? double.Parse(p[1], Inv) : 1, p[0]); }).OrderBy(x => x.Item1));
@@ -86,6 +107,16 @@ namespace NotfallSIM.Offline
             }
             // Operativer Zugang ohne Vorlaufzeit: zugang=laparotomie|thorakotomie
             if (o.ContainsKey("zugang")) { var m = typeof(AnatomyPatient).GetMethod("OpenAccess", new[] { typeof(string) }); m.Invoke(patient, new object[] { S("zugang", "") }); Call(patient, "Update"); if (visuals != null) Call(visuals, "LateUpdate"); }
+            // Versuch an der Armhaltung: arme=x,z,ellbogen (Grad; z negativ = abgespreizt)
+            if (o.ContainsKey("arme"))
+            {
+                var w = S("arme", "").Split(',').Select(x => float.Parse(x, Inv)).ToArray(); var rig2 = (AnatomyRig)typeof(AnatomyPatient).GetField("_rig", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(patient);
+                foreach (int sd in new[] { 1, -1 })
+                {
+                    string sn = sd > 0 ? "rechts" : "links";
+                    rig2.Bone("Oberarm " + sn).localRotation = Quaternion.Euler(w[0], 0, -sd * w[1]); if (w.Length > 2) rig2.Bone("Unterarm " + sn).localRotation = Quaternion.Euler(w.Length > 3 ? w[3] : 0, 0, sd * w[2]);
+                }
+            }
             if (S("roentgen", "0") == "1") patient.ToggleXRay();
             foreach (var ex in S("ohne", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) foreach (var g in GameObject.All.Where(g => g.name.Contains(ex)).ToArray()) g.SetActive(false);
             Dump(S("aus", "/tmp/szene"));

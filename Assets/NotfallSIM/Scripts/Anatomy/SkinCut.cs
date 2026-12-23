@@ -404,6 +404,18 @@ namespace NotfallSIM.Anatomy
                 if (bi.Dot(n) < -0.7) blade = bi;
             }
             double maxDepth = 0;
+            // Gewebesäulen alle 3,5 mm entlang des Schnitts (je Säule Strahlen durch das ganze Modell), dazwischen die nächste mit gemittelter Fettdicke
+            var probe = new List<int>();
+            if (tissue != null)
+            {
+                for (int c = 0; c < chainPlus.Count; c++) if (c == 0 || c == chainPlus.Count - 1 || (tAll[chainPlus[c]] - tAll[chainPlus[probe[probe.Count - 1]]]) * L >= 0.0035) { probe.Add(c); cols[c] = tissue(ToF(rest[chainPlus[c]]), ToF(blade)); }
+                for (int c = 0, k = 0; c < chainPlus.Count; c++)
+                {
+                    while (k + 1 < probe.Count && probe[k + 1] <= c) k++; int a = probe[k], b = k + 1 < probe.Count ? probe[k + 1] : a;
+                    double ta = tAll[chainPlus[a]], tb = tAll[chainPlus[b]], w = tb > ta ? (tAll[chainPlus[c]] - ta) / (tb - ta) : 0;
+                    if (cols[c] == null) cols[c] = TissueColumn.Between(cols[a], cols[b], w);
+                }
+            }
             for (int c = 0; c < chainPlus.Count; c++)
             {
                 int v = chainPlus[c];
@@ -411,7 +423,6 @@ namespace NotfallSIM.Anatomy
                 depthAt[c] = spec.Depth_m * Math.Sqrt(pr);
                 if (tissue != null)
                 {
-                    cols[c] = tissue(ToF(rest[v]), ToF(blade));               // Klinge dringt in einer Richtung ein
                     subAt[c] = cols[c].Subcutis_m;
                     if (!spec.ThroughBone) depthAt[c] = Math.Min(depthAt[c], cols[c].BoneAt_m);     // Klinge hält am Knochen
                     if (spec.StopAtOrgan)

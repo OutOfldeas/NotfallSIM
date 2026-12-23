@@ -296,7 +296,7 @@ Haut, Knochen, Organe und große Gefäße stammen aus **BodyParts3D** (Mitsuhash
 
 **Leitungsbahnen in den Muskellücken (`tools/anatomy/pathways.py`):** Die ergänzten Nerven und Extremitätengefäße folgen Wegpunkten, die aus den Querschnitten der Nachbarmuskeln bestimmt werden (größter freier Raum nahe einer Schätzung): Trigonum femorale, Adduktorenkanal, Fossa poplitea, tiefe Flexorenloge, Foramen infrapiriforme, zwischen M. biceps femoris und M. semimembranosus, Rinne zwischen M. psoas und M. iliacus, Skalenuslücke, Achsel hinter dem M. pectoralis minor, Sulcus bicipitalis medialis, Sulcus n. radialis, zwischen den Köpfen des M. pronator teres und des M. flexor carpi ulnaris, Karpaltunnel. Die Bahn wird glatt geführt (Hindernisse: Knochen, Organe, große Gefäße, Haut, andere Bahnen); die Muskeln bekommen danach eine Rinne um sie, wie im Körper (z. B. Sulcus bicipitalis). **Durchtritte**, an denen eine Bahn einen Muskel tatsächlich durchquert, sind einzeln hinterlegt und in `body.bin` gespeichert: A./V. femoralis durch den Hiatus adductorius (M. adductor magnus), N. musculocutaneus durch den M. coracobrachialis, R. profundus n. radialis durch den M. supinator (Frohse-Arkade), N. fibularis communis durch den Ursprung des M. fibularis longus, Plexus lumbalis im M. psoas. Neu ergänzt: N. musculocutaneus, N. fibularis communis (Fibulakopffraktur → Fußheberschwäche).
 
-**Prüfung (`check_anatomy.py`):** 143 von 145 Regeln erfüllt, darunter Bauchwandschichten an der Flanke, M. psoas vor dem M. quadratus lumborum, Gluteus maximus über medius, Verlauf des M. sartorius, Quadrizeps/Ischiokrurale/Adduktoren um das Femur, Gastrocnemius über Soleus, Bizeps/Trizeps, Deltoideus, Scalenus anterior vor medius, Pectoralis major vor minor, Trapezius über den Rhomboidei sowie alle Bahnregeln (A. femoralis unter dem Sartorius im Adduktorenkanal und nach dem Hiatus hinter dem Femur, N. ischiadicus unter dem Piriformis heraus und unter dem Gluteus maximus, A. tibialis posterior zwischen Soleus und Tibialis posterior, Plexus und A. subclavia in der Skalenuslücke, N. medianus zwischen den Pronator-teres-Köpfen, A. radialis lateral der Flexor-carpi-radialis-Sehne). Offen: A. femoralis links 1 mm zu tief für die Regel „vor dem M. pectineus“; Bahnen streifen an 77 Stellen noch Muskeln (Mittellinie bis 5 mm, meist < 2 mm im Muskel, v. a. V. femoralis an den Adduktoren); Armbahnen: Faszikel und Nerven sind relativ zur A. axillaris gelegt (lateral, medial, posterior) und gehen vom Plexus ab; die früheren Zacken in Achsel und Ellbogen sind beseitigt.
+**Prüfung (`check_anatomy.py`):** 143 von 145 Regeln erfüllt (seit der feinen Haut vom 23.12.2026 142: Endglieder der Finger ragen bis gut 1 mm vor), darunter Bauchwandschichten an der Flanke, M. psoas vor dem M. quadratus lumborum, Gluteus maximus über medius, Verlauf des M. sartorius, Quadrizeps/Ischiokrurale/Adduktoren um das Femur, Gastrocnemius über Soleus, Bizeps/Trizeps, Deltoideus, Scalenus anterior vor medius, Pectoralis major vor minor, Trapezius über den Rhomboidei sowie alle Bahnregeln (A. femoralis unter dem Sartorius im Adduktorenkanal und nach dem Hiatus hinter dem Femur, N. ischiadicus unter dem Piriformis heraus und unter dem Gluteus maximus, A. tibialis posterior zwischen Soleus und Tibialis posterior, Plexus und A. subclavia in der Skalenuslücke, N. medianus zwischen den Pronator-teres-Köpfen, A. radialis lateral der Flexor-carpi-radialis-Sehne). Offen: A. femoralis links 1 mm zu tief für die Regel „vor dem M. pectineus“; Bahnen streifen an 77 Stellen noch Muskeln (Mittellinie bis 5 mm, meist < 2 mm im Muskel, v. a. V. femoralis an den Adduktoren); Armbahnen: Faszikel und Nerven sind relativ zur A. axillaris gelegt (lateral, medial, posterior) und gehen vom Plexus ab; die früheren Zacken in Achsel und Ellbogen sind beseitigt.
 
 **Gelenkzentren** von Hüfte und Schulter als Kugelfit an Femur- und Humeruskopf (Radius 23 bzw. 22 mm); vorher lagen sie 7 mm zu weit medial, beim Drehen des Arms verschob sich der Humeruskopf gegen die Pfanne.
 
@@ -437,7 +437,8 @@ unabhängiger Risikofaktor für tiefe Infektion). Der transurethrale Blasenkathe
 | Kaltschweißig (glänzend) | ab 30 %, voll bei 40 % | ATLS |
 | Marmorierung | netzförmig von den Knien aus, Ausdehnung mit der Schwere; ab 40 %, voll bei 55 % (Schwellen Annahme) | [75] |
 | Zyanose | kapilläres Desoxy-Hb = Hb · (1 − (SaO2 + SvO2)/2), SvO2 = SaO2 − 25 %; sichtbar ab 5 g/dL, betont an Gesicht und Händen. Bei Anämie erst bei tieferer Sättigung | [76], Extraktion: Guyton |
-| Licht unter der Haut | Wrap-Lighting je Farbkanal (Rot 0,55, Grün 0,25, Blau 0,15; Werte Annahme), rötliche Schattenkante | [77] |
+| Licht unter der Haut | gestreutes Licht je Farbkanal als Faltung mit einer Kugel-Gauß-Keule, Breite aus Hautkrümmung und Streuprofil (Rot weit, Blau eng); dünne Teile (Ohr, Nasenflügel) scheinen durch | [77], [140] |
+| Hautfarbe | blutleere Haut × Schwächung durch Hämoglobin (mm Vollblut in der Oberfläche); Blässe, Zyanose, Marmorierung, Rötung und Hämatom ändern Menge und Sättigung | [141], [142] |
 | Glanz | zwei GGX-Keulen (Rauheit 0,35 und 0,6), F0 0,028 (Brechungsindex ≈ 1,38) | [78] |
 | Poren | Normalenstörung aus Rauschen auf der Ruhelage (bewegt sich mit der Haut) | Darstellung |
 
@@ -512,6 +513,17 @@ Untersuchung der Region.
 Annahmen: Kontaktwinkel 90° (keine Messung für Blut auf Matratzenkunststoff gefunden); die Bauchdeckenhebung setzt das
 ganze intraperitoneale Blut an (Obergrenze); Galeaschwellung beim EDH 15 mL. Tropfen sind nur Darstellung, die Blutmenge
 kommt aus der Physiologie (Verlust je Verletzung).
+
+### Blut als Schicht und Tropfspuren (23.12.2026, `NsLib.hlsl`, `BloodStains.cs`, `tools/graphics/blood_color.py`)
+
+Blut wird als Schichtdicke in Millimetern gezeichnet: Rückstreuung und Durchlass nach Kubelka–Munk. Absorption aus den
+Spektren von Oxy- und Desoxyhämoglobin bei 150 g Hb/L [141], reduzierte Streuung ≈ 13 cm⁻¹ [143] (Übersicht der Messwerte: [142]), spektral
+gerechnet und auf die drei Farbkanäle gemittelt. Dünne Filme lassen die Haut rot
+durchscheinen, ab etwa 0,3 mm ist Blut dunkelrot; sauerstoffarmes Blut ist dunkler. Beim Trocknen bleibt die Menge Hämoglobin gleich.
+
+Tropfspuren von Strahlen: Fleckdurchmesser aus Tropfengröße und Auftreffgeschwindigkeit nach der Regression D/D₀ = Re^(1/5)·P^(1/2)/(A + P^(1/2)),
+P = We·Re^(−2/5), A = 1,24; schräg auftreffende Tropfen Breite/Länge = sin α [144]. Mit der Geschwindigkeit nehmen
+Fleckgröße und Zahl der Zacken zu [145]; Übersicht der Blutspurenmechanik [146].
 
 ## Gewalt-Sandbox: stumpfe und spitze Gewalt (`impact_model.json`, `objects.json`)
 
@@ -766,6 +778,8 @@ Sitzbank, Gabel, Lenker, Rädern. Die sichtbare Verformung folgt den gerechneten
 Knautschweg, Seite als Delle am Kontaktort, die nach 1 m ausläuft, Gabel staucht, Räder bleiben starr). Die Netze sind
 **nur Darstellung** — die Physik nutzt weiter die unsichtbaren Kollider und Kennlinien. Form und Abmessungen: typische
 Werte (**Annahme**), kein bestimmtes Fahrzeug. Test: `VehicleShapeChecks` (Flächen nach außen, Knautschen, Delle, Gabel).
+Seit 23.12.2026 mit Radläufen, Säulen, Innenverkleidung, Türfugen, Leuchten, Spiegeln und Speichenrädern; der gezeichnete Gurt
+folgt demselben Verlauf wie die Gurtmarken (`BeltVisual`). Alles weiter nur Darstellung.
 
 ## Motorrad (`MotorcycleSim.cs`, `vehicle_model.json › motorcycle`, `motorcycleConfigs`)
 
@@ -1056,3 +1070,10 @@ Angaben ohne Link (4, 8, 9, 23, 24, 25, 27, 29, 35) sind aus Referenzlisten übe
 137. Kent R, Bass CR, Woods W, Sherwood C, Madeley NJ, Salzar R, Kitagawa Y. Muscle tetanus and loading condition effects on the elastic and viscous characteristics of the thorax. Traffic Inj Prev 2003;4(4):297–314. [Link](https://scholars.duke.edu/individual/pub759362)
 138. Kent R, Patrie J. Chest deflection tolerance to blunt anterior loading is sensitive to age but not load distribution. Forensic Sci Int 2005;149(2–3):121–128. [Link](https://www.stat.auckland.ac.nz/~lee/330/assigns.dir/kent.patrie.pdf)
 139. Kent R. Frontal thoracic response to dynamic loading: the role of superficial tissues, viscera, and the rib cage. IRCOBI 2005. [Link](https://www.ircobi.org/wordpress/downloads/irc0111/2005/Session6/64.pdf)
+140. d'Eon E, Luebke D. Advanced Techniques for Realistic Real-Time Skin Rendering. In: Nguyen H (Hrsg.), GPU Gems 3, Kap. 14. Addison-Wesley; 2007. (Streuprofil der Haut als Summe von Gauß-Kurven)
+141. Prahl S. Optical Absorption of Hemoglobin. Oregon Medical Laser Center; 1999. [Link](https://omlc.org/spectra/hemoglobin/)
+142. Bosschaart N, Edelman GJ, Aalders MCG, van Leeuwen TG, Faber DJ. A literature review and novel theoretical approach on the optical properties of whole blood. Lasers Med Sci 2014;29(2):453–479. [Link](https://doi.org/10.1007/s10103-013-1446-7)
+143. Saiko G, Sadrzadeh-Afsharazar F, Burton T, Prahl S, Douplik A. Absorption, scattering, and refractive index of blood and its components: a review. Front Photonics 2025;6:1636398. [Link](https://doi.org/10.3389/fphot.2025.1636398) (reduzierte Streuung von Vollblut ≈ 13 cm⁻¹ im Sichtbaren)
+144. Laan N, de Bruin KG, Bartolo D, Josserand C, Bonn D. Maximum Diameter of Impacting Liquid Droplets. Phys Rev Applied 2014;2:044018. [PDF](https://yakari.polytechnique.fr/people/josserand/papier/Radius.pdf)
+145. Hulse-Smith L, Mehdizadeh NZ, Chandra S. Deducing drop size and impact velocity from circular bloodstains. J Forensic Sci 2005;50(1):54–63. [Kurzfassung](https://ojp.gov/ncjrs/virtual-library/abstracts/deducing-drop-size-and-impact-velocity-circular-bloodstains)
+146. Attinger D, Moore C, Donaldson A, Jafari A, Stone HA. Fluid dynamics topics in bloodstain pattern analysis: comparative review and research opportunities. Forensic Sci Int 2013;231(1–3):375–396.

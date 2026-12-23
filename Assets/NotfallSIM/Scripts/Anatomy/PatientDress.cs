@@ -15,6 +15,12 @@ namespace NotfallSIM.Anatomy
         public class Parts
         {
             public PatientEyes Eyes; public SkinOverlay Hair, Shorts;
+            /// <summary>Haar um Kopfwunden mit Blut verkleben (höchstens zwei Orte in der Ruhelage, Radius in Modelleinheiten).</summary>
+            public void HairBlood(IList<Vector4> at, float dry)
+            {
+                var m = Hair != null ? Hair.Renderer.sharedMaterial : null; if (m == null || !m.HasProperty("_BloodA")) return;
+                m.SetVector("_BloodA", at.Count > 0 ? at[0] : Vector4.zero); m.SetVector("_BloodB", at.Count > 1 ? at[1] : Vector4.zero); m.SetFloat("_BloodDry", dry);
+            }
             public IEnumerable<Renderer> Renderers()
             {
                 if (Hair != null) yield return Hair.Renderer;
@@ -173,22 +179,28 @@ namespace NotfallSIM.Anatomy
             // Die Rechnung dauert einige Zehntelsekunden; für die unverletzte Haut einmal rechnen und behalten (Modelleinheiten)
             bool known = _clothFor == md && _cloth != null && _cloth.Length == m;
             if (known) for (int i = 0; i < m; i++) { cl[i] = _cloth[i] * unit; free[i] = _clothFree[i]; }
-            for (int it = 0; it < 620 && !known; it++)
+            if (!known)
             {
-                // Ecken in tiefen Falten erreichen die gespannte Fläche entlang ihrer Normale nicht: freigeben
-                if (it == 220 || it == 320)
+                // flache Felder statt Listen: 14 000 Ecken × 300 Durchgänge in Bruchteilen einer Sekunde
+                var st = new int[m + 1]; for (int i = 0; i < m; i++) st[i + 1] = st[i] + nb[i].Count; var ni = new int[st[m]]; for (int i = 0; i < m; i++) for (int j = 0; j < nb[i].Count; j++) ni[st[i] + j] = nb[i][j];
+                var x = new float[3 * m]; var o = new float[3 * m]; var q = new float[3 * m];
+                for (int i = 0; i < m; i++) for (int d = 0; d < 3; d++) { x[3 * i + d] = cl[i][d]; o[3 * i + d] = v[src[i]][d]; q[3 * i + d] = ns[i][d]; }
+                for (int it = 0; it < 320; it++)
+                {
+                    // Ecken in tiefen Falten erreichen die gespannte Fläche entlang ihrer Normale nicht: freigeben
+                    bool release = it == 120 || it == 180;
                     for (int i = 0; i < m; i++)
                     {
-                        if (rim[i] || free[i] || nb[i].Count == 0) continue; var avg = Vector3.zero; foreach (int j in nb[i]) avg += cl[j]; avg = avg / nb[i].Count - cl[i];
-                        if (avg.magnitude > 0.0011f * unit && off[i] > min * 1.05f || Vector3.Dot(ns[i], n[src[i]]) < 0.35f) free[i] = true;
+                        int c = st[i + 1] - st[i]; if (rim[i] || c == 0) continue; float ax = 0, ay = 0, az = 0, da = 0;
+                        for (int k = st[i]; k < st[i + 1]; k++) { int j = 3 * ni[k]; ax += x[j]; ay += x[j + 1]; az += x[j + 2]; da += dome[ni[k]]; }
+                        int i3 = 3 * i; float inv = 1f / c; ax *= inv; ay *= inv; az *= inv;
+                        if (release && !free[i]) { float ex = ax - x[i3], ey = ay - x[i3 + 1], ez = az - x[i3 + 2]; if (ex * ex + ey * ey + ez * ez > 1.2e-6f * unit * unit && off[i] > min * 1.05f || Vector3.Dot(ns[i], n[src[i]]) < 0.35f) free[i] = true; }
+                        if (free[i]) { x[i3] += 1.7f * (ax - x[i3]); x[i3 + 1] += 1.7f * (ay - x[i3 + 1]); x[i3 + 2] += 1.7f * (az - x[i3 + 2]); dome[i] = pouch[i] ? da * inv + 1 : 0; continue; }
+                        float h = (ax - o[i3]) * q[i3] + (ay - o[i3 + 1]) * q[i3 + 1] + (az - o[i3 + 2]) * q[i3 + 2]; h = off[i] + 1.75f * (h - off[i]); h = h < min ? min : h > max ? max : h; off[i] = h;
+                        x[i3] = o[i3] + q[i3] * h; x[i3 + 1] = o[i3 + 1] + q[i3 + 1] * h; x[i3 + 2] = o[i3 + 2] + q[i3 + 2] * h;
                     }
-                for (int i = 0; i < m; i++)
-                {
-                    if (rim[i] || nb[i].Count == 0) continue;
-                    var avg = Vector3.zero; float da = 0; foreach (int j in nb[i]) { avg += cl[j]; da += dome[j]; } avg /= nb[i].Count;
-                    if (free[i]) { cl[i] = Vector3.LerpUnclamped(cl[i], avg, 1.6f); dome[i] = pouch[i] ? da / nb[i].Count + 1 : 0; continue; }
-                    off[i] = Mathf.Clamp(Mathf.LerpUnclamped(off[i], Vector3.Dot(avg - v[src[i]], ns[i]), 1.7f), min, max); cl[i] = v[src[i]] + ns[i] * off[i];
                 }
+                for (int i = 0; i < m; i++) cl[i] = new Vector3(x[3 * i], x[3 * i + 1], x[3 * i + 2]);
             }
             if (!known)
             {

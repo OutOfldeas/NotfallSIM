@@ -267,14 +267,14 @@ def project(v, f, src, maxd=0.004, it=2, keep=None):
     return v
 
 
-def transfer(v, S, h):
-    """Knochengewichte und Atmungsformen vom bisherigen Netz (nächster Punkt, baryzentrisch)."""
-    m = trimesh.Trimesh(S['pos'], S['tri'], process=False); cp, dist, tid = [], [], []
-    src = Surface(S['pos'], S['tri'], 1500000, lam=0.0); _, i = src.tree.query(np.concatenate([v, np.zeros_like(v)], 1), k=4, workers=-1)
-    okt = np.linalg.norm(np.cross(S['pos'][S['tri'][:, 1]] - S['pos'][S['tri'][:, 0]], S['pos'][S['tri'][:, 2]] - S['pos'][S['tri'][:, 0]]), axis=1) > 1e-14; ids = np.flatnonzero(okt)
-    best = np.full(len(v), 1e9); T = np.zeros(len(v), int); Q = v.copy()
-    for c in range(4):
-        k = ids[src.k[i[:, c]]]; x = closest_on_tri(v, S['pos'][S['tri'][k]]); d = np.linalg.norm(x - v, axis=1); b = d < best; best[b] = d[b]; T[b] = k[b]; Q[b] = x[b]
+def transfer(v, n, S, h, lam=0.02):
+    """Knochengewichte und Atmungsformen vom bisherigen Netz (nächster Punkt, baryzentrisch). Gegenläufige Normalen zählen wie bis zu
+    2·lam Abstand: Wo Arm und Brustwand oder beide Oberschenkel sich berühren, käme das Gewicht sonst von der falschen Seite."""
+    src = Surface(S['pos'], S['tri'], 1500000, lam=lam); _, i = src.tree.query(np.concatenate([v, n * lam], 1), k=6, workers=-1)
+    tn = np.cross(S['pos'][S['tri'][:, 1]] - S['pos'][S['tri'][:, 0]], S['pos'][S['tri'][:, 2]] - S['pos'][S['tri'][:, 0]]); ln = np.linalg.norm(tn, axis=1); tn /= ln[:, None] + 1e-20; ids = np.flatnonzero(ln > 1e-14)
+    best = np.full(len(v), 1e9); T = np.zeros(len(v), int); Q = v.copy(); cost = best.copy()
+    for c in range(6):
+        k = ids[src.k[i[:, c]]]; x = closest_on_tri(v, S['pos'][S['tri'][k]]); d = np.linalg.norm(x - v, axis=1); q = d + .5 * lam * np.linalg.norm(tn[k] - n, axis=1); b = q < cost; cost[b] = q[b]; best[b] = d[b]; T[b] = k[b]; Q[b] = x[b]
     t = S['pos'][S['tri'][T]]; bc = trimesh.triangles.points_to_barycentric(t, Q); bc = np.clip(np.nan_to_num(bc, nan=1 / 3), 0, 1); bc /= bc.sum(1, keepdims=True); tv = S['tri'][T]
     ns = len(h['segments']); W = np.zeros((len(v), ns))
     for c in range(3):
@@ -468,9 +468,9 @@ def beard(p):
 
 def finish(a, h, ms, S, seg, J, P, joins, eyes, names, v, f, pts):
     seg_of = lambda W0, B: np.where(W0 >= .5, B[:, 0], B[:, 1]); arms = [i for i, n in enumerate(seg) if 'arm' in n or 'Hand' in n]
-    B, w0, _, _, _ = transfer(v, S, h); arm = np.isin(seg_of(w0, B), arms)
+    B, w0, _, _, _ = transfer(v, vnormals(v, f), S, h); arm = np.isin(seg_of(w0, B), arms)
     for y in (.10, -.17): v, f = split_at(v, f, y, ~arm[f].any(1) if len(v) == len(arm) else np.abs(v[f][:, :, 0]).max(1) < .19)
-    B, w0, shapes, dist, _ = transfer(v, S, h); dom = seg_of(w0, B); arm = np.isin(dom, arms); log('Gewichte übernommen, Abstand zum alten Netz Median/größter', np.round(np.median(dist) * 1000, 2), np.round(dist.max() * 1000, 1), 'mm')
+    B, w0, shapes, dist, _ = transfer(v, vnormals(v, f), S, h); dom = seg_of(w0, B); arm = np.isin(dom, arms); log('Gewichte übernommen, Abstand zum alten Netz Median/größter', np.round(np.median(dist) * 1000, 2), np.round(dist.max() * 1000, 1), 'mm')
     c = v[f].mean(1); sh = (c[:, 1] < .10) & (c[:, 1] > -.17) & ~arm[f].any(1); f = np.concatenate([f[~sh], f[sh]]); sub = [int((~sh).sum() * 3), int(sh.sum() * 3)]
     n = vnormals(v, f)
     # Lidschluss

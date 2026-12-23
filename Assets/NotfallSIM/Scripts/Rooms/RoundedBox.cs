@@ -10,15 +10,16 @@ namespace NotfallSIM.Rooms
     /// </summary>
     public static class RoundedBox
     {
-        static readonly Dictionary<Vector3, Mesh> _cache = new Dictionary<Vector3, Mesh>();
+        static readonly Dictionary<string, Mesh> _cache = new Dictionary<string, Mesh>();
 
-        /// <summary>Netz für einen Quader dieser Größe (m); null für Wände, Böden und dünne Platten (Unity-Würfel genügt).</summary>
-        public static Mesh For(Vector3 size)
+        /// <summary>Netz für einen Quader dieser Größe (m); null für Wände, Böden und dünne Platten (Unity-Würfel genügt).
+        /// <paramref name="radius"/>: Kantenradius (m), 0 = nach der Größe.</summary>
+        public static Mesh For(Vector3 size, float radius = 0)
         {
             float min = Mathf.Min(size.x, Mathf.Min(size.y, size.z)), max = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
             if (min < 0.004f || max > 2.4f || min <= 0) return null;
-            if (_cache.TryGetValue(size, out var m) && m != null) return m;
-            float r = Mathf.Min(0.35f * min, 0.004f + 0.05f * min); const int S = 3; m = Build(size, r, S); _cache[size] = m; return m;
+            string key = $"{size.x:0.0000} {size.y:0.0000} {size.z:0.0000} {radius:0.000}"; if (_cache.TryGetValue(key, out var m) && m != null) return m;
+            float r = radius > 0 ? Mathf.Min(0.45f * min, radius) : Mathf.Min(0.35f * min, 0.004f + 0.05f * min); m = Build(size, r, radius > 0 ? 5 : 3); _cache[key] = m; return m;
         }
 
         static Mesh Build(Vector3 size, float r, int seg)

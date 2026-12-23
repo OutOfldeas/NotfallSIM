@@ -49,6 +49,8 @@ namespace NotfallSIM.Crash
         struct CrackLine { public VehicleShape.Anchor P0, P1; public float Appear, Width; }
 
         Vector3[] _buf;
+        /// <summary>Anzeige-Ecke → Ecke der Form (an Kanten gedoppelt) und Dreiecke je Teil in Anzeige-Ecken.</summary>
+        int[] _map; int[][] _tri;
         DeformState _shown;
         bool _any;
 
@@ -66,29 +68,69 @@ namespace NotfallSIM.Crash
             go.transform.localRotation = localRot;
             var mesh = new Mesh { name = go.name };
             mesh.MarkDynamic();
-            var v = new Vector3[shape.Count];
-            for (int i = 0; i < v.Length; i++) v[i] = new Vector3(shape.Rest[3 * i], shape.Rest[3 * i + 1], shape.Rest[3 * i + 2]);
+            int[] map; int[][] tri; SplitCreases(shape, 32, out map, out tri);
+            var v = new Vector3[map.Length];
+            for (int i = 0; i < v.Length; i++) { int q = 3 * map[i]; v[i] = new Vector3(shape.Rest[q], shape.Rest[q + 1], shape.Rest[q + 2]); }
             mesh.vertices = v;
-            mesh.subMeshCount = shape.Tri.Length;
-            for (int s = 0; s < shape.Tri.Length; s++) mesh.SetTriangles(shape.Tri[s], s);
+            mesh.subMeshCount = tri.Length;
+            for (int s = 0; s < tri.Length; s++) mesh.SetTriangles(tri[s], s);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterials = Materials(paint);
-            return new VehicleVisual { Shape = shape, Profile = car, Motorcycle = moto, Mesh = mesh, Go = go, _buf = v };
+            return new VehicleVisual { Shape = shape, Profile = car, Motorcycle = moto, Mesh = mesh, Go = go, _buf = v, _map = map, _tri = tri };
         }
 
-        static Material[] Materials(Color paint) => new[]
+        /// <summary>Werkstoffe je Teil: Klarlack, Glas, Gummi, Streuscheiben, Leichtmetall, Kunststoff/Stoff (Glätte und Metallanteil: Darstellung).</summary>
+        static Material[] Materials(Color paint)
         {
-            CrashPhysics.Mat(paint),
-            CrashPhysics.GlassMat(new Color(0.55f, 0.7f, 0.8f, 0.28f)),
-            CrashPhysics.Mat(new Color(0.07f, 0.07f, 0.08f)),
-            CrashPhysics.Mat(new Color(1f, 0.96f, 0.8f)),
-            CrashPhysics.Mat(new Color(0.8f, 0.08f, 0.08f)),
-            CrashPhysics.Mat(new Color(0.6f, 0.62f, 0.65f)),
-            CrashPhysics.Mat(new Color(0.12f, 0.12f, 0.13f)),
-        };
+            var glass = CrashPhysics.GlassMat(new Color(0.40f, 0.50f, 0.54f, 0.24f)); Finish(glass, 0.96f, 0);
+            return new[]
+            {
+                Finish(CrashPhysics.Mat(paint), 0.88f, 0.12f),
+                glass,
+                Finish(CrashPhysics.Mat(new Color(0.055f, 0.055f, 0.06f)), 0.30f, 0),
+                Finish(CrashPhysics.Mat(new Color(0.92f, 0.93f, 0.92f)), 0.90f, 0),
+                Finish(CrashPhysics.Mat(new Color(0.55f, 0.03f, 0.03f)), 0.90f, 0),
+                Finish(CrashPhysics.Mat(new Color(0.72f, 0.73f, 0.75f)), 0.68f, 0.85f),
+                Finish(CrashPhysics.Mat(new Color(0.09f, 0.09f, 0.10f)), 0.35f, 0),
+            };
+        }
+
+        static Material Finish(Material m, float smoothness, float metallic)
+        {
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
+            return m;
+        }
+
+        /// <summary>
+        /// Ecken an Kanten doppeln: Je Ecke und Teil teilen sich nur Dreiecke eine Normale, die weniger als <paramref name="deg"/> gegeneinander
+        /// geneigt sind — Blechkanten bleiben scharf, Wölbungen glatt. Die Form selbst (Verformung, Scheiben, Gerüst) behält ihre Ecken.
+        /// </summary>
+        public static void SplitCreases(ShapeMesh shape, float deg, out int[] map, out int[][] tri)
+        {
+            float cos = Mathf.Cos(deg * Mathf.Deg2Rad); var ids = new List<int>(); var sum = new List<Vector3>(); tri = new int[shape.Tri.Length][];
+            Func<int, Vector3> P = i => new Vector3(shape.Rest[3 * i], shape.Rest[3 * i + 1], shape.Rest[3 * i + 2]);
+            for (int s = 0; s < tri.Length; s++)
+            {
+                var t = shape.Tri[s]; var o = new int[t.Count]; var at = new Dictionary<int, List<int>>();
+                for (int i = 0; i < t.Count; i += 3)
+                {
+                    Vector3 a = P(t[i]), n = Vector3.Cross(P(t[i + 1]) - a, P(t[i + 2]) - a);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        List<int> l; if (!at.TryGetValue(t[i + k], out l)) at[t[i + k]] = l = new List<int>();
+                        int hit = -1; foreach (var d in l) if (n.sqrMagnitude < 1e-14f || Vector3.Dot(sum[d].normalized, n.normalized) > cos) { hit = d; break; }
+                        if (hit < 0) { hit = ids.Count; ids.Add(t[i + k]); sum.Add(Vector3.zero); l.Add(hit); }
+                        sum[hit] += n; o[i + k] = hit;
+                    }
+                }
+                tri[s] = o;
+            }
+            map = ids.ToArray();
+        }
 
         /// <summary>Verformung zeigen (nur wenn sie sich geändert hat).</summary>
         public void Apply(DeformState d)
@@ -103,7 +145,7 @@ namespace NotfallSIM.Crash
                 if (HasShieldImpact && d.Shield > 1e-4f) VehicleShape.BulgeShield(Shape, Profile, ShieldX, ShieldZ, ShieldSign * d.Shield, ShieldRadius);
             }
             _deformChanged = true;
-            for (int i = 0; i < _buf.Length; i++) _buf[i] = new Vector3(Shape.V[3 * i], Shape.V[3 * i + 1], Shape.V[3 * i + 2]);
+            for (int i = 0; i < _buf.Length; i++) { int q = 3 * _map[i]; _buf[i] = new Vector3(Shape.V[q], Shape.V[q + 1], Shape.V[q + 2]); }
             Mesh.vertices = _buf;
             Mesh.RecalculateNormals();
             Mesh.RecalculateBounds();
@@ -209,7 +251,9 @@ namespace NotfallSIM.Crash
             if (mask != _brokenMask)
             {
                 _brokenMask = mask;
-                Mesh.SetTriangles(VehicleShape.GlassWithout(Shape, mask), (int)ShapePart.Glas);
+                var g = _tri[(int)ShapePart.Glas]; var left = new List<int>(g.Length);
+                for (int i = 0; i < Shape.GlassPane.Count; i++) if ((mask & (1 << Shape.GlassPane[i])) == 0) { left.Add(g[3 * i]); left.Add(g[3 * i + 1]); left.Add(g[3 * i + 2]); }
+                Mesh.SetTriangles(left, (int)ShapePart.Glas);
             }
             if (_crackGo != null) _crackGo.GetComponent<MeshRenderer>().enabled = Go.GetComponent<MeshRenderer>().enabled;
             if (_crackMesh != null && (_deformChanged || Mathf.Abs(t - _crackShown) > 1e-5f)) UpdateCracks(t);
@@ -261,6 +305,9 @@ namespace NotfallSIM.Crash
     public class GlassCrumbs
     {
         const float G = 9.81f, Mu = 0.6f;
+        /// <summary>Höhe der Fahrbahn (Welt), auf der die Würfel landen; gilt für danach erzeugte Scheiben.</summary>
+        public static float GroundY;
+        float _ground;
         public GameObject Go;
         Mesh _mesh;
         Vector3[] _p0, _v, _axis, _buf;
@@ -277,7 +324,7 @@ namespace NotfallSIM.Crash
             int n = starts.Count;
             if (n == 0) return null;
             var rng = new System.Random(seed);
-            var c = new GlassCrumbs { _t0 = t0, _p0 = starts.ToArray(), _v = velocities.ToArray(), _axis = new Vector3[n], _size = new float[n], _spin = new float[n], _buf = new Vector3[8 * n] };
+            var c = new GlassCrumbs { _ground = GroundY, _t0 = t0, _p0 = starts.ToArray(), _v = velocities.ToArray(), _axis = new Vector3[n], _size = new float[n], _spin = new float[n], _buf = new Vector3[8 * n] };
             for (int i = 0; i < n; i++)
             {
                 c._size[i] = 0.004f + 0.004f * (float)rng.NextDouble();          // halbe Kantenlänge: Würfel 8–16 mm
@@ -309,14 +356,14 @@ namespace NotfallSIM.Crash
             for (int i = 0; i < _p0.Length; i++)
             {
                 Vector3 p0 = _p0[i], v = _v[i];
-                float h = _size[i];
-                float y0 = Mathf.Max(p0.y, h);
-                float tHit = (v.y + Mathf.Sqrt(v.y * v.y + 2 * G * (y0 - h))) / G;
+                float h = _size[i], floor = _ground + h;
+                float y0 = Mathf.Max(p0.y, floor);
+                float tHit = (v.y + Mathf.Sqrt(v.y * v.y + 2 * G * (y0 - floor))) / G;
                 Vector3 pos; float ang;
                 if (dt < tHit) { pos = p0 + v * dt + new Vector3(0, -0.5f * G * dt * dt, 0); ang = _spin[i] * dt; }
                 else
                 {
-                    var hit = p0 + v * tHit; hit.y = h;
+                    var hit = p0 + v * tHit; hit.y = floor;
                     var vh = new Vector3(v.x, 0, v.z);
                     float sp = vh.magnitude, tau = Mathf.Min(dt - tHit, sp / (Mu * G));
                     float dist = sp * tau - 0.5f * Mu * G * tau * tau;

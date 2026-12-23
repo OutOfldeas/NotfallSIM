@@ -133,6 +133,7 @@ Shader "NotfallSIM/Blood"
                 if (_Phase < 0.5) return half4(lerp(1, T2 * 0.95, cov), 1);
                 float3 n = normalize(lerp(ng - nsGradH(f, bulge), ng, flat * 0.5));
                 NsSurface s = nsSurface(R, n); s.rough = rough; s.f0 = lerp(0.025, 0.012, _Dry); s.nd = normalize(lerp(n, ng, 0.6)); s.sss = float3(0.05, 0.005, 0.005);
+                s.occ = 1 - 0.55 * _Dry; s.albedo *= lerp(1, float3(1.9, 1.2, 0.9), _Dry);          // eingetrocknet: rissige, porige Kruste verdeckt den Glanz, bleibt dunkelbraunrot
                 return half4(nsShade(s, i.positionWS, i.positionCS) * cov, 1);
             }
             ENDHLSL

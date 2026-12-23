@@ -87,6 +87,9 @@ namespace NotfallSIM.Crash
         /// <summary>Glasflächen: Heckscheibe [deckZ, roofRearZ], Seitenfenster [deckZ, cowlZ], Frontscheibe [roofFrontZ, cowlZ].</summary>
         public float DeckZ, RoofRearZ, RoofFrontZ, CowlZ, RoofY;
         public bool Wheels = true;
+        /// <summary>Höhe der Radmitten (Modellkoordinaten); NaN = Radius (Fahrbahn bei y = 0).</summary>
+        public float WheelY = float.NaN;
+        public float WheelCenterY => float.IsNaN(WheelY) ? WheelRadius : WheelY;
 
         /// <summary>Üblicher Umriss aus Eckmaßen.</summary>
         public static CarProfile Make(float L, float W, float wheelbase, float sill, float belt, float tailY, float deckZ, float deckY,
@@ -139,83 +142,160 @@ namespace NotfallSIM.Crash
     /// </summary>
     public static class VehicleShape
     {
+        // Querschnitt der Karosserie: Eckpunkte je Seite (Unterkante, Flanke, Sicke, Bordkante, Dachholm) und Zwischenpunkte über dem Dach
+        const int SidePts = 8, TopMid = 8, K = 2 * SidePts + TopMid, SideL = SidePts - 3, SideR = SidePts + TopMid + 2, Under = K - 1;
+        const float ArchGap = 0.055f, Tumble = 0.16f;
+
+        /// <summary>Halber Querschnitt (Betrag von x, y) an der Stelle z, von der Unterkante bis zum Dachholm.</summary>
+        static float[][] Side(CarProfile p, float z, out float top, out float hwTop)
+        {
+            float L = p.Length; top = p.TopAt(z);
+            float end = Clamp01((Math.Abs(z) - (L / 2 - 0.5f)) / 0.5f), hw = p.Width / 2 * (1 - 0.07f * end * end), belt = Math.Min(p.Belt, top - 0.08f), upper = Math.Max(0.1f, p.RoofY - belt);
+            hwTop = Math.Min(hw - 0.035f, hw * (1 - Tumble * Clamp01((top - belt) / upper)));
+            float low = p.Sill, lip = 0;
+            if (p.Wheels)
+                foreach (float zw in new[] { -p.Wheelbase / 2, p.Wheelbase / 2 })
+                {
+                    float R = p.WheelRadius + ArchGap, d = Math.Abs(z - zw);                 // Radlauf: Kreis um die Radmitte
+                    if (d < R) { low = Math.Max(low, p.WheelCenterY + (float)Math.Sqrt(R * R - d * d)); lip = 0.012f; }
+                }
+            low = Math.Min(low, belt - 0.16f); float crease = belt - 0.11f, mid = low + 0.45f * (crease - low);
+            return new[] { new[] { hw - 0.07f, low }, new[] { hw - 0.015f + lip, low + 0.03f }, new[] { hw, mid }, new[] { hw - 0.003f, crease - 0.012f }, new[] { hw - 0.018f, crease + 0.012f }, new[] { hw - 0.030f, belt }, new[] { hwTop, top - 0.06f }, new[] { hwTop - 0.08f, top } };
+        }
+
+        /// <summary>PKW: Karosserie aus Querschnitten entlang z (Radläufe, Sicke, Holme), Innenverkleidung, Fugen, Stoßfänger, Leuchten, Spiegel, Räder.
+        /// Form und Maße sind typische Pkw-Proportionen (Darstellung); Umriss und Verformung kommen aus <see cref="CarProfile"/>.</summary>
         public static ShapeMesh Car(CarProfile p)
         {
             var m = new ShapeMesh();
-            float L = p.Length, hwBase = p.Width / 2;
-            // Stationen alle 10 cm plus Eckpunkte des Umrisses
+            float L = p.Length, hwBase = p.Width / 2, r = p.WheelRadius, Ra = r + ArchGap;
+            // Stationen alle 10 cm, Eckpunkte des Umrisses, Radläufe fein, Türkanten
             var zs = new List<float>();
-            for (float z = -L / 2; z < L / 2 - 1e-3f; z += 0.1f) zs.Add(z);
-            zs.Add(L / 2);
-            foreach (var t in p.Top) if (!zs.Exists(z => Math.Abs(z - t[0]) < 0.02f)) zs.Add(t[0]);
-            zs.Sort();
-            const int TopMid = 8, K = 10 + TopMid;
-            const int SideL = 2, SideR = 6 + TopMid, Under = 9 + TopMid;   // Seitenfenster links/rechts, Unterboden
+            foreach (var t in p.Top) zs.Add(t[0]);
+            if (p.Wheels) foreach (float zw in new[] { -p.Wheelbase / 2, p.Wheelbase / 2 }) for (int i = 0; i <= 12; i++) zs.Add(zw - Ra * (float)Math.Cos(Math.PI * i / 12));
+            float bPillar = (p.RoofFrontZ + p.RoofRearZ) / 2;
+            zs.Add(bPillar - 0.045f); zs.Add(bPillar + 0.045f);
+            for (float z = -L / 2; z < L / 2 + 1e-3f; z += 0.1f) { bool near = false; foreach (var q in zs) near |= Math.Abs(z - q) < 0.035f; if (!near) zs.Add(Math.Min(z, L / 2)); }
+            zs.RemoveAll(z => z < -L / 2 || z > L / 2); zs.Sort();
+            for (int i = zs.Count - 1; i > 0; i--) if (zs[i] - zs[i - 1] < 0.004f) zs.RemoveAt(i);
             var rings = new List<int[]>();
             foreach (var z in zs)
             {
-                float top = p.TopAt(z);
-                float end = Clamp01((Math.Abs(z) - (L / 2 - 0.5f)) / 0.5f);
-                float hw = hwBase * (1 - 0.07f * end);
-                float belt = Math.Min(p.Belt, top - 0.08f);
-                float upper = Math.Max(0.1f, p.RoofY - belt);
-                float hwTop = hw * (1 - 0.16f * Clamp01((top - belt) / upper));
-                float sill = p.Sill;
-                // Querschnitt: Flanke links, Dach mit Zwischenpunkten (für Dellen und die Wölbung der Frontscheibe), Flanke rechts
-                var pts = new List<float[]>
-                {
-                    new[] { -hw + 0.05f, sill }, new[] { -hw, sill + 0.07f }, new[] { -hw, belt }, new[] { -hwTop, top - 0.06f }, new[] { -hwTop + 0.08f, top }
-                };
-                for (int j = 1; j <= TopMid; j++) pts.Add(new[] { -hwTop + 0.08f + (2 * hwTop - 0.16f) * j / (TopMid + 1), top });
-                pts.Add(new[] { hwTop - 0.08f, top }); pts.Add(new[] { hwTop, top - 0.06f }); pts.Add(new[] { hw, belt });
-                pts.Add(new[] { hw, sill + 0.07f }); pts.Add(new[] { hw - 0.05f, sill });
-                var ring = new int[K];
-                for (int k = 0; k < K; k++) ring[k] = m.Add(pts[k][0], pts[k][1], z);
+                float top, hwTop; var h = Side(p, z, out top, out hwTop); var ring = new int[K]; int k = 0;
+                for (int j = 0; j < SidePts; j++) ring[k++] = m.Add(-h[j][0], h[j][1], z);
+                float x0 = h[SidePts - 1][0], crown = 0.008f + 0.022f * Clamp01(Math.Min(z - p.RoofRearZ, p.RoofFrontZ - z) / 0.25f) + 0.014f * Clamp01((z - p.CowlZ) / 0.2f) + 0.010f * Clamp01((p.DeckZ - z) / 0.2f);   // Dach und Hauben leicht gewölbt, Scheiben fast eben
+                for (int j = 1; j <= TopMid; j++) { float u = 2f * j / (TopMid + 1) - 1; ring[k++] = m.Add(x0 * u, top + crown * (1 - u * u), z); }
+                for (int j = SidePts - 1; j >= 0; j--) ring[k++] = m.Add(h[j][0], h[j][1], z);
                 rings.Add(ring);
             }
-            float bPillar = (p.RoofFrontZ + p.RoofRearZ) / 2;
             for (int s = 0; s + 1 < rings.Count; s++)
             {
                 float zm = (zs[s] + zs[s + 1]) / 2;
-                bool sideGlass = zm > p.DeckZ + 0.08f && zm < p.CowlZ - 0.06f && Math.Abs(zm - bPillar) > 0.07f;
-                bool shield = zm > p.RoofFrontZ && zm < p.CowlZ;
-                bool rearGlass = zm > p.DeckZ && zm < p.RoofRearZ;
+                bool cabin = zm > p.DeckZ && zm < p.CowlZ, bp = Math.Abs(zm - bPillar) < 0.045f, sideGlass = zm > p.DeckZ + 0.08f && zm < p.CowlZ - 0.06f && !bp;
+                bool shield = zm > p.RoofFrontZ && zm < p.CowlZ, rearGlass = zm > p.DeckZ && zm < p.RoofRearZ;
                 for (int k = 0; k < K; k++)
                 {
-                    int k2 = (k + 1) % K;
-                    ShapePart part = ShapePart.Lack;
-                    int pane = -1;
+                    int k2 = (k + 1) % K, pane = -1; ShapePart part = ShapePart.Lack;
                     if (k == SideL && sideGlass) pane = (int)(zm > bPillar ? Pane.LeftFront : Pane.LeftRear);
                     if (k == SideR && sideGlass) pane = (int)(zm > bPillar ? Pane.RightFront : Pane.RightRear);
-                    if (k >= 3 && k <= SideR - 1 && shield) pane = (int)Pane.Front;
-                    if (k >= 3 && k <= SideR - 1 && rearGlass) pane = (int)Pane.Rear;
+                    bool roof = k >= SidePts - 1 && k < SidePts + TopMid;                                // zwischen den Dachholmen; die Holme selbst bleiben Lack
+                    if (roof && shield) pane = (int)Pane.Front;
+                    if (roof && rearGlass) pane = (int)Pane.Rear;
                     if (pane >= 0) part = ShapePart.Glas;
-                    if (k == Under) part = ShapePart.Reifen;                                            // Unterboden dunkel
+                    else if (k == Under || (bp && (k == SideL || k == SideR))) part = ShapePart.Reifen;       // Unterboden und B-Säule dunkel
                     // Umlauf links unten → oben → rechts → unten; Reihenfolge so, dass die Flächen nach außen zeigen (Unity: im Uhrzeigersinn)
                     m.Quad(part, rings[s][k], rings[s + 1][k], rings[s + 1][k2], rings[s][k2]);
                     if (pane >= 0) { m.GlassPane.Add(pane); m.GlassPane.Add(pane); }
+                    else if (cabin && k != Under) m.Quad(ShapePart.Sitz, rings[s][k2], rings[s + 1][k2], rings[s + 1][k], rings[s][k]);     // Innenverkleidung
                 }
             }
             // Deckel vorn und hinten
             Cap(m, rings[0], -L / 2, false);
             Cap(m, rings[rings.Count - 1], L / 2, true);
-            // Lampen
-            float hood = p.TopAt(L / 2 - 0.25f), tail = p.TopAt(-L / 2 + 0.2f);
+            // Stoßfänger, Grill, Leuchten, Kennzeichen
+            float hood = p.TopAt(L / 2 - 0.25f), tail = p.TopAt(-L / 2 + 0.2f), wEnd = hwBase * 0.93f, bumper = Math.Min(0.24f, 0.45f * (hood - p.Sill));
+            foreach (float e in new[] { 1f, -1f })
+            {
+                float zf = e * L / 2;
+                m.Box(ShapePart.Sitz, 0, p.Sill + bumper / 2, zf + e * 0.004f, 2 * wEnd - 0.10f, bumper, 0.05f);
+                m.Box(ShapePart.Scheinwerfer, 0, p.Sill + bumper * 0.62f, zf + e * 0.032f, 0.50f, 0.105f, 0.008f);
+            }
+            m.Box(ShapePart.Sitz, 0, p.Sill + bumper + 0.5f * (hood - 0.12f - p.Sill - bumper), L / 2 - 0.012f, 0.78f, Math.Max(0.05f, 0.62f * (hood - 0.12f - p.Sill - bumper)), 0.04f);
             foreach (var sx in new[] { -1f, 1f })
             {
-                m.Box(ShapePart.Scheinwerfer, sx * (hwBase - 0.3f), hood - 0.12f, L / 2 - 0.02f, 0.32f, 0.09f, 0.05f);
-                m.Box(ShapePart.Ruecklicht, sx * (hwBase - 0.22f), tail - 0.12f, -L / 2 + 0.01f, 0.3f, 0.1f, 0.04f);
+                m.Box(ShapePart.Sitz, sx * (hwBase - 0.27f), hood - 0.165f, L / 2 - 0.03f, 0.40f, 0.135f, 0.075f);
+                m.Box(ShapePart.Scheinwerfer, sx * (hwBase - 0.27f), hood - 0.165f, L / 2 - 0.02f, 0.36f, 0.10f, 0.075f);
+                m.Box(ShapePart.Ruecklicht, sx * (hwBase - 0.20f), tail - 0.17f, -L / 2 + 0.030f, 0.27f, 0.13f, 0.075f);
+            }
+            // Fugen von Türen, Schweller, Hauben; Griffe und Spiegel
+            float doorFront = p.CowlZ - 0.10f, doorRear = p.DeckZ + 0.20f; if (p.Wheels) { doorFront = Math.Min(doorFront, p.Wheelbase / 2 - Ra - 0.03f); doorRear = Math.Max(doorRear, -p.Wheelbase / 2 + Ra * 0.55f); }
+            foreach (var sx in new[] { -1f, 1f })
+            {
+                foreach (float z in new[] { doorFront, bPillar, doorRear }) SeamUp(m, p, sx, z, 1, SidePts - 3);
+                for (float z = p.Wheels ? Math.Max(doorRear, -p.Wheelbase / 2 + Ra + 0.02f) : doorRear; z < doorFront - 1e-3f; z += 0.1f) SeamAlong(m, p, sx, z, Math.Min(z + 0.1f, doorFront), 0.075f);
+                foreach (float z in new[] { bPillar + 0.16f, doorRear + 0.18f })
+                {
+                    float t, w; var h = Side(p, z, out t, out w); m.Box(ShapePart.Metall, sx * (h[3][0] + 0.012f), h[3][1] - 0.035f, z, 0.022f, 0.022f, 0.17f);
+                }
+                float zmir = p.CowlZ - 0.34f, tm, wm; var hm = Side(p, zmir, out tm, out wm);
+                m.Box(ShapePart.Lack, sx * (hm[5][0] + 0.10f), hm[5][1] + 0.070f, zmir, 0.17f, 0.105f, 0.075f); m.Box(ShapePart.Sitz, sx * (hm[5][0] + 0.02f), hm[5][1] + 0.03f, zmir, 0.08f, 0.03f, 0.05f);
             }
             if (p.Wheels)
-                foreach (var sx in new[] { -1f, 1f })
-                    foreach (var sz in new[] { -1f, 1f })
-                    {
-                        float x = sx * (hwBase - 0.13f), z = sz * p.Wheelbase / 2, r = p.WheelRadius;
-                        m.Cylinder(ShapePart.Reifen, x - 0.11f, r, z, x + 0.11f, r, z, r, 18, rigid: true);
-                        m.Cylinder(ShapePart.Metall, x + sx * 0.112f, r, z, x + sx * 0.116f, r, z, r * 0.6f, 12, rigid: true);
-                    }
+                foreach (var sz in new[] { -1f, 1f })
+                {
+                    float z = sz * p.Wheelbase / 2, inner = hwBase - 0.30f, wy = p.WheelCenterY;
+                    m.Box(ShapePart.Reifen, 0, (p.Sill + wy + Ra) / 2, z, 2 * inner, wy + Ra - p.Sill, 2 * Ra);                                   // Radhausinnenwand
+                    foreach (var sx in new[] { -1f, 1f }) Wheel(m, sx * (hwBase - 0.135f), wy, z, sx, r, 0.11f);
+                }
             m.Freeze();
             return m;
+        }
+
+        /// <summary>Senkrechte Fuge (6 mm) auf der Flanke an der Stelle z, von Eckpunkt a bis b des Querschnitts.</summary>
+        static void SeamUp(ShapeMesh m, CarProfile p, float sx, float z, int a, int b)
+        {
+            float t, w; var h0 = Side(p, z - 0.003f, out t, out w); var h1 = Side(p, z + 0.003f, out t, out w); const float o = 0.0015f;
+            for (int j = a; j < b; j++)
+            {
+                int q0 = m.Add(sx * (h0[j][0] + o), h0[j][1], z - 0.003f), q1 = m.Add(sx * (h1[j][0] + o), h1[j][1], z + 0.003f), q2 = m.Add(sx * (h1[j + 1][0] + o), h1[j + 1][1], z + 0.003f), q3 = m.Add(sx * (h0[j + 1][0] + o), h0[j + 1][1], z - 0.003f);
+                if (sx < 0) m.Quad(ShapePart.Reifen, q0, q1, q2, q3); else m.Quad(ShapePart.Reifen, q3, q2, q1, q0);
+            }
+        }
+
+        /// <summary>Waagerechte Fuge (Türunterkante) von z0 bis z1, Höhe y über dem Schweller.</summary>
+        static void SeamAlong(ShapeMesh m, CarProfile p, float sx, float z0, float z1, float dy)
+        {
+            float t, w, y = p.Sill + dy; Func<float, float, float> X = (z, yy) => { var h = Side(p, z, out t, out w); for (int j = 1; j < 5; j++) if (yy <= h[j + 1][1]) return h[j][0] + (h[j + 1][0] - h[j][0]) * Clamp01((yy - h[j][1]) / (h[j + 1][1] - h[j][1])); return h[5][0]; };
+            const float o = 0.0015f, e = 0.003f;
+            int a = m.Add(sx * (X(z0, y - e) + o), y - e, z0), b = m.Add(sx * (X(z1, y - e) + o), y - e, z1), c = m.Add(sx * (X(z1, y + e) + o), y + e, z1), d = m.Add(sx * (X(z0, y + e) + o), y + e, z0);
+            if (sx < 0) m.Quad(ShapePart.Reifen, a, b, c, d); else m.Quad(ShapePart.Reifen, d, c, b, a);
+        }
+
+        /// <summary>Rad: Reifen mit runder Schulter, Felge mit fünf Speichen, Bremsscheibe. Achse x, Außenseite in Richtung sx; <paramref name="hb"/> = halbe Breite.</summary>
+        static void Wheel(ShapeMesh m, float x, float y, float z, float sx, float r, float hb, float fork = 0, bool rigid = true)
+        {
+            const int N = 36; float rim = 0.66f * r;
+            float[][] prof = { new[] { -hb * 0.92f, rim }, new[] { -hb, 0.80f * r }, new[] { -0.92f * hb, 0.93f * r }, new[] { -0.70f * hb, 0.992f * r }, new[] { 0, r }, new[] { 0.70f * hb, 0.992f * r }, new[] { 0.92f * hb, 0.93f * r }, new[] { hb, 0.80f * r }, new[] { hb * 0.92f, rim } };
+            Lathe(m, ShapePart.Reifen, x, y, z, sx, prof, N, rigid, fork);
+            Lathe(m, ShapePart.Metall, x, y, z, sx, new[] { new[] { hb * 0.92f, rim }, new[] { hb * 0.90f, rim * 0.93f }, new[] { hb * 0.55f, rim * 0.88f } }, N, rigid, fork);      // Felgenhorn
+            Lathe(m, ShapePart.Reifen, x, y, z, sx, new[] { new[] { hb * 0.55f, rim * 0.88f }, new[] { hb * 0.15f, rim * 0.86f }, new[] { hb * 0.10f, 0.001f } }, N, rigid, fork);   // dunkler Felgengrund
+            Lathe(m, ShapePart.Metall, x, y, z, sx, new[] { new[] { hb * 0.20f, rim * 0.62f }, new[] { hb * 0.24f, rim * 0.60f }, new[] { hb * 0.24f, rim * 0.30f } }, N, rigid, fork);   // Bremsscheibe
+            Lathe(m, ShapePart.Metall, x, y, z, sx, new[] { new[] { hb * 0.45f, rim * 0.24f }, new[] { hb * 0.74f, rim * 0.21f }, new[] { hb * 0.80f, 0.001f } }, 18, rigid, fork);   // Nabe
+            for (int i = 0; i < 5; i++)
+            {
+                double a = 2 * Math.PI * i / 5 + 0.31; float c = (float)Math.Cos(a), s = (float)Math.Sin(a), w0 = rim * 0.115f, w1 = rim * 0.085f, r0 = rim * 0.18f, r1 = rim * 0.91f, f0 = hb * 0.76f, f1 = hb * 0.84f, b = hb * 0.22f; var q = new int[8];
+                for (int j = 0; j < 8; j++) { float rr = (j & 1) == 0 ? r0 : r1, ww = ((j & 2) == 0 ? -1 : 1) * ((j & 1) == 0 ? w0 : w1), off = ((j & 1) == 0 ? f0 : f1) - ((j & 4) == 0 ? 0 : b); q[j] = m.Add(x + sx * off, y + c * rr - s * ww, z + s * rr + c * ww, rigid, fork); }
+                Action<int, int, int, int> F = (a0, b0, c0, d0) => { if (sx > 0) m.Quad(ShapePart.Metall, q[a0], q[b0], q[c0], q[d0]); else m.Quad(ShapePart.Metall, q[d0], q[c0], q[b0], q[a0]); };
+                F(0, 1, 3, 2); F(0, 4, 5, 1); F(2, 3, 7, 6);
+            }
+        }
+
+        /// <summary>Drehkörper um die x-Achse durch (x, y, z); Profil (Versatz nach außen, Radius), Flächen zeigen vom Profilanfang aus nach außen.</summary>
+        static void Lathe(ShapeMesh m, ShapePart part, float x, float y, float z, float sx, float[][] prof, int n, bool rigid, float fork)
+        {
+            var id = new int[prof.Length][];
+            for (int j = 0; j < prof.Length; j++) { id[j] = new int[n]; for (int i = 0; i < n; i++) { double a = 2 * Math.PI * i / n; id[j][i] = m.Add(x + sx * prof[j][0], y + (float)Math.Cos(a) * prof[j][1], z + (float)Math.Sin(a) * prof[j][1], rigid, fork); } }
+            for (int j = 0; j + 1 < prof.Length; j++) for (int i = 0; i < n; i++) { int k = (i + 1) % n; if (sx < 0) m.Quad(part, id[j][i], id[j + 1][i], id[j + 1][k], id[j][k]); else m.Quad(part, id[j][k], id[j + 1][k], id[j + 1][i], id[j][i]); }
         }
 
         static void Cap(ShapeMesh m, int[] ring, float z, bool front)
@@ -241,10 +321,7 @@ namespace NotfallSIM.Crash
             var m = new ShapeMesh();
             float r = p.WheelRadius, zf = p.Wheelbase / 2, zr = -p.Wheelbase / 2;
             // Räder (Vorderrad gehört zur Gabel)
-            m.Cylinder(ShapePart.Reifen, -0.07f, r, zf, 0.07f, r, zf, r, 20, forkA: 1, forkB: 1);
-            m.Cylinder(ShapePart.Metall, -0.075f, r, zf, 0.075f, r, zf, r * 0.55f, 12, forkA: 1, forkB: 1);
-            m.Cylinder(ShapePart.Reifen, -0.09f, r, zr, 0.09f, r, zr, r, 20, rigid: true);
-            m.Cylinder(ShapePart.Metall, -0.095f, r, zr, 0.095f, r, zr, r * 0.55f, 12, rigid: true);
+            foreach (float sx in new[] { -1f, 1f }) { Wheel(m, 0, r, zf, sx, r, 0.06f, 1, false); Wheel(m, 0, r, zr, sx, r, 0.085f); }
             // Gabel vom Vorderrad zum Lenkkopf (Lenkkopfwinkel ca. 25°)
             float headY = p.BarY - 0.08f, headZ = p.BarZ - 0.05f;
             foreach (var sx in new[] { -0.09f, 0.09f })

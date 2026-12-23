@@ -179,7 +179,7 @@ namespace NotfallSIM.Crash
             go.transform.localScale = size;
             go.AddComponent<CrashSurface>().countsForInjury = counts;
             var r = go.GetComponent<Renderer>();
-            if (visible) r.material = CrashPhysics.Mat(color); else r.enabled = false;
+            if (visible) { r.material = CrashPhysics.Mat(color); InteriorLook.Apply(go, name, size); } else r.enabled = false;
             return go;
         }
 
@@ -317,11 +317,22 @@ namespace NotfallSIM.Crash
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
             g.name = "Boden";
+            GlassCrumbs.GroundY = 0;
             g.transform.position = new Vector3(0, -0.25f, 0);
             g.transform.localScale = new Vector3(1000, 0.5f, 1000);   // Anfahrt bis 100 m
             g.AddComponent<CrashSurface>().kind = "ground";
             g.GetComponent<Renderer>().material = CrashPhysics.Mat(new Color(0.32f, 0.34f, 0.36f));
             _spawned.Add(g);
+        }
+
+        /// <summary>Fahrbahn unter dem Fahrzeugboden im Schlittenmodus (m): Bodenhöhe eines üblichen PKW.</summary>
+        const float RoadDrop_m = 0.27f;
+        /// <summary>Fahrbahn tiefer zeichnen; die unsichtbare Kollisionsfläche des Bodens bleibt, wo sie war.</summary>
+        void LowerRoad()
+        {
+            var g = _spawned.Find(x => x != null && x.name == "Boden"); if (g != null) g.GetComponent<Renderer>().enabled = false;
+            Visual(null, "Fahrbahn", new Vector3(0, -0.25f - RoadDrop_m, 0), new Vector3(1000, 0.5f, 1000), new Color(0.32f, 0.34f, 0.36f));
+            GlassCrumbs.GroundY = -RoadDrop_m;
         }
 
         /// <summary>Baut die Szene für die gewählten Parameter und gibt die Dauer der Simulation zurück.</summary>
@@ -365,6 +376,8 @@ namespace NotfallSIM.Crash
                     // Karosserie um den Innenraum (Front bei z = 2,1 wie bisher, linke Seite an der Fahrertür); Verformung siehe unten
                     const float sledL = 4.6f, sledW = 1.8f, sledCenterZ = 2.1f - sledL / 2, sledCenterX = -0.45f + sledW / 2;
                     var sledProfile = CabinProfile(sledL, sledW, 2.75f, 0f, hipY, 0f, d.HipToKnee + 0.2f, sledCenterZ, false, false);
+                    // Fahrzeugboden bei y = 0, Fahrbahn darunter (nur gezeichnet, Kollider unverändert): Räder und Schweller in üblicher Höhe
+                    sledProfile.Wheels = true; sledProfile.WheelY = sledProfile.WheelRadius - RoadDrop_m; LowerRoad();
                     float sledFront = 0, sledLeft = 0;
                     var sledVisual = CarModel(t, sledProfile, new Color(0.2f, 0.32f, 0.55f), new Vector3(sledCenterX, 0, sledCenterZ), 0,
                              () => new DeformState { Front = sledFront, FrontPos = 0, Left = sledLeft, LeftPos = 0.1f - sledCenterZ });
@@ -385,6 +398,7 @@ namespace NotfallSIM.Crash
                     Part(t, "Kopfstütze", new Vector3(0, headC.y, headC.z - headR - HeadRestBackset_m - 0.05f), new Vector3(0.26f, 0.2f, 0.1f),
                          new Color(0.15f, 0.15f, 0.17f), counts: false);
                     var vm = LoadVehicleModel();
+                    _beltFat = (float)Anatomy.BodyFatShape.Extra_m("Abdomen", Core.BodyComposition.Bmi(p.Mass_kg, H * 100), p.Male);
                     if (p.Belted) Belt(car.GetComponent<Rigidbody>(), H);
 
                     var rbCar = car.GetComponent<Rigidbody>();
@@ -412,7 +426,7 @@ namespace NotfallSIM.Crash
                         float softVel = v;
                         Action<float> airbag = p.Airbag ? Airbag(car, wheel, t0 + 0.015f) : null;
                         // Betonbarriere (ohne Kollider: der Puls ersetzt die Verformung); die Front knautscht sichtbar mit
-                        Visual(null, "Barriere", new Vector3(0, 0.75f, 2.1f + v * t0 + 1f), new Vector3(3.5f, 1.5f, 2f), new Color(0.55f, 0.55f, 0.52f));
+                        Visual(null, "Barriere", new Vector3(0, 0.75f - RoadDrop_m, 2.1f + v * t0 + 1f), new Vector3(3.5f, 1.5f, 2f), new Color(0.55f, 0.55f, 0.52f));
                         Drive(approach, new Vector3(0, 0, v), true);
                         drive = (time, dt) =>
                         {
@@ -457,7 +471,7 @@ namespace NotfallSIM.Crash
                         float TR = (float)TR_d, vB = 2 * dvR;
                         const float bulletLen = 4.4f;
                         float rearZ = sledCenterZ - sledL / 2;
-                        var bullet = Vehicle("Unfallgegner", new Vector3(sledCenterX, 0, rearZ - bulletLen / 2 - vB * t0));
+                        var bullet = Vehicle("Unfallgegner", new Vector3(sledCenterX, -RoadDrop_m, rearZ - bulletLen / 2 - vB * t0));
                         CarModel(bullet.transform, SedanProfile(bulletLen), new Color(0.25f, 0.45f, 0.3f), Vector3.zero, 0);
                         var rbBullet = bullet.GetComponent<Rigidbody>();
                         approach.Carry.Add((rbBullet, new Vector3(0, 0, vB)));
@@ -484,7 +498,7 @@ namespace NotfallSIM.Crash
                         const float T = 0.06f;
                         float dv = v / 2;
                         const float doorX = -0.45f, bulletLen = 4.4f;
-                        var bullet = Vehicle("Unfallgegner", new Vector3(doorX - v * t0 - bulletLen / 2, 0, 0.1f));
+                        var bullet = Vehicle("Unfallgegner", new Vector3(doorX - v * t0 - bulletLen / 2, -RoadDrop_m, 0.1f));
                         float bulletCrush = 0;
                         // Unfallgegner als PKW, fährt nach +x (Modell um 90° gedreht); seine Front knautscht um ihren Anteil
                         var bulletVisual = CarModel(bullet.transform, SedanProfile(bulletLen), new Color(0.25f, 0.45f, 0.3f), Vector3.zero, 90,
@@ -616,6 +630,7 @@ namespace NotfallSIM.Crash
             go.transform.position = car.transform.TransformPoint(wheelLocal);
             go.transform.localScale = new Vector3(0.5f, 0.5f, 0.2f);
             go.GetComponent<Renderer>().material = CrashPhysics.Mat(new Color(0.92f, 0.92f, 0.88f));
+            InteriorLook.Apply(go, go.name, go.transform.localScale);
             go.AddComponent<CrashSurface>().kind = "airbag";
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = 0.5f;
@@ -656,6 +671,16 @@ namespace NotfallSIM.Crash
             BeltJoints.Clear();
             foreach (var kv in BeltFor(Ragdoll, car)) BeltJoints[kv.Key] = kv.Value;
             Shoulder = ShoulderBelt.Create(Ragdoll, car);
+            ShowBelt(Ragdoll, car.transform, _beltFat);
+        }
+
+        float _beltFat;
+        /// <summary>Sichtbares Gurtband (nur anatomisches Ragdoll mit Haut); <paramref name="fat_m"/> = Fett über dem Bezugskörper am Rumpf.</summary>
+        static void ShowBelt(Ragdoll rd, Transform car, float fat_m)
+        {
+            Rigidbody pelvis; if (rd?.Skin == null || !rd.Segments.TryGetValue("Becken", out pelvis) || !Anatomy.AnatomyBuilder.Available) return;
+            var state = rd.Skin.GetComponent<Anatomy.SkinCutState>(); if (state == null) return;
+            BeltVisual.Add(rd.Skin, Anatomy.AnatomyBuilder.Load(), state.Scale, pelvis.transform, car, rd.Root.transform, fat_m);
         }
 
         /// <summary>Beckengurt für ein beliebiges Ragdoll (auch mehrere Insassen im Szenario); Schultergurt: ShoulderBelt.Create.</summary>

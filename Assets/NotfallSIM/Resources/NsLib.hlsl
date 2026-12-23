@@ -38,7 +38,7 @@ static const float3 NS_K_OXY = float3(1.14, 42.1, 63.7), NS_K_DEOXY = float3(7.7
 void nsBlood(float mm, float so2, float dry, out float3 R, out float3 T2)
 {
     float3 K = lerp(NS_K_DEOXY, NS_K_OXY, so2 * (1 - 0.8 * dry)); K.r += 1.5 * dry;
-    float3 S = NS_S_BLOOD * lerp(float3(1, 1, 1), float3(0.85, 0.55, 0.45), dry);      // Risse und Zellreste streuen: dunkles Braunrot statt Schwarz
+    float3 S = NS_S_BLOOD * lerp(float3(1, 1, 1), float3(2.6, 0.60, 0.50), dry);      // Risse und Zellreste streuen: dunkles Braunrot statt Schwarz
     float3 a = 1 + K / S, b = sqrt(a * a - 1), x = b * S * max(mm, 0), t = tanh(min(x, 20));
     float3 r0 = t / (a * t + b), tr = b / (a * t + b) * 2 * exp(-min(x, 40)) / (1 + exp(-2 * min(x, 40)));
     // Grenzfläche Blut–Luft (n = 1,39): innere Reflexion hält Licht in der Schicht, dicke Schichten werden dunkler

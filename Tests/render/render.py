@@ -27,8 +27,8 @@ def newer(out, srcs):
 
 def build_stage():
     S = os.path.join(REPO, 'Assets/NotfallSIM/Scripts')
-    crash = 'Biomechanics InjuryRisk OrganMechanics MuscleTone ImpactModel TrafficSim VehicleShape VehicleVisual MotorcycleSim FractureSpecs SoftBody JointStops JointRange SoftImpact MeshPick Ligaments SegmentInertia ThoraxModel CrashPhysics'.split()
-    src = [os.path.join(HERE, f) for f in ('MiniUnity.cs', 'Buehne.cs')] + sorted(glob.glob(S + '/Core/*.cs') + glob.glob(S + '/Data/*.cs') + glob.glob(S + '/Anatomy/*.cs'))
+    crash = 'Biomechanics InjuryRisk OrganMechanics MuscleTone ImpactModel TrafficSim VehicleShape VehicleVisual MotorcycleSim FractureSpecs SoftBody JointStops JointRange SoftImpact MeshPick Ligaments SegmentInertia ThoraxModel CrashPhysics InteriorLook BeltVisual'.split()
+    src = [os.path.join(HERE, f) for f in ('MiniUnity.cs', 'Buehne.cs', 'Unfall.cs')] + sorted(glob.glob(S + '/Core/*.cs') + glob.glob(S + '/Data/*.cs') + glob.glob(S + '/Anatomy/*.cs'))
     src += [S + '/' + f for f in ('Engines/MockPhysiologyEngine.cs', 'Simulation/SimulationManager.cs', 'Simulation/SessionSetup.cs', 'Interaction/BodyRegion.cs', 'Rooms/TraumaRoom.cs', 'Rooms/Stretcher.cs')]
     src += sorted(f for f in glob.glob(S + '/Rooms/*.cs') if os.path.basename(f) not in ('TraumaRoomSetup.cs', 'TraumaRoom.cs', 'Stretcher.cs'))
     src += [f'{S}/Crash/{c}.cs' for c in crash if os.path.exists(f'{S}/Crash/{c}.cs')]
@@ -377,7 +377,7 @@ def render(scene_dir, out, eye, target, fov, w, h, ss=2, probe=True, post=True, 
     cube = R.blackcube
     if probe:
         N = 256; cdir = [((1, 0, 0), (0, 1, 0)), ((-1, 0, 0), (0, 1, 0)), ((0, 1, 0), (0, 0, -1)), ((0, -1, 0), (0, 0, 1)), ((0, 0, 1), (0, 1, 0)), ((0, 0, -1), (0, 1, 0))]
-        raw = R.new_image(N, N, 6, 1, 'rgba16f', 'sct'); cd = R.new_image(N, N, 1, 1, 'd32', 'sd'); cube = R.new_image(N, N, 6, 7, 'rgba16f', 'sct'); room = [d for d in opaque if 'Lit' in d['sh'].name and d['r']['name'] not in ('Haut',)]
+        raw = R.new_image(N, N, 6, 1, 'rgba16f', 'sct'); cd = R.new_image(N, N, 1, 1, 'd32', 'sd'); cube = R.new_image(N, N, 6, 7, 'rgba16f', 'sct'); room = [d for d in opaque if 'Lit' in d['sh'].name and d['r']['name'] not in ('Haut',)]; sky = [d for d in room if d['r']['name'] == 'Himmel']; room = sky + [d for d in room if d['r']['name'] in ('Fahrbahn', 'Barriere')] if sky else room
         for f, (fd, up) in enumerate(cdir):
             pp = np.array([0, 1.2, 0]); v = look(pp, fd, up); p = persp(90, 1, 0.05, far)
             R.cmd.append(f'begin {raw} 0 {f} {cd} 0 {N} {N} clear 0.12 0.14 0.16 1 clear 0')

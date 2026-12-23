@@ -7,6 +7,9 @@ Shader "NotfallSIM/Hair"
         _HairColor ("Haar", Color) = (0.17, 0.12, 0.085, 1)
         _Strands ("Haarbüschel je Meter", Float) = 1150
         _Wet ("Nass (Schweiß)", Range(0, 1)) = 0
+        _BloodA ("Blutverklebt: Ort, Radius", Vector) = (0, 0, 0, 0)
+        _BloodB ("Blutverklebt: Ort, Radius", Vector) = (0, 0, 0, 0)
+        _BloodDry ("Blut angetrocknet", Range(0, 1)) = 0.4
     }
     SubShader
     {
@@ -14,7 +17,7 @@ Shader "NotfallSIM/Hair"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            half4 _HairColor; float _Strands; half _Wet;
+            half4 _HairColor; float4 _BloodA, _BloodB; float _Strands; half _Wet, _BloodDry;
         CBUFFER_END
         ENDHLSL
         Pass
@@ -38,7 +41,7 @@ Shader "NotfallSIM/Hair"
                 return o;
             }
             // Zwei verschobene Glanzstreifen quer zum Haar (Kajiya-Kay/Marschner: heller an der Oberfläche, farbig durch das Haar)
-            float3 HairLight(Light l, float3 t, float3 n, float3 v, float3 col, float sh)
+            float3 HairLight(Light l, float3 t, float3 n, float3 v, float3 col, float sh, float _Wet)
             {
                 float3 h = normalize(l.direction + v); float s1 = dot(normalize(t + n * 0.10), h), s2 = dot(normalize(t - n * 0.16), h);
                 float tl = dot(t, l.direction), dif = lerp(sqrt(saturate(1 - tl * tl)), saturate(dot(n, l.direction) * 0.75 + 0.25), 0.7);
@@ -50,6 +53,10 @@ Shader "NotfallSIM/Hair"
                 float id = nsHairClip(i.uv0, i.uv1); float3 n = normalize(i.normalWS), v = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float3 t = normalize(i.tanWS + (nsHash(int3(floor(i.uv0 * _Strands * 0.33))) - 0.5) * 0.35);
                 float3 col = _HairColor.rgb * (0.55 + 0.9 * id); float deep = lerp(0.22, 1, smoothstep(0.0, 0.85, i.uv1.x));          // zwischen den Haaren dunkel
+                // Blut verklebt das Haar zu glänzenden Strähnen
+                float wet = _Wet, bl = 0; if (_BloodA.w > 0) bl = 1 - distance(i.uv0, _BloodA.xyz) / _BloodA.w; if (_BloodB.w > 0) bl = max(bl, 1 - distance(i.uv0, _BloodB.xyz) / _BloodB.w);
+                bl = smoothstep(0.0, 0.28, bl + (nsFbm(i.uv0 * 110) - 0.5) * 0.7);
+                if (bl > 0.001) { float3 R, T2; nsBlood(0.10 + 0.25 * nsNoise(i.uv0 * 300), 0.6, _BloodDry, R, T2); col = lerp(col, R * (0.8 + 0.5 * id) + col * T2, bl); wet = max(wet, bl * (1 - 0.7 * _BloodDry)); }
                 float2 uv = GetNormalizedScreenSpaceUV(i.positionCS);
                 #if defined(_SCREEN_SPACE_OCCLUSION)
                     float ao = GetScreenSpaceAmbientOcclusion(uv).indirectAmbientOcclusion;
@@ -57,12 +64,12 @@ Shader "NotfallSIM/Hair"
                     float ao = 1;
                 #endif
                 float3 c = col * SampleSH(n) * deep * ao;
-                c += HairLight(GetMainLight(TransformWorldToShadowCoord(i.positionWS), i.positionWS, half4(1, 1, 1, 1)), t, n, v, col, deep);
+                c += HairLight(GetMainLight(TransformWorldToShadowCoord(i.positionWS), i.positionWS, half4(1, 1, 1, 1)), t, n, v, col, deep, wet);
                 #if defined(_ADDITIONAL_LIGHTS)
                 InputData inputData = (InputData)0; inputData.positionWS = i.positionWS; inputData.normalWS = n; inputData.normalizedScreenSpaceUV = uv;
                 uint nsCount = GetAdditionalLightsCount();
                 LIGHT_LOOP_BEGIN(nsCount)
-                    c += HairLight(GetAdditionalLight(lightIndex, i.positionWS, half4(1, 1, 1, 1)), t, n, v, col, deep);
+                    c += HairLight(GetAdditionalLight(lightIndex, i.positionWS, half4(1, 1, 1, 1)), t, n, v, col, deep, wet);
                 LIGHT_LOOP_END
                 #endif
                 return half4(c, 1);

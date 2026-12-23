@@ -247,7 +247,11 @@ namespace NotfallSIM.Crash
                     Label = $"{b.Label}: {SeatLabel(o.seat)}", VehicleId = b.Id, Seat = o.seat, Belted = o.belted, Rd = rd, Vehicle = index,
                     SeatX = sx, SeatZ = sz, DoorZ = front ? zFront + 0.1f : zRear
                 };
-                if (o.belted) { h.Belts = BeltFor(rd, vr.Root); h.Shoulder = ShoulderBelt.Create(rd, vr.Root); }
+                if (o.belted)
+                {
+                    h.Belts = BeltFor(rd, vr.Root); h.Shoulder = ShoulderBelt.Create(rd, vr.Root);
+                    ShowBelt(rd, vr.Root.transform, (float)Anatomy.BodyFatShape.Extra_m("Abdomen", Core.BodyComposition.Bmi(p.Mass_kg, H * 100), p.Male));
+                }
                 Hold(h, pos, rot);
                 Humans.Add(h);
 
@@ -347,6 +351,7 @@ namespace NotfallSIM.Crash
             go.transform.SetPositionAndRotation(carRb.transform.TransformPoint(local), carRb.transform.rotation);
             go.transform.localScale = size;
             go.GetComponent<Renderer>().material = CrashPhysics.Mat(new Color(0.92f, 0.92f, 0.88f));
+            InteriorLook.Apply(go, go.name, go.transform.localScale);
             go.AddComponent<CrashSurface>().kind = "airbag";
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = 0.5f;

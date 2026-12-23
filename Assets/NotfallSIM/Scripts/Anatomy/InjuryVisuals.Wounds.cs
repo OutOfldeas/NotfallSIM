@@ -135,6 +135,10 @@ namespace NotfallSIM.Anatomy
             go.AddComponent<MeshRenderer>().sharedMaterial = AnatomyBuilder.TissueMaterial();
         }
 
+        /// <summary>Offene Kopfwunden: Ort (Ruhelage) und Radius, in dem Blut das Haar verklebt.</summary>
+        public List<Vector4> HeadWounds() => _opened.Values.Where(w => w.Def.segments != null && w.Def.segments.Contains("Kopf"))
+            .Select(w => new Vector4(w.Patch.HitPoint[0], w.Patch.HitPoint[1], w.Patch.HitPoint[2], (float)(0.5 * w.Cut.Length_m) + 0.022f / _rig.Scale)).ToList();
+
         /// <summary>Blutspiegel in der Wunde (Platzwunden stehen halb voll, ein Stich fast randvoll).</summary>
         void FinishWound(Wound w, Mesh skinMesh)
         {

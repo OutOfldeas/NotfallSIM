@@ -107,7 +107,7 @@ class ShaderFile:
             nm = re.search(r'Name\s+"([^"]*)"', head); p.name = nm.group(1) if nm else ''
             p.tags = self._tags(head)
             for k in ('Blend', 'BlendOp', 'ZWrite', 'ZTest', 'Cull', 'ColorMask', 'Offset', 'ZClip'):
-                km = re.search(r'(?m)^\s*(?:.*?\s)?' + k + r'\s+([^\n{}"]+?)\s*(?=$|\bZWrite|\bCull|\bZTest|\bBlend|\bColorMask|\bOffset)', head)
+                km = re.search(r'(?m)^\s*(?:.*?\s)?' + k + r'(?:\s+|(?=\[))([^\n{}"]+?)\s*(?=$|\bZWrite|\bCull|\bZTest|\bBlend|\bColorMask|\bOffset)', head)
                 if km: p.state[k] = km.group(1).strip()
             i = pe
             self.passes.append(p)

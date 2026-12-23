@@ -46,6 +46,7 @@ einer Studie oder Messung belegt ist. Gesucht wurde nach den Kennzeichnungen „
 | Bänder schematisch: gerade Röhren, Ansatzpunkte aus Knochenextrempunkten | `add_ligaments.py`; CFL 1,7 statt 2–3 cm, Außenband am längsten in Beugung (anatomisch in Streckung) | mittel |
 | Überschneidungen aufgelöst: die weichere Struktur weicht aus (Reihenfolge der Festigkeit festgelegt) | `collide.py`; anatomisch begründet (Impressionen), Reihenfolge selbst gesetzt | gering |
 | Haut neu gebaut (A-Pose, Glättung, Gewichtszonen um die Gelenke, z. B. Hand −1…+2,5 cm, Fuß −1,5…+2 cm, Hals) | `apose_skin.py`, `add_hands_feet.py`, `add_neck.py`; technisch, Ruhehaltung im Median 1,7 mm von der Rohhaut | Darstellung |
+| Achsel: Haut in 40° Abspreizung als gespannte Membran über den Muskeln gelöst, Armanteil der Gewichte harmonisch gemischt | `limb_skin.py`; technisch, Form nicht gemessen. Kollider, Massen und Trägheit unverändert | Darstellung |
 | Organe starr am Segment — keine Organbewegung im Körper (z. B. Leber gegen Zwerchfell) | `AnatomyPatient`, Ragdoll | mittel (Dezelerationsverletzungen fehlen) |
 | Atmung als Blendshape (Brustwand 9 mm) | `build_anatomy.py` | Darstellung |
 
@@ -141,6 +142,18 @@ Fast alles hier ist **Darstellung** bzw. Wundgeometrie; die Reißschwellen selbs
 - Blutung aus durchtrenntem Gefäß ≈ Ruhedurchfluss (Durchflüsse belegt, die Gleichsetzung angenommen); Jugularis je Seite die Hälfte
 - Schürfung ab 1 m/s Gleiten; Frakturfehlstellung (Winkel, Verkürzung, 0,5 s Entwicklung); Galeaschwellung; Blut: Kontaktwinkel, Trocknung 15 min, Fließgrenze 5°; Marmorierung/Zyanose-Schwellen; Hämatom-Anstieg Halbwert 45 min
 - Wundort-Linien: Axillarlinien 62°/90°/118°, Bauchwand 12 cm vor dem Wirbelkörper
+
+**Darstellung vom 23.12.2026** — belegt sind die optischen Kennwerte des Bluts (Prahl, Bosschaart 2014, Saiko 2025), die Fleckgröße von Tropfen (Laan 2014) und der Trend der Zacken (Hulse-Smith 2005). Gesetzt sind:
+
+- Wundrand: gezackt bis 2,6 mm (offene Fraktur 3,4 mm); 3–9 Gewebebrücken; Klaffen 0,55–0,60 des Schnittwerts; gezeigte Stichtiefe 4,5 cm; Hautwunde der offenen Fraktur 2,6 cm breit; Blutspiegel 10 % (Platzwunde), 58 % (Fraktur), 62 % (Stich) der Tiefe
+- Beule am Kopf höchstens 12 mm hoch, Rest breiter
+- Stumpf: Muskeln −9…+4 mm um die Schnittebene, Knochen ragt 16/9 mm vor (Tibia/Fibula), Kortikalis 4,8/2,6 mm, Gefäß- und Nervenstümpfe 11/16 mm. Querschnitt, Muskeln und Gefäße selbst stammen aus dem Anatomiemodell
+- Spritzer: Tropfenradius 0,6–2,2 mm, Geschwindigkeit 45–100 % des Bernoulli-Werts, Streuung ±6°, Faktor der Zackenzahl 0,55, keine Zacken unter We 120; Gerinnung 2–10 min; Sättigung der Lache 0,72 (arteriell), 0,5 (venös); Rinnsal 2,5–7 mm breit und höchstens 0,7 mm hoch (≈ 40° Kontaktwinkel); eingetrocknetes Blut streut stärker im Roten (Faktoren gesetzt)
+- OP-Zugang: gezeigte Höhle 7 cm (Bauch) und 9 cm (Brust), Brustkorb 3 cm je Seite gespreizt, Herz in der Systole 6 % kleiner
+- Augen: Pupille 3,2 mm, einseitig 6,8, stecknadelkopfgroß 1,9, Kreislaufstillstand 6,5 mm (innerhalb 60 s); Lidspalte nach GCS; Iris 11,7 mm; Haar 8–21 mm
+- Beckengurt 14 cm hoch auf Trochanterhöhe, Tourniquet 38 mm, Verband blutet im Umkreis von 26 mm durch
+- Farben von Fett, Faszie, Muskel, Knochen und Organen, Hautglanz, Lichtstärken: nach Augenmaß
+- Fahrzeug: Form von Radläufen, Felgen, Fugen, Lampen; Bodenhöhe 27 cm; Befestigungspunkte des gezeichneten Gurts (Umlenker 64 cm über, 30 cm hinter der Hüfte)
 
 ## H. Allgemein (außerhalb der Anatomie, kurz)
 

@@ -90,6 +90,20 @@ namespace NotfallSIM.Anatomy
             var shift = -dir * spec.Shortening_m + new Vector3(-side, 0, 0) * spec.ShiftMedial_m + new Vector3(0, 0, -1) * spec.ShiftPosterior_m;
             frag.localRotation = rot;
             frag.localPosition = pivotLocal + shift * m;
+
+            // Starre Weichteile des Segments (Gefäße, Nerven): distal der Bruchstelle mit dem Fragment, gleicher Übergang wie Haut und Muskeln
+            foreach (var p in rig.Parts)
+            {
+                if (p.Filter == null || p.Filter.sharedMesh == null || p.Info.layer == "bone" || p.Info.segment != si) continue;
+                var src = p.Filter.sharedMesh; var v = src.vertices; var at = p.Filter.transform.localPosition - pivotLocal; bool any = false;
+                for (int i = 0; i < v.Length; i++)
+                {
+                    Vector3 q = v[i] + at; float w = FractureSpecs.DistalShare(Vector3.Dot(q, dir) * rig.Scale); if (w <= 0) continue;
+                    v[i] += (rot * q + shift * m - q) * w; any = true;
+                }
+                if (!any) continue;
+                var bent = new Mesh { name = src.name, indexFormat = src.indexFormat }; bent.vertices = v; bent.triangles = src.triangles; bent.RecalculateNormals(); bent.RecalculateBounds(); p.Filter.sharedMesh = bent;
+            }
         }
 
         /// <summary>Gewichte des Segments distal der Bruchstelle (weicher Übergang ±3 cm) auf einen neuen Knochen.</summary>

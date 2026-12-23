@@ -164,6 +164,10 @@ Prüfen ohne Unity:
   festeren aus); das Aufbereiten dauert dadurch rund 20–40 Minuten (mit `embreex` deutlich schneller)
 - `python3 tools/anatomy/pose_check.py <body.bin> <Ordner>` — Ragdoll-Haltungen der Sandbox als GLB
 - `Tests/run_tests.sh` prüft zusätzlich Umlaufrichtung der Dreiecke, Hautgewichte, Atmungsrichtung und Bezeichnungen
+- `python3 Tests/render/render.py still=1 aus=bild.png …` — Bild von Schockraum und Patient aus dem echten Projektcode und den echten
+  Shadern (Vulkan auf der CPU); `unfall=1` zeigt Fahrzeug und Insassen. Angaben stehen im Kopf des Skripts
+- `python3 Tests/shader_check.py` — übersetzt alle Projekt-Shader mit der URP-Bibliothek
+- Reihenfolge der Hautwerkzeuge: `apose_skin.py` → `add_neck.py` → `add_hands_feet.py` → `add_ligaments.py` → `detail_skin.py` → `limb_skin.py`
 
 **Lizenz der Anatomiedaten:** BodyParts3D, © The Database Center for Life Science, lizenziert unter
 [CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.de). `body.bin` ist eine Bearbeitung

@@ -41,6 +41,14 @@ namespace NotfallSIM.Anatomy
             return i != null ? i.Kind : TissueKind.Septum;
         }
 
+        /// <summary>Säule zwischen zwei gemessenen: Schichten der näheren, Dicke von Haut und Fett sowie Knochentiefe gemittelt.</summary>
+        public static TissueColumn Between(TissueColumn a, TissueColumn b, double w)
+        {
+            var n = w < 0.5 ? a : b; double sub = a.Subcutis_m * (1 - w) + b.Subcutis_m * w, shift = sub - n.Subcutis_m; var r = new TissueColumn { Subcutis_m = sub, BoneAt_m = double.IsInfinity(a.BoneAt_m) || double.IsInfinity(b.BoneAt_m) ? n.BoneAt_m : a.BoneAt_m * (1 - w) + b.BoneAt_m * w };
+            foreach (var i in n.Intervals) r.Intervals.Add(new TissueInterval { From_m = i.From_m + shift, To_m = i.To_m + shift, Kind = i.Kind, Name = i.Name, Label = i.Label, Color = i.Color, Fiber = i.Fiber, FiberLength_m = i.FiberLength_m });
+            return r;
+        }
+
         static readonly string[] Layers = { "muscle", "bone", "organ" };
         static readonly Dictionary<AnatomyMeshData, (float[] min, float[] max, float[] axis, double len)> Cache = new Dictionary<AnatomyMeshData, (float[], float[], float[], double)>();
 

@@ -27,7 +27,7 @@ namespace NotfallSIM.Anatomy
         static readonly Color SkinTone = new Color(0.86f, 0.67f, 0.55f), Pale = new Color(0.86f, 0.80f, 0.76f), Cyanotic = new Color(0.60f, 0.64f, 0.78f);
 
         AnatomyRig _rig;
-        Material _skin, _shorts, _xray, _highlight;
+        Material _skin, _shorts, _xray, _highlight; Material[] _skinMats;
         readonly Dictionary<string, Material> _layerMats = new Dictionary<string, Material>();
         readonly Dictionary<string, bool> _layerOn = new Dictionary<string, bool> { { "bone", true }, { "organ", true }, { "vessel", true }, { "nerve", true }, { "muscle", false }, { "ligament", true } }; // Muskeln verdecken sonst die Organe
         readonly HashSet<AnatomyPart> _injured = new HashSet<AnatomyPart>();
@@ -89,6 +89,7 @@ namespace NotfallSIM.Anatomy
             _visuals.Init(sim, _rig, mattressTop, () => _xrayOn);
 
             _dress = PatientDress.Add(_rig.Skin, _rig.Data, _rig.Data.Meshes[0], 1f);   // nach den Schwellungen (Haar folgt der Kopfschwarte)
+            if (_visuals != null) _dress.HairBlood(_visuals.HeadWounds(), 0.45f);
             if (sim != null && sim.Scenario?.injuries != null)
                 foreach (var si in sim.Scenario.injuries)
                     if (si.injuryId.Contains("haematom") || si.injuryId.StartsWith("sdh")) _lesionSide = si.injuryId.Contains("links") ? -1 : 1;
@@ -361,7 +362,13 @@ namespace NotfallSIM.Anatomy
         {
             if (_rig == null) return;
             _xrayOn = !_xrayOn;
-            _rig.Skin.sharedMaterials = _xrayOn ? new[] { _xray, _xray } : new[] { _skin, _shorts };
+            // Werkstoffe merken statt neu zusammenzustellen: Wundwände (Teilnetz 2) und verdeckte Hose gingen sonst nach dem Röntgenblick verloren
+            if (_xrayOn) { _skinMats = _rig.Skin.sharedMaterials; _rig.Skin.sharedMaterials = new[] { _xray, _xray }; }
+            else
+            {
+                var ms = (_skinMats ?? new[] { _skin, _shorts }).ToList(); if (_rig.Skin.sharedMesh.subMeshCount > 2 && ms.Count < 3) ms.Add(AnatomyBuilder.WoundWallMaterial());
+                _rig.Skin.sharedMaterials = ms.ToArray();
+            }
             _rig.Skin.shadowCastingMode = _xrayOn ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
             if (_dress != null) foreach (var r in _dress.Renderers()) if (r != null) r.enabled = !_xrayOn;
             if (_cavity != null) _cavity.SetVisible(!_xrayOn);
