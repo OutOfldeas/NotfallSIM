@@ -99,13 +99,16 @@ namespace NotfallSIM.Crash
                 var rb = s.GetComponent<Rigidbody>();
                 // Unterhautfett je Region nach BMI und Geschlecht: in Reihe im Kontakt, verlängert den Stichkanal
                 double fat = ImpactModel.FatThickness_m(model, s.Region, bmi, p.Male), extra = ImpactModel.FatExtra_m(model, s.Region, bmi, p.Male);
-                foreach (var c in s.GetComponentsInChildren<Collider>())
+                foreach (var c in s.Colliders)
                 {
-                    if (c.attachedRigidbody != rb || c.isTrigger) continue;
+                    if (c.isTrigger) continue;
                     c.contactOffset = 0.02f;   // Kontakte früh melden
                     SoftContact.RegisterBody(c, region, s, fat, extra);
                 }
             }
+            foreach (var rd in AllRagdolls())
+            foreach (var sh in rd.Shafts)
+                SoftContact.RegisterTwins(sh.Near.GetComponentInChildren<Collider>(), sh.Far.GetComponentInChildren<Collider>());
             // Der Oberarm liegt am Brustkorb an (Tür, Boden drücken ihn gegen die Rippen)
             foreach (var rd in AllRagdolls())
             foreach (var j in new[] { rd.ShoulderJointRight, rd.ShoulderJointLeft })
@@ -236,7 +239,7 @@ namespace NotfallSIM.Crash
             SoftContact.Enabled = true;
             SoftContact.WatchAll(_spawned.Where(g => g != null).SelectMany(g => g.GetComponentsInChildren<Collider>(true)));
             Ragdoll.LimitSpin(Ragdoll.MaxSpin_rad_s);
-            Ragdoll.Passive?.BeginCrash(true);
+            Ragdoll.Passive?.BeginCrash(true, () => _simTime);
             foreach (var s in Ragdoll.Sensors) s.StartRecording(crashStep_s);
             var bodies = _trackedBodies.Where(rb => rb != null && !rb.isKinematic).ToList();
             var watch = new System.Diagnostics.Stopwatch();
@@ -335,6 +338,7 @@ namespace NotfallSIM.Crash
                 }
             }
             Running = false;
+            ShowBrokenShafts(Ragdoll);
             SlowMotionWindow_s = 0.5f;   // nur der Treffer in Zeitlupe, das Liegenbleiben in Echtzeit
             progress?.Invoke(1f);        // „Wiedergabe läuft“ statt hängender 100 %
             yield return Replay(slowMotion);
@@ -348,9 +352,11 @@ namespace NotfallSIM.Crash
             foreach (var s in Ragdoll.Sensors)
             {
                 var rb = s.GetComponent<Rigidbody>();
-                var colliders = s.GetComponentsInChildren<Collider>().Where(c => c.attachedRigidbody == rb).ToList();
+                var colliders = s.Colliders.ToList();
                 float indent = colliders.Count > 0 ? colliders.Max(c => SoftContact.MaxIndentation(c)) : 0;
-                float length = colliders.Count > 0 ? colliders.Max(SegmentLength) : 0.3f;
+                float length = s.Length_m > 0 ? s.Length_m : colliders.Count > 0 ? colliders.Max(SegmentLength) : 0.3f;
+                var shaft = Ragdoll.Shaft(s.name);
+                double hardest = s.Contacts.Count > 0 ? s.Contacts.Values.Max(c => c.PeakForce_N) : 0;   // Bruch nur beim stärksten Kontakt zählen
                 var region = ImpactModel.Region(Impact, s.Region);
                 string seg = s.ModelSegment ?? s.name;
                 foreach (var kv in s.Contacts)
@@ -376,7 +382,9 @@ namespace NotfallSIM.Crash
                     record.Blunt.Add(new BluntContact
                     {
                         Region = s.Region, Segment = seg, PeakForce_N = c.PeakForce_N, Area_cm2 = area,
-                        MaxIndentation_m = indent, SegmentLength_m = length, Side = side, Surface = kv.Key
+                        MaxIndentation_m = indent, SegmentLength_m = length, Side = side, Surface = kv.Key,
+                        Moment_Nm = shaft == null ? -1 : c.PeakForce_N >= hardest ? shaft.Load.Peak_Nm : 0, Tolerance_Nm = shaft != null ? shaft.Load.Tolerance_Nm : 0,
+                        Broken = shaft != null && shaft.Broken && c.PeakForce_N >= hardest
                     });
                 }
             }

@@ -305,13 +305,15 @@ namespace NotfallSIM.Crash
         Rigidbody Segment(Collider c)
         {
             var rb = c != null ? c.attachedRigidbody : null;
-            return rb != null && _rig.Ragdoll.Segments.ContainsValue(rb) ? rb : null;
+            return _rig.Ragdoll.Owner(rb);
         }
 
         void Grab(AimHit hit, Ray ray)
         {
             var seg = hit.Segment;
             if (seg == null) return;
+            var shaft = _rig.Ragdoll.Shaft(seg.name);   // hinter der Bruchstelle am distalen Teil anfassen
+            if (shaft != null && Vector3.Dot(shaft.Far.transform.InverseTransformPoint(hit.Point), shaft.Dir) > shaft.Pivot_m) seg = shaft.Far;
             var handGo = new GameObject("Hand");
             handGo.transform.position = hit.Point;
             _hand = handGo.AddComponent<Rigidbody>();
@@ -327,7 +329,7 @@ namespace NotfallSIM.Crash
             _grabDepth = Vector3.Dot(hit.Point - ray.origin, ray.direction);
             _handTarget = hit.Point;
             _handVel = Vector3.zero;
-            foreach (var rb in _rig.Ragdoll.Segments.Values) rb.WakeUp();
+            foreach (var rb in _rig.Ragdoll.Bodies) rb.WakeUp();
         }
 
         void FixedUpdate()
@@ -363,6 +365,8 @@ namespace NotfallSIM.Crash
 
         string SegmentName(Rigidbody rb)
         {
+            var own = rb != null && _rig.Ragdoll != null ? _rig.Ragdoll.Owner(rb) : null;
+            if (own != null) rb = own;
             var s = rb != null ? rb.GetComponent<CrashSensor>() : null;
             return s != null ? (s.ModelSegment ?? s.Region) : rb != null ? rb.name : "?";
         }

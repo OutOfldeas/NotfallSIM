@@ -59,10 +59,10 @@ namespace NotfallSIM.Crash
                 var body = SoftContact.Body(r.BodyCollider);
                 var obj = SoftContact.Object(r.ObjectCollider);
                 if (body == null || obj == null || body.Collider == null || obj.Collider == null) continue;
-                if (_active.Exists(a => a.Obj == obj && (a.Body == body || SameSegment(a.Body, body)))) continue;
+                if (_active.Exists(a => a.Obj == obj && (a.Body == body || SameSegment(a.Body, body) && a.Body.Sensor != body.Sensor))) continue;
                 // Klinge steckt schon im Nachbarsegment (Bauch neben Brustkorb): derselbe Stichkanal. Das Anatomiemodell verfolgt die Bahn
                 // über die Segmentgrenze; als zweiter Kanal gezählt gab ein Bauchstich zusätzlich alle Thoraxverletzungen
-                var through = _active.Find(a => a.Obj == obj && Jointed(a.Body, body));
+                var through = _active.Find(a => a.Obj == obj && (a.Body.Sensor != null && a.Body.Sensor == body.Sensor || Jointed(a.Body, body)));   // auch der andere Teil desselben Knochens
                 if (through != null)
                 {
                     if (through.Also.Contains(body)) continue;

@@ -315,7 +315,7 @@ namespace NotfallSIM.Crash
                 var rd = RagdollBuilder.Build(pos + rot * new Vector3(0, sy, sz), rot, RagdollPose.Straddling, H, p.Mass_kg, p.Male, invertKneeFlexion, headScale: 1.25f);
                 foreach (var kv in rd.Segments)
                     if (kv.Key.StartsWith("Oberschenkel") || kv.Key.StartsWith("Unterschenkel") || kv.Key.StartsWith("Fuß"))
-                        foreach (var c in kv.Value.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(tank, c);
+                        foreach (var c in rd.CollidersOf(kv.Key)) Physics.IgnoreCollision(tank, c);
                 if (!pillion && first)
                 {
                     Vector3 hr = tr.InverseTransformPoint(rd.HandTipRight), hl = tr.InverseTransformPoint(rd.HandTipLeft);
@@ -509,7 +509,7 @@ namespace NotfallSIM.Crash
             AirbagSparesSternum();
             if (soft) RegisterSoftVehicleParts();
             SoftContact.Enabled = soft;
-            foreach (var rd in AllRagdolls()) rd.Passive?.BeginCrash(true);
+            foreach (var rd in AllRagdolls()) rd.Passive?.BeginCrash(true, () => CrashStart + _simTime);
             var tone = LoadMuscleTone();
             foreach (var h in Humans) h.Muscles = tone != null ? new MuscleToneDriver(h.Rd, tone, p.Occupant, p.Male) : null;
             var watch = new System.Diagnostics.Stopwatch();

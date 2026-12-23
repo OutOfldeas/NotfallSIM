@@ -305,7 +305,7 @@ namespace NotfallSIM.EditorTools
             var rd = Crash.RagdollBuilder.Build(new Vector3(0, 1, 0), Quaternion.identity, Crash.RagdollPose.Standing, 1.80f, 78f, true);
             SceneManager.MoveGameObjectToScene(rd.Root, scene);
             Rigidbody th = rd.Thorax, neck = rd.Segments["Hals"], head = rd.Head;
-            foreach (var rb in rd.Segments.Values) { rb.detectCollisions = false; if (rb != neck && rb != head) rb.isKinematic = true; if (rb != neck && rb != head && rb != th) rb.gameObject.SetActive(false); }
+            foreach (var rb in rd.Bodies.ToList()) { rb.detectCollisions = false; if (rb != neck && rb != head) rb.isKinematic = true; if (rb != neck && rb != head && rb != th) rb.gameObject.SetActive(false); }
             // Pendel in Richtung der Halsachse (C7/T1 → Kondylen), wie der Prüfhals eingespannt ist
             var c7 = rd.LowerNeckJoint.transform.TransformPoint(rd.LowerNeckJoint.anchor); var up = (rd.NeckJoint.transform.TransformPoint(rd.NeckJoint.anchor) - c7).normalized;
             var pivot = c7 - up * R;
@@ -463,7 +463,7 @@ namespace NotfallSIM.EditorTools
             if (_pairStep++ == 0)
             {
                 var rig = Object.FindAnyObjectByType<Crash.CrashRig>(); var rd = rig.Humans.Count > 0 ? rig.Humans[0].Rd : rig.Ragdoll;
-                foreach (var c in rd.Segments[_pairOf].GetComponentsInChildren<Collider>()) { _pairIds.Add(c.GetEntityId()); Say($"  Kollider {c.GetType().Name} {c.name} an {_pairOf}: {c.bounds.size}"); }
+                foreach (var c in rd.CollidersOf(_pairOf)) { _pairIds.Add(c.GetEntityId()); Say($"  Kollider {c.GetType().Name} {c.name} an {_pairOf}: {c.bounds.size}"); }
                 Physics.ContactModifyEvent -= PairSee; Physics.ContactModifyEvent += PairSee; Physics.ContactModifyEventCCD -= PairSeeCcd; Physics.ContactModifyEventCCD += PairSeeCcd;
             }
         }

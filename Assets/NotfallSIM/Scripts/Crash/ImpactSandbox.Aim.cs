@@ -114,7 +114,7 @@ namespace NotfallSIM.Crash
             foreach (var rb in _rig.Ragdoll.Segments.Values)
             {
                 if (rb == null) continue;
-                if (!_segColliders.TryGetValue(rb, out var cols)) _segColliders[rb] = cols = rb.GetComponentsInChildren<Collider>().Where(c => c.attachedRigidbody == rb).ToArray();
+                if (!_segColliders.TryGetValue(rb, out var cols)) _segColliders[rb] = cols = _rig.Ragdoll.CollidersOf(rb.name).Where(c => _rig.Ragdoll.Owner(c.attachedRigidbody) == rb).ToArray();
                 foreach (var c in cols)
                 {
                     if (c == null || !c.enabled) continue;

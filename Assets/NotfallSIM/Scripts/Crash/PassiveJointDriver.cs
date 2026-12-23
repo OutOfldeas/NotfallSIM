@@ -26,6 +26,8 @@ namespace NotfallSIM.Crash
         }
 
         readonly List<J> _joints = new List<J>();
+        readonly Ragdoll _rd;
+        System.Func<float> _clock;
         readonly PassiveJointModel _model;
         readonly JointAngles[] _angles, _moments, _restMoments;
 
@@ -39,6 +41,7 @@ namespace NotfallSIM.Crash
 
         PassiveJointDriver(Ragdoll rd, JointRangeFile f)
         {
+            _rd = rd;
             var names = new List<string>();
             foreach (var kv in rd.Segments)
             {
@@ -77,8 +80,12 @@ namespace NotfallSIM.Crash
         /// über den Anschlag dorthin; Unity zieht ihn danach zur anderen Grenze, der Arm dreht sich einmal herum (gemessen: „155° überdehnt“). Im
         /// Unfall bremst deshalb dieser Treiber mit durchgehendem Winkel, sonst (große Schritte beim Ziehen) wieder Unity.
         /// </summary>
-        public void BeginCrash(bool on)
+        /// <param name="clock">Zeit der Rechnung (s, wie bei der Wiedergabe) für den Zeitpunkt der Brüche.</param>
+        public void BeginCrash(bool on, System.Func<float> clock = null)
         {
+            _clock = on ? clock : null;
+            foreach (var c in _rd.Columns) c.Begin(on);
+            if (on) foreach (var s in _rd.Shafts) s.Load.Rearm();
             foreach (var j in _joints)
             {
                 if (j.Rest.Range.kind != "kugel" || !j.Rest.Segment.StartsWith("Oberarm") || j.Joint == null) continue;
@@ -105,6 +112,9 @@ namespace NotfallSIM.Crash
         /// <summary>Momente für den nächsten Physikschritt setzen (vor jedem Physics.Simulate).</summary>
         public void Apply()
         {
+            float now = _clock != null ? _clock() : 0;
+            foreach (var c in _rd.Columns) c.Apply(now);
+            if (_clock != null) foreach (var s in _rd.Shafts) s.Step(SoftContact.StepDt, now);
             for (int i = 0; i < _joints.Count; i++) _angles[i] = Angles(_joints[i]);
             _model.Evaluate(_angles, _moments);
             for (int i = 0; i < _joints.Count; i++)
@@ -131,7 +141,7 @@ namespace NotfallSIM.Crash
                     double overU = abd > j.AbdEdge ? abd - j.AbdEdge : abd < j.AddEdge ? abd - j.AddEdge : 0;
                     // Axialer Druck im Gelenk macht das Sprunggelenk steifer (Funk 2002: Inversion 21 Nm ohne, 77 Nm mit 2 kN Vorlast).
                     // currentForce wirkt auf das Kind (Fuß): Der Unterschenkel drückt ihn nach unten, also gegen die Achse
-                    double axial = st.LoadedAxial_N > 0 ? Mathf.Max(0, -Vector3.Dot(j.Joint.currentForce, j.Parent.transform.up)) : 0;
+                    double axial = st.LoadedAxial_N > 0 ? Mathf.Max(0, -Vector3.Dot(j.Joint.currentForce, j.Parent.transform.up) + (float)(_rd.Column(j.Joint)?.Law.Force_N ?? 0)) : 0;
                     double kSide = overA > 0 ? st.KAbdAt(axial) : st.KAddAt(axial);
                     if (overA != 0 || overU != 0)
                         mAbd -= JointRange.ExtraStopMoment(kSide, st.KUnityYZ, st.C(kSide), st.C(st.KUnityYZ), overA, overU, rate);

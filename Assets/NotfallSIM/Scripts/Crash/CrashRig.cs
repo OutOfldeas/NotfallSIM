@@ -98,7 +98,7 @@ namespace NotfallSIM.Crash
             foreach (var rd in AllRagdolls())
             {
                 if (rd == null) continue;
-                var spared = rd.Segments.Where(kv => kv.Key.StartsWith("Hand") || kv.Key.StartsWith("Unterarm")).SelectMany(kv => kv.Value.GetComponentsInChildren<Collider>()).ToList();
+                var spared = rd.Segments.Keys.Where(k => k.StartsWith("Hand") || k.StartsWith("Unterarm")).SelectMany(rd.CollidersOf).ToList();
                 if (rd.Sternum != null) spared.AddRange(rd.Sternum.GetComponentsInChildren<Collider>());
                 foreach (var bag in _airbags) bag.Ignore(spared);
             }
@@ -235,13 +235,13 @@ namespace NotfallSIM.Crash
             foreach (var kv in Ragdoll.Segments)
             {
                 id++;
-                var col = kv.Value.GetComponent<Collider>();
-                if (col == null) continue;
+                var cols = Ragdoll.CollidersOf(kv.Key).ToList();   // an Beinen und Armen hängt der Kollider an einem Kindobjekt
+                if (cols.Count == 0) continue;
                 foreach (var part in vm.pedestrianFront)
                 {
                     bool bumper = part.part == "Stoßfänger", hood = part.part == "Motorhaube" || part.part == "Haubenvorderkante";
                     if (!bumper && !hood) continue;
-                    float f = SoftContact.PeakWith(col, "fahrzeug:" + part.part).Force_N;
+                    float f = cols.Max(col => SoftContact.PeakWith(col, "fahrzeug:" + part.part).Force_N);
                     if (f <= 0) continue;
                     float depth = Mathf.Min((float)part.clearance_m, f / (float)part.stiffness_N_m);
                     var local = tr.InverseTransformPoint(kv.Value.worldCenterOfMass);
@@ -750,7 +750,7 @@ namespace NotfallSIM.Crash
             AirbagSparesSternum();
             if (soft) RegisterSoftVehicleParts();
             SoftContact.Enabled = soft;
-            foreach (var rd in AllRagdolls()) rd.Passive?.BeginCrash(true);
+            foreach (var rd in AllRagdolls()) rd.Passive?.BeginCrash(true, () => CrashStart + _simTime);
             var tone = LoadMuscleTone();
             var muscles = tone != null ? new MuscleToneDriver(Ragdoll, tone, p.Occupant, p.Male) : null;
             if (muscles != null && p.MechanismId == "sturz_hoehe" && FallOrientation == 0) { muscles.Landing = true; muscles.Refresh(); muscles.Apply(0); }
@@ -1075,6 +1075,15 @@ namespace NotfallSIM.Crash
                     add("Hüfte links.Belastung", rL); add("Hüfte links.Adduktion", iL >= 0 && iL < g.HipAddL_deg.Count ? g.HipAddL_deg[iL] : 0);
                 }
             }
+            // Knochen, die in der Rechnung brechen können: Biegemoment und Bruch (0/1)
+            foreach (var sh in rd.Shafts)
+            {
+                add(sh.Segment + ".Biegung", sh.Load.Peak_Nm / sh.Load.Tolerance_Nm); add(sh.Segment + ".Bruch", sh.Broken ? 1 : 0);
+            }
+            foreach (var grp in rd.Columns.GroupBy(c => c.Spec.metric + (c.Segment.EndsWith("rechts") ? " rechts" : c.Segment.EndsWith("links") ? " links" : "")))
+                add(grp.Key + ".Bruch", grp.Any(c => c.Law.Broken) ? 1 : 0);
+            Debug.Log("[Crash] Knochen — " + string.Join("; ", rd.Shafts.Select(sh => $"{sh.Segment} {sh.Load.Peak_Nm:0}/{sh.Load.Tolerance_Nm:0} Nm{(sh.Broken ? $" gebrochen bei {sh.BrokenAt_s * 1000:0} ms" : "")}")
+                      .Concat(rd.Columns.Select(c => $"{c.Spec.label}{(c.Segment.StartsWith("Fuß") ? c.Segment.Substring(3) : "")} {c.Law.Peak_N / 1000:0.0} kN, {c.Law.Crush_m * 1000:0.0} mm bleibend{(c.Law.Broken ? $" ab {c.BrokenAt_s * 1000:0} ms" : "")}"))));
             if (rd.AnkleJointRight) add("Sprunggelenk rechts.Inversion", g.AnkleInvR_deg);
             if (rd.AnkleJointLeft) add("Sprunggelenk links.Inversion", g.AnkleInvL_deg);
             // NIC gilt nur für den Heckanprall (dafür ist er abgeleitet): frontal drückt der Airbag den Kopf zurück, beim Motorrad kam 200 heraus
@@ -1245,7 +1254,7 @@ namespace NotfallSIM.Crash
                 _joints.Add(new Driven { Segment = kv.Key, Joint = j, Passive = SlerpTone.Stiffness(j.slerpDrive), PassiveDamper = SlerpTone.Damping(j.slerpDrive) });
             }
             Vector3 com = Vector3.zero; double ankleY = 0; int nAnkle = 0;
-            foreach (var kv in rd.Segments) { _mass_kg += kv.Value.mass; com += kv.Value.mass * kv.Value.worldCenterOfMass; }
+            foreach (var rb in rd.Bodies) { _mass_kg += rb.mass; com += rb.mass * rb.worldCenterOfMass; }
             if (_mass_kg > 0) com /= (float)_mass_kg;
             foreach (var d in _joints)
                 if (d.Segment.StartsWith("Fuß")) { ankleY += Vector3.Dot(d.Joint.transform.TransformPoint(d.Joint.anchor), rd.Body.up); nAnkle++; }

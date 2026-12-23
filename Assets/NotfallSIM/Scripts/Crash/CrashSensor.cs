@@ -70,6 +70,20 @@ namespace NotfallSIM.Crash
             return true;
         }
 
+        /// <summary>Distaler Teil des Knochens (Ober-/Unterschenkel, <see cref="BoneShaft"/>); seine Kontakte zählen hier mit.</summary>
+        public Rigidbody Far;
+        /// <summary>Länge des ganzen Segments bei geteiltem Knochen (m), sonst 0.</summary>
+        public float Length_m;
+        /// <summary>Kollider des Segments, auch die des distalen Teils.</summary>
+        public IEnumerable<Collider> Colliders
+        {
+            get
+            {
+                foreach (var c in GetComponentsInChildren<Collider>()) if (c.attachedRigidbody == _rb) yield return c;
+                if (Far != null) foreach (var c in Far.GetComponentsInChildren<Collider>()) yield return c;
+            }
+        }
+
         Rigidbody _rb;
         Transform _body;
         Vector3 _prevV;
@@ -155,18 +169,28 @@ namespace NotfallSIM.Crash
         /// <summary>Bodenkontakt ab dieser Annäherungsgeschwindigkeit als Anprall gezählt (Annahme).</summary>
         public const float GroundImpactSpeed_m_s = 0.5f;
 
-        void OnCollisionEnter(Collision c) => Collect(c);
-        void OnCollisionStay(Collision c) => Collect(c);
+        void OnCollisionEnter(Collision c) => Collect(c, transform);
+        void OnCollisionStay(Collision c) => Collect(c, transform);
+        /// <summary>Kontakt am distalen Teil: Orte und Richtungen so, als wäre der Knochen ganz (dort sitzt das Zeichen auf der Haut).</summary>
+        public void Relay(Collision c, Transform from) => Collect(c, from);
 
         // Bei 10 kHz kommen Kontakte tausendfach je Sekunde: Komponentensuche je Kollider nur einmal
         static readonly Dictionary<Collider, (CrashSensor sensor, CrashSurface surface)> _lookup = new Dictionary<Collider, (CrashSensor, CrashSurface)>();
         public static void ClearLookup() => _lookup.Clear();
 
-        void Collect(Collision c)
+        static CrashSensor SensorOf(Collider c)
+        {
+            var s = c.GetComponentInParent<CrashSensor>();
+            if (s != null) return s;
+            var r = c.GetComponentInParent<SensorRelay>();
+            return r != null ? r.Target : null;
+        }
+
+        void Collect(Collision c, Transform from)
         {
             if (!_recording) return;
             if (!_lookup.TryGetValue(c.collider, out var hit))
-                _lookup[c.collider] = hit = (c.collider.GetComponentInParent<CrashSensor>(), c.collider.GetComponentInParent<CrashSurface>());
+                _lookup[c.collider] = hit = (SensorOf(c.collider), c.collider.GetComponentInParent<CrashSurface>());
             var otherSensor = hit.sensor;
             // Diagnose: woran schlägt dieses Körperteil am härtesten an (auch der eigene Körper, z. B. Kopf auf Schulter)?
             float imp0 = c.impulse.magnitude;
@@ -203,14 +227,14 @@ namespace NotfallSIM.Crash
             if (c.contactCount > 0)
             {
                 var cp = c.GetContact(0);
-                sc.StepPointWorld = cp.point;
+                sc.StepPointWorld = from == transform ? cp.point : transform.TransformPoint(from.InverseTransformPoint(cp.point));
                 Vector3 rel = c.relativeVelocity;
                 Vector3 slideVec = rel - Vector3.Dot(rel, cp.normal) * cp.normal;          // Gleiten entlang der Fläche
                 float slide = slideVec.magnitude;
                 sc.MaxSlide_m_s = System.Math.Max(sc.MaxSlide_m_s, slide);
                 sc.StepSlide = System.Math.Max(sc.StepSlide, slide);
-                sc.SlideVecLocal += transform.InverseTransformDirection(slideVec) * impulse;
-                if (kind.StartsWith("object:")) sc.StepPartnerAxis = transform.InverseTransformDirection(LongAxis(c.collider));
+                sc.SlideVecLocal += from.InverseTransformDirection(slideVec) * impulse;
+                if (kind.StartsWith("object:")) sc.StepPartnerAxis = from.InverseTransformDirection(LongAxis(c.collider));
             }
             if (c.contactCount > 0)
             {
@@ -313,7 +337,8 @@ namespace NotfallSIM.Crash
             if (_rd.KneeJointRight) TibiaAxialR_N.Add(-Vector3.Dot(_rd.KneeJointRight.currentForce, _rd.Segments["Unterschenkel rechts"].transform.up));
             if (_rd.KneeJointLeft) TibiaAxialL_N.Add(-Vector3.Dot(_rd.KneeJointLeft.currentForce, _rd.Segments["Unterschenkel links"].transform.up));
             // … in der LWS liegt das Kind oben: Das Becken drückt das Abdomen nach oben
-            if (_rd.LumbarJoint) LumbarFz_N.Add(Vector3.Dot(_rd.LumbarJoint.currentForce, _rd.Segments["Abdomen"].transform.up));
+            // (die Kraft der nachgebenden Wirbelsäule kommt dazu, sie steckt nicht im Gelenk)
+            if (_rd.LumbarJoint) LumbarFz_N.Add(Vector3.Dot(_rd.LumbarJoint.currentForce, _rd.Segments["Abdomen"].transform.up) + (_rd.Column(_rd.LumbarJoint)?.Law.Force_N ?? 0));
             // Toleranz der Hüfte aus der anatomischen Stellung (ohne Bewegungsumfang: neutrale Toleranz)
             JointAngles ha;
             bool okR = PassiveJointDriver.AnatomicalAngles(_rd.HipJointRight, out ha);

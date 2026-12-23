@@ -83,7 +83,7 @@ namespace NotfallSIM.Crash
         /// <summary>Vor jedem Physics.Simulate: Schrittweite und Lage aller beteiligten Körper merken (Hauptthread).</summary>
         public static void BeforeStep(float dt)
         {
-            StepDt = dt; Stepping?.Invoke(dt);
+            StepDt = dt; _step++; Stepping?.Invoke(dt);
             foreach (var b in BodyFrames)
                 if (b.Body != null) { b.Com = b.Body.worldCenterOfMass; b.Pos = b.Body.position; b.Rot = b.Body.rotation; }
         }
@@ -147,6 +147,27 @@ namespace NotfallSIM.Crash
         /// Millisekunden volle Haftreibung längs, das Kreuzband riss beim reinen Seitenaufprall. Reibung wächst jetzt mit dem Querweg bis µ·N.
         /// </summary>
         const float ShearStiffness_N_m = 30000f;
+        /// <summary>Zwei Kollider eines Segments (Schaft diesseits und jenseits der Bruchstelle): Liegen beide am selben Gegenstand an, teilen sie
+        /// sich die Kraft, sonst wäre das Bein dort doppelt so steif.</summary>
+        static readonly Dictionary<EntityId, EntityId> Twins = new Dictionary<EntityId, EntityId>();
+        static readonly ConcurrentDictionary<PairId, int> Touched = new ConcurrentDictionary<PairId, int>();
+        static volatile int _step;
+        public static void RegisterTwins(Collider a, Collider b) { Twins[a.GetEntityId()] = b.GetEntityId(); Twins[b.GetEntityId()] = a.GetEntityId(); }
+
+        static bool Touches(EntityId a, EntityId b) =>
+            Touched.TryGetValue(PairKey(a, b), out int s) && s >= _step - 1 || Touched.TryGetValue(PairKey(b, a), out s) && s >= _step - 1;
+
+        /// <summary>Zahl der Paare, die denselben Kontakt tragen (1 ohne geteilte Knochen).</summary>
+        static int Sharers(EntityId body, EntityId other)
+        {
+            bool tb = Twins.TryGetValue(body, out var body2), to = Twins.TryGetValue(other, out var other2);
+            int n = 1;
+            if (tb && Touches(body2, other)) n++;
+            if (to && Touches(body, other2)) n++;
+            if (tb && to && Touches(body2, other2)) n++;
+            return n;
+        }
+
         static readonly ConcurrentDictionary<PairId, Vector3> Slip = new ConcurrentDictionary<PairId, Vector3>();
         /// <summary>Größte Schließgeschwindigkeit seit dem Beginn eines Kontakts (m/s): bestimmt die Dehnrate des Fetts.</summary>
         static readonly ConcurrentDictionary<PairId, float> Impact = new ConcurrentDictionary<PairId, float>();
@@ -168,7 +189,7 @@ namespace NotfallSIM.Crash
         public static void Clear()
         {
             foreach (var n in Neighbours.Values) if (n.Arm != null && n.Trunk != null) Physics.IgnoreCollision(n.Arm, n.Trunk, true);   // starr sprengte es die Schulter
-            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear(); Impact.Clear(); Neighbours.Clear(); Frames.Clear(); BodyFrames.Clear();
+            Bodies.Clear(); Objects.Clear(); Ignored.Clear(); MaxIndent.Clear(); Peaks.Clear(); Slip.Clear(); Impact.Clear(); Neighbours.Clear(); Frames.Clear(); BodyFrames.Clear(); Twins.Clear(); Touched.Clear();
             lock (Cuts) Cuts.Clear();
             while (PenetrationRequests.TryDequeue(out _)) { }
         }
@@ -348,6 +369,8 @@ namespace NotfallSIM.Crash
                 for (int i = 0; i < n; i++) if ((near != null ? near.Separation(pair, i, joint) : pair.GetSeparation(i)) < 0) touching++;
                 if (near != null && touching == 0) { for (int i = 0; i < n; i++) pair.IgnoreContact(i); continue; }
                 int carriers = touching > 0 ? touching : n, keep = -1;
+                double shared = 1;
+                if (Twins.Count > 0) { if (touching > 0) Touched[key] = _step; shared = Sharers(bodyId, otherId); }
                 float impact = 0;
                 for (int i = 0; i < n; i++)
                 {
@@ -383,6 +406,7 @@ namespace NotfallSIM.Crash
                         f = ImpactModel.ForcePair(Model, region, body.Fat_m, mate.Region, mate.Fat_m, delta, closing, System.Math.Min(area, mate.Region.maxArea_cm2), out tissueDelta, out mateTissue, impact);
                     else
                         f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out tissueDelta, impact, Bends(region, obj, normal, invObj * normal, fB));
+                    f /= shared;
                     // Schädel bricht: Kraft bleibt auf der Bruchkraft. Für die Auswertung zählt die geforderte Kraft (Peaks, unten)
                     double fAct = ImpactModel.SkullPlateau(Model, region.region, f, area, out bool skullBroken);
                     if (skullBroken) SkullFractures.TryAdd(key, true);

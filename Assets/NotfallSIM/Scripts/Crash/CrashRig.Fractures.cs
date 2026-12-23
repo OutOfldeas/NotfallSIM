@@ -22,7 +22,8 @@ namespace NotfallSIM.Crash
             ICollection<string> ids;
             try { ids = InjuryOracle(rd, measured); }
             catch (Exception e) { Debug.LogWarning("[NotfallSIM] Frakturen: " + e.Message); return; }
-            var specs = FractureSpecs.For(ids);
+            // Was in der Rechnung gebrochen ist, wird immer gezeigt (Lage der Teile aus der Physik)
+            var specs = FractureSpecs.For(ids.Concat(BrokenShaftIds(rd, ids)));
             if (specs.Count == 0) return;
 
             Func<string, CrashSensor> sensor = seg => rd.Segments.ContainsKey(seg) ? rd.Segments[seg].GetComponent<CrashSensor>() : null;
@@ -52,6 +53,29 @@ namespace NotfallSIM.Crash
             foreach (var b in fd.Breaks)
                 _glassEvents.Add(new GlassEvent { Time = b.time, Text = $"Fraktur {b.label}: sichtbare Fehlstellung (Achsenknick)" });
             _glassEvents.Sort((a, b) => a.Time.CompareTo(b.Time));
+        }
+
+        /// <summary>Verletzungen zu den in der Rechnung gebrochenen Schäften, soweit <paramref name="known"/> dort noch keine nennt.</summary>
+        static IEnumerable<string> BrokenShaftIds(Ragdoll rd, ICollection<string> known)
+        {
+            foreach (var s in rd.Shafts)
+            {
+                if (!s.Broken || FractureSpecs.All.Any(x => x.Segment == s.Segment && known != null && known.Contains(x.InjuryId))) continue;
+                var spec = FractureSpecs.All.FirstOrDefault(x => x.Segment == s.Segment && !x.Open);
+                if (spec != null) yield return spec.InjuryId;
+            }
+        }
+
+        readonly HashSet<string> _shownShafts = new HashSet<string>();
+        Ragdoll _shownFor;
+
+        /// <summary>Gewalt-Sandbox: Haut an die Teile gebrochener Beinknochen hängen; jeder Bruch einmal, er bleibt über weitere Schläge.</summary>
+        void ShowBrokenShafts(Ragdoll rd)
+        {
+            if (rd == null) return;
+            if (_shownFor != rd) { _shownFor = rd; _shownShafts.Clear(); }
+            var specs = FractureSpecs.For(BrokenShaftIds(rd, null)).Where(s => _shownShafts.Add(s.Segment)).ToList();
+            if (specs.Count > 0) FractureDisplay.Attach(rd, specs, _ => 0, _ => Vector3.zero, () => PlaybackTime);
         }
     }
 }

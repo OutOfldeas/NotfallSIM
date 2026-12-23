@@ -48,7 +48,7 @@ namespace NotfallSIM.Crash
             Ragdoll = RagdollBuilder.Build(new Vector3(0, seatY, 0), Quaternion.identity, RagdollPose.Straddling, H, p.Mass_kg, p.Male, invertKneeFlexion, headScale: 1.25f);
             var tankCol = tank.GetComponent<Collider>();
             foreach (var kv in Ragdoll.Segments.Where(k => k.Key.StartsWith("Oberschenkel") || k.Key.StartsWith("Unterschenkel") || k.Key.StartsWith("Fuß")))
-                foreach (var c in kv.Value.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(tankCol, c);
+                foreach (var c in Ragdoll.CollidersOf(kv.Key)) Physics.IgnoreCollision(tankCol, c);
             Vector3 mr = Ragdoll.HandTipRight, ml = Ragdoll.HandTipLeft;
             var bar = new Vector3(0, (mr.y + ml.y) / 2 - 0.03f, Mathf.Max(mr.z, ml.z) + 0.03f);
             float barW = Mathf.Abs(mr.x - ml.x) + 0.15f;
@@ -67,7 +67,7 @@ namespace NotfallSIM.Crash
                 // Rutscht weg: Motorrad kippt in 0,35 s auf die linke Seite und schlittert mit µ·g aus; der Fahrer stürzt und rutscht
                 foreach (var c in bike.GetComponentsInChildren<Collider>())
                     foreach (var kv in Ragdoll.Segments.Where(k => k.Key.StartsWith("Unterschenkel") || k.Key.StartsWith("Fuß") || k.Key.StartsWith("Oberschenkel")))
-                        foreach (var rc in kv.Value.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(c, rc);
+                        foreach (var rc in Ragdoll.CollidersOf(kv.Key)) Physics.IgnoreCollision(c, rc);
                 float mu = mm != null ? (float)mm.slideFriction : 0.45f, vNow = vBike;
                 const float tSlip = 0.05f, tipTime = 0.35f;
                 drive = (time, dt) =>
@@ -147,7 +147,7 @@ namespace NotfallSIM.Crash
                 // Körpern eingeklemmt (84 kN am Unterschenkel). Das Bein trifft nur die nachgiebige PKW-Front.
                 foreach (var c in bike.GetComponentsInChildren<Collider>())
                     foreach (var kv in Ragdoll.Segments.Where(k => k.Key.StartsWith("Unterschenkel") || k.Key.StartsWith("Fuß") || k.Key.StartsWith("Oberschenkel")))
-                        foreach (var rc in kv.Value.GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(c, rc);
+                        foreach (var rc in Ragdoll.CollidersOf(kv.Key)) Physics.IgnoreCollision(c, rc);
                 // Motorrad wird mitgerissen (in 40 ms auf 90 % der PKW-Geschwindigkeit) und kippt vom PKW weg
                 float brakeAt = tHit + 0.25f, mu = mm != null ? (float)mm.slideFriction : 0.45f, vb = 0;
                 drive = (time, dt) =>

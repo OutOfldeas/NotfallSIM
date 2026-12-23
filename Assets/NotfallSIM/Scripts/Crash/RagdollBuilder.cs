@@ -26,8 +26,34 @@ namespace NotfallSIM.Crash
     public class Ragdoll
     {
         public GameObject Root;
+        public float Height_m = 1.75f;
         public readonly Dictionary<string, Rigidbody> Segments = new Dictionary<string, Rigidbody>();
         public readonly List<CrashSensor> Sensors = new List<CrashSensor>();
+        /// <summary>Röhrenknochen, die brechen können (bone_model.json), und längs nachgebende Gelenke.</summary>
+        public readonly List<BoneShaft> Shafts = new List<BoneShaft>();
+        public readonly List<BoneColumn> Columns = new List<BoneColumn>();
+        public BoneShaft Shaft(string segment) => Shafts.Find(s => s.Segment == segment);
+        public BoneColumn Column(ConfigurableJoint j) => j == null ? null : Columns.Find(c => c.Joint == j);
+        /// <summary>Alle Körper: Segmente und die distalen Teile der Röhrenknochen.</summary>
+        public IEnumerable<Rigidbody> Bodies
+        {
+            get { foreach (var rb in Segments.Values) yield return rb; foreach (var s in Shafts) if (s.Far != null) yield return s.Far; }
+        }
+        /// <summary>Kollider eines Segments, auch die des distalen Teils.</summary>
+        public IEnumerable<Collider> CollidersOf(string segment)
+        {
+            if (Segments.TryGetValue(segment, out var rb) && rb != null) foreach (var c in rb.GetComponentsInChildren<Collider>()) yield return c;
+            var s = Shaft(segment);
+            if (s != null && s.Far != null) foreach (var c in s.Far.GetComponentsInChildren<Collider>()) yield return c;
+        }
+        /// <summary>Segment zu einem Körper (distaler Teil → sein Segment), null, wenn er nicht dazugehört.</summary>
+        public Rigidbody Owner(Rigidbody rb)
+        {
+            if (rb == null) return null;
+            if (Segments.ContainsValue(rb)) return rb;
+            var s = Shafts.Find(x => x.Far == rb);
+            return s?.Near;
+        }
         public Rigidbody Pelvis => Segments["Becken"];
         public Rigidbody Thorax => Segments["Thorax"];
         public Rigidbody Head => Segments["Kopf"];
@@ -64,14 +90,14 @@ namespace NotfallSIM.Crash
 
         public void SetVelocity(Vector3 v)
         {
-            foreach (var rb in Segments.Values) CrashPhysics.SetVelocity(rb, v);
+            foreach (var rb in Bodies) CrashPhysics.SetVelocity(rb, v);
         }
 
         /// <summary>Obergrenze der Drehgeschwindigkeit: nur gegen Rechenfehler. Ein Unterschenkel dreht beim Fußgängeranprall und eine
         /// Hand beim Schleudern über 60 rad/s — die frühere Grenze hätte dort Drehimpuls verschluckt.</summary>
         public const float MaxSpin_rad_s = 300, MaxSpinLive_rad_s = 60;
         /// <summary>Beim Ziehen und Halten in der Gewalt-Sandbox (Schritt 10 ms) enger, sonst springen die Gelenke.</summary>
-        public void LimitSpin(float max_rad_s) { foreach (var rb in Segments.Values) if (rb != null) rb.maxAngularVelocity = max_rad_s; }
+        public void LimitSpin(float max_rad_s) { foreach (var rb in Bodies) if (rb != null) rb.maxAngularVelocity = max_rad_s; }
     }
 
     /// <summary>
@@ -176,7 +202,7 @@ namespace NotfallSIM.Crash
             var data = AnatomyBuilder.Load();
             var h = data.Header;
             float k = H / h.modelHeight;
-            var rd = new Ragdoll { Root = new GameObject("Ragdoll") };
+            var rd = new Ragdoll { Root = new GameObject("Ragdoll"), Height_m = H };
             rd.Root.transform.SetPositionAndRotation(hipCenter, facing);
             var T = rd.Root.transform;
             var heatMat = CrashPhysics.Mat(new Color(0.62f, 0.69f, 0.78f));
@@ -279,6 +305,17 @@ namespace NotfallSIM.Crash
             // Schwerpunkt und Trägheit nach de Leva 1996 (vor den Gelenken: die Steifigkeit der Anschläge hängt davon ab)
             ApplyInertia(data, rbs, k, male);
 
+            // Ober- und Unterschenkel teilen: Knie und Sprunggelenk hängen am distalen Teil (fertig in FinishShafts, die Steifigkeit der
+            // Gelenkanschläge richtet sich nach der Trägheit des ganzen Segments)
+            var boneModel = LoadBoneModel();
+            var far = new Rigidbody[n];
+            if (boneModel != null)
+                for (int i = 0; i < n; i++)
+                {
+                    var sh = boneModel.Shaft(h.segments[i].name);
+                    if (sh != null && h.segments[i].capsule) far[i] = SplitShaft(rd, rbs[i], sh, (AnatomyBuilder.V(h.segments[i].end) - AnatomyBuilder.V(h.segments[i].joint)) * k, H);
+                }
+
             // Gelenke: Anker am Segmentursprung, Beugeachse = Querachse des Körpers. Grenzen aus dem Bewegungsumfang
             // (joint_ranges.json) ab der anatomischen Stellung beim Anlegen; ohne Datei die festen Werte unten
             var ranges = LoadJointRanges();
@@ -286,7 +323,8 @@ namespace NotfallSIM.Crash
             {
                 var s = h.segments[i];
                 if (string.IsNullOrEmpty(s.parent)) continue;
-                var parent = rbs[data.SegmentIndex(s.parent)];
+                int pi = data.SegmentIndex(s.parent);
+                var parent = far[pi] != null ? far[pi] : rbs[pi];
                 ConfigurableJoint j;
                 // Halswirbelsäule in zwei Gelenken: oberes Gelenk C0/C1 = Kopfgelenke C0–C2, unteres C7/T1 = C2–T1
                 // (Bewegungsumfang in joint_ranges.json, die Zahlen hier gelten nur ohne Datei). Kräfte am oberen Gelenk =
@@ -329,6 +367,15 @@ namespace NotfallSIM.Crash
                 if (s.name == "Oberarm links") rd.ShoulderJointLeft = j;
             }
 
+            FinishShafts(rd, boneModel);
+            if (boneModel != null)
+                for (int i = 0; i < n; i++)
+                {
+                    var cs = boneModel.Column(h.segments[i].name);
+                    var cj = cs != null ? rbs[i].GetComponent<ConfigurableJoint>() : null;
+                    if (cj != null) rd.Columns.Add(new BoneColumn { Spec = cs, Segment = h.segments[i].name, Joint = cj, Child = rbs[i], Parent = cj.connectedBody, Law = new AxialColumn(cs) });
+                }
+
             // Brustbein vor dem Thorax (Brustkorbdeflexion)
             var thoraxSeg = h.segments[data.SegmentIndex("Thorax")];
             var thorax = rbs[data.SegmentIndex("Thorax")];
@@ -345,8 +392,8 @@ namespace NotfallSIM.Crash
             var linked = new HashSet<(Rigidbody, Rigidbody)>();
             foreach (var cj in rd.Root.GetComponentsInChildren<ConfigurableJoint>())
             {
-                var self = cj.GetComponent<Rigidbody>();
-                linked.Add((self, cj.connectedBody)); linked.Add((cj.connectedBody, self));
+                Rigidbody self = Whole(rd, cj.GetComponent<Rigidbody>()), other = Whole(rd, cj.connectedBody);
+                linked.Add((self, other)); linked.Add((other, self));
             }
             int ignored = 0;
             for (int a = 0; a < cols.Length; a++)
@@ -356,7 +403,8 @@ namespace NotfallSIM.Crash
                     if (ra == rb) continue;
                     bool overlap = Physics.ComputePenetration(cols[a], cols[a].transform.position, cols[a].transform.rotation,
                                                               cols[b], cols[b].transform.position, cols[b].transform.rotation, out _, out _);
-                    if (linked.Contains((ra, rb)) || overlap) { Physics.IgnoreCollision(cols[a], cols[b]); ignored++; }
+                    ra = Whole(rd, ra); rb = Whole(rd, rb);
+                    if (ra == rb || linked.Contains((ra, rb)) || overlap) { Physics.IgnoreCollision(cols[a], cols[b]); ignored++; }
                 }
             Debug.Log($"[Ragdoll] {cols.Length} Kollider, {ignored} Paare ignoriert (Gelenknachbarn oder Startüberlappung)");
 
@@ -369,7 +417,7 @@ namespace NotfallSIM.Crash
             SoftShoulder(rd.ShoulderJointRight); SoftShoulder(rd.ShoulderJointLeft);
             rd.Passive = PassiveJointDriver.Create(rd, ranges);
             rd.Chest = ThoraxDriver.Create(rd);
-            AddLigaments(rd, data, rbs, k);
+            AddLigaments(rd, data, rbs, far, k);
             return rd;
         }
 
@@ -421,11 +469,86 @@ namespace NotfallSIM.Crash
             return own + rb.mass * dPerp2;
         }
 
+        static BoneModelFile _bones; static bool _bonesTried;
+
+        /// <summary>Bruchverhalten der Knochen (bone_model.json); null ohne Datei — dann bleiben alle Segmente ganz und starr.</summary>
+        public static BoneModelFile LoadBoneModel()
+        {
+            if (_bonesTried) return _bones;
+            _bonesTried = true;
+            string path = System.IO.Path.Combine(Data.InjuryDatabase.Root, "bone_model.json");
+            try { if (System.IO.File.Exists(path)) _bones = JsonUtility.FromJson<BoneModelFile>(System.IO.File.ReadAllText(path)); }
+            catch (System.Exception e) { Debug.LogWarning("[Ragdoll] bone_model.json nicht lesbar: " + e.Message); }
+            return _bones;
+        }
+
+        static Rigidbody Whole(Ragdoll rd, Rigidbody rb) { var o = rd.Owner(rb); return o != null ? o : rb; }
+
+        /// <summary>Distalen Teil eines Röhrenknochens anlegen: gleiche Lage wie das Segment, Kapsel an der Bruchstelle geteilt.</summary>
+        static Rigidbody SplitShaft(Ragdoll rd, Rigidbody near, ShaftSpec spec, Vector3 axis, float height_m)
+        {
+            var col = near.GetComponentInChildren<CapsuleCollider>();
+            if (col == null || col.transform == near.transform) return null;
+            float len = axis.magnitude, r = col.radius, at = (float)spec.fraction * len;
+            var go = new GameObject(near.name + " (distal)");
+            go.transform.SetParent(rd.Root.transform, true);
+            go.transform.SetPositionAndRotation(near.transform.position, near.transform.rotation);
+            // Enden der ganzen Kapsel: r/2 über die Gelenke hinaus; die Halbkugeln an der Bruchstelle überlappen
+            var cg = Object.Instantiate(col.gameObject, go.transform, false);
+            cg.name = col.gameObject.name;
+            Place(col, axis / len, -r / 2, at + r); Place(cg.GetComponent<CapsuleCollider>(), axis / len, at - r, len + r / 2);
+            var rb = go.AddComponent<Rigidbody>();
+            rb.interpolation = near.interpolation; rb.collisionDetectionMode = near.collisionDetectionMode;
+            rb.solverIterations = near.solverIterations; rb.solverVelocityIterations = near.solverVelocityIterations; rb.maxAngularVelocity = near.maxAngularVelocity;
+            rb.centerOfMass = axis * (float)(1 + spec.fraction) / 2;
+            var sensor = near.GetComponent<CrashSensor>();
+            go.AddComponent<SensorRelay>().Target = sensor;
+            sensor.Far = rb; sensor.Length_m = len + r;
+            rd.Shafts.Add(new BoneShaft { Segment = near.name, Spec = spec, Near = near, Far = rb, Dir = axis / len, Length_m = len, Pivot_m = at });
+            return rb;
+        }
+
+        static void Place(CapsuleCollider c, Vector3 dir, float from, float to)
+        {
+            c.transform.localPosition = dir * ((from + to) / 2);
+            c.height = Mathf.Max(to - from, 2 * c.radius);
+        }
+
+        /// <summary>Masse, Schwerpunkt und Trägheit auf beide Teile verteilen und sie starr verbinden.</summary>
+        static void FinishShafts(Ragdoll rd, BoneModelFile model)
+        {
+            foreach (var s in rd.Shafts)
+            {
+                Vector3 com = s.Near.centerOfMass, t = s.Near.inertiaTensor; var q = s.Near.inertiaTensorRotation;
+                float along = Vector3.Dot(com, s.Dir); Vector3 off = com - along * s.Dir;
+                // Hauptachse längs des Knochens ist lokal y (ApplyInertia)
+                var p = ShaftSplit.Of(s.Near.mass, s.Length_m, along, (t.x + t.z) / 2, t.y, s.Spec.fraction);
+                float kx = 2 * t.x / (t.x + t.z), kz = 2 * t.z / (t.x + t.z);
+                Set(s.Near, p.Mass1, off + (float)p.At1 * s.Dir, q, p.Across1, p.Along1, kx, kz);
+                Set(s.Far, p.Mass2, off + (float)p.At2 * s.Dir, q, p.Across2, p.Along2, kx, kz);
+                s.Load = new ShaftLoad(s.Spec.Tolerance_Nm(rd.Height_m), model.filter_s);
+                var j = s.Far.gameObject.AddComponent<ConfigurableJoint>();
+                j.connectedBody = s.Near;
+                j.anchor = s.PivotLocal;
+                j.axis = Vector3.right; j.secondaryAxis = Vector3.forward;
+                j.xMotion = j.yMotion = j.zMotion = j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Locked;
+                j.projectionMode = JointProjectionMode.PositionAndRotation; j.projectionDistance = 0.02f; j.projectionAngle = 5;
+                j.enablePreprocessing = false;
+                s.Joint = j;
+            }
+        }
+
+        static void Set(Rigidbody rb, double mass, Vector3 com, Quaternion axes, double across, double along, float kx, float kz)
+        {
+            rb.mass = (float)mass; rb.centerOfMass = com; rb.inertiaTensorRotation = axes;
+            rb.inertiaTensor = new Vector3((float)across * kx, (float)along, (float)across * kz);
+        }
+
         static LigamentGeometryFile _ligGeo; static bool _ligTried;
 
         /// <summary>Bänder mit Kraftkriterium anlegen (ligaments.json + tissues.json); fehlt eine Datei, bleibt die Liste leer und
         /// die Kniewinkel bzw. die Inversion sind das Kriterium (unlessMetric in injury_risk.json).</summary>
-        static void AddLigaments(Ragdoll rd, AnatomyData data, Rigidbody[] rbs, float k)
+        static void AddLigaments(Ragdoll rd, AnatomyData data, Rigidbody[] rbs, Rigidbody[] far, float k)
         {
             if (!_ligTried)
             {
@@ -443,7 +566,7 @@ namespace NotfallSIM.Crash
                 Vector3 pj = AnatomyBuilder.V(h.segments[pi].joint), cj = AnatomyBuilder.V(h.segments[ci].joint);
                 rd.Ligaments.Add(new RagdollLigament
                 {
-                    Spec = sp, Parent = rbs[pi], Child = rbs[ci],
+                    Spec = sp, Parent = far[pi] != null ? far[pi] : rbs[pi], Child = rbs[ci],   // Bänder setzen gelenknah an
                     // Segmentrahmen = Modellachsen in Ruhelage, Ursprung am Gelenk (wie die Fingerspitzen oben)
                     ParentLocal = (AnatomyBuilder.V(sp.Geometry.parentPoint) - pj) * k,
                     ChildLocal = (AnatomyBuilder.V(sp.Geometry.childPoint) - cj) * k,

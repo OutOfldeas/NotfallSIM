@@ -59,6 +59,7 @@ mcs -nologo -warnaserror- \
     $SCRIPTS/Crash/MeshPick.cs \
     $SCRIPTS/Crash/Ligaments.cs \
     $SCRIPTS/Crash/SegmentInertia.cs \
+    $SCRIPTS/Crash/BoneModel.cs \
     $SCRIPTS/Crash/ThoraxModel.cs \
     Tests/NotfallSimTests.cs
 

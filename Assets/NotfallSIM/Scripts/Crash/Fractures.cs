@@ -6,7 +6,8 @@ using UnityEngine;
 namespace NotfallSIM.Crash
 {
     /// <summary>
-    /// Zeigt Frakturen am Ragdoll als Fehlstellung, ohne die Physik anzufassen: Die Haut hängt distal der Bruchstelle an
+    /// Zeigt Frakturen am Ragdoll als Fehlstellung. Ist der Knochen in der Rechnung gebrochen (<see cref="BoneShaft"/>), folgt die Haut den
+    /// beiden Teilen. Sonst (Bruch nur gewürfelt) wird der Knick gezeichnet, ohne die Physik anzufassen: Die Haut hängt distal der Bruchstelle an
     /// einem zusätzlichen Knochen; Segmente distal davon (Unterschenkel samt Fuß beim Femurbruch) zeichnet die Haut über Anzeige-Kopien, die der Physik
     /// folgen und um die Bruchstelle mitgedreht werden. Der Knick zeigt vom Anprall weg wie beim Biegebruch (Keil auf der
     /// Gegenseite): das distale Ende weicht zur Anprallseite aus.
@@ -17,6 +18,7 @@ namespace NotfallSIM.Crash
         {
             public FractureSpecs.Spec Spec;
             public Transform Real, Shown, Bone;          // Segment (Physik), wie es gezeichnet wird, Knochen am Bruch
+            public Transform Far;                         // distaler Teil aus der Physik (null = nur gezeichnet)
             public Vector3 Pivot, RotAxis, Dir;           // im Segment (lokal); Dir = Knochenachse proximal → distal
             public int Segment;                           // Knochenindex des Segments in der Haut
             public float Side;                            // +1 rechts, −1 links (Richtung der Außenrotation)
@@ -75,9 +77,12 @@ namespace NotfallSIM.Crash
                 Vector3 toward = towardContact(spec.Segment);
                 Vector3 perp = toward - dir * Vector3.Dot(toward, dir);
                 if (perp.sqrMagnitude < 1e-6f) perp = Vector3.forward - dir * Vector3.Dot(Vector3.forward, dir);
+                var shaft = rd.Shaft(spec.Segment);
+                bool physical = shaft != null && shaft.Broken;
                 var item = new Item
                 {
-                    Spec = spec, Real = real, Shown = segShown, Pivot = pivot, RotAxis = Vector3.Cross(dir, perp.normalized).normalized, Time = when(spec.Segment),
+                    Far = physical ? shaft.Far.transform : null,
+                    Spec = spec, Real = real, Shown = segShown, Pivot = pivot, RotAxis = Vector3.Cross(dir, perp.normalized).normalized, Time = physical ? shaft.BrokenAt_s : when(spec.Segment),
                     Dir = dir, Side = spec.Segment.EndsWith("rechts") ? 1 : -1, Segment = si
                 };
                 item.Bone = new GameObject(spec.Segment + " (Bruchstück)").transform;
@@ -156,6 +161,13 @@ namespace NotfallSIM.Crash
             foreach (var it in _items)
             {
                 if (!it.Shown || !it.Bone) continue;
+                if (it.Far)
+                {
+                    // Vor dem Bruch liegen beide Teile deckungsgleich; Unterschenkel und Fuß folgen dem distalen Teil schon in der Physik
+                    it.Bone.localPosition = it.Real.InverseTransformPoint(it.Far.TransformPoint(it.Pivot));
+                    it.Bone.localRotation = Quaternion.Inverse(it.Real.rotation) * it.Far.rotation;
+                    continue;
+                }
                 float ang = FractureSpecs.AngleAt(t, it.Time, it.Spec.Angle_deg);
                 // Verkürzung und Außenrotation durch Muskelzug: entwickeln sich in 0,5 s nach dem Bruch (Annahme, Darstellung)
                 float u2 = FractureSpecs.Displacement(t, it.Time);

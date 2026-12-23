@@ -592,7 +592,7 @@ namespace NotfallSIM.Crash
         {
             if (Scenario) _p.Traffic = _sc;
             rig.Build(_p, out _); // Ausgangslage zeigen, Physik ruht bis zum Start
-            if (rig.Ragdoll != null) foreach (var rb in rig.Ragdoll.Segments.Values) rb.isKinematic = true;
+            if (rig.Ragdoll != null) foreach (var rb in rig.Ragdoll.Bodies) rb.isKinematic = true;
             // Geänderte Einstellung: das alte Ergebnis gehört nicht mehr dazu
             if (_result != null && !Gewalt)
             {

@@ -108,6 +108,7 @@ static class Tests
         Run("Patientenmonitor: NIBP-Zyklus, Fehlmessung, Alarme mit Prioritäten, Pulsoxymetrie ohne Signal", PatientMonitorChecks);
         Run("Coach: Tipp nach xABCDE ohne Spoiler, spezifische Maßnahme erst nach Befund, Strategie vollständig", CoachChecks);
         Run("Aufprallmodell: Kontakt gegen Versuche (Faust, Thoraxpendel), Frakturschwellen, Durchstich, Stichkanal → Verletzung", ImpactModelChecks);
+        Run("Knochen geben nach: Stauchgesetz von Wirbeln und Rückfuß, Biegebruch, Teilung nach de Leva, Verknüpfung", BoneModelChecks);
         Run("Fahrzeugmodelle: Seitenaufprall mit Türeindrückung, Frontpuls, nachgiebige Fußgängerfront (Kopftest)", VehicleModelChecks);
         Run("MANV: Vorsichtung nach mSTaRT aus den Befunden beim Eintreffen", TriageChecks);
         Run("Rettung: eingeklemmt/eingeschlossen aus der Verformung am Sitz, Rettungsart und Zeit bis zum Schockraum", RescueChecks);
@@ -4013,6 +4014,90 @@ static class Tests
         Check(hHaube > 900 && hHaube < 1600, $"Kopftest Haube HIC {hHaube:0} (Ziel ≈ 1250)");
         Check(hScheibe > 180 && hScheibe < 360, $"Kopftest Scheibe HIC {hScheibe:0} (Stammen 2001: 257)");
         Console.WriteLine($"        Seite 30/50/70 km/h: Tür {s30.Door * 100:0}/{s50.Door * 100:0}/{s70.Door * 100:0} cm, {s50.MaxDoorVelocity:0.0} m/s bei 50; Frontal 100 km/h {i100 * 100:0} cm; Kopftest HIC Haube {hHaube:0}, Scheibe {hScheibe:0}");
+    }
+
+    static void BoneModelChecks()
+    {
+        Action<double, double, double, string> Near = (got, want, tol, what) => Check(Math.Abs(got - want) <= tol, what + ": " + got.ToString("0.####") + " statt " + want.ToString("0.####"));
+        var f = Load<BoneModelFile>("bone_model.json");
+        var src = new HashSet<string>(f.sources.Select(x => x.id));
+        Check(f.shafts.All(x => src.Contains(x.sourceId) && !string.IsNullOrEmpty(x.note)) && f.columns.All(x => src.Contains(x.sourceId) && !string.IsNullOrEmpty(x.note)), "Quelle oder Begründung fehlt");
+        var imp = Load<ImpactModelFile>("impact_model.json");
+        foreach (var s in f.shafts)
+        {
+            var b = imp.fractures.longBones.First(x => s.segment.StartsWith(x.segment) || x.segment.StartsWith(s.segment));
+            Near(s.moment_Nm, b.moment50_Nm, 0.01, s.segment + ": gleiche Toleranz wie im Aufprallmodell"); Near(s.cv, b.cv, 1e-9, s.segment + ": gleiche Streuung");
+            foreach (var x in NotfallSIM.Crash.FractureSpecs.All.Where(x => x.Segment.StartsWith(s.segment + " "))) Near(x.Fraction, s.fraction, 1e-6, x.InjuryId + ": Bruchstelle wie in der Darstellung");
+        }
+        Check(f.Column("Fuß links") != null && f.Column("Thorax") != null && f.Column("Kopf") == null && f.Shaft("Oberschenkel rechts") != null && f.Shaft("Oberarm rechts") == null, "Zuordnung der Segmente");
+
+        // Stauchgesetz: elastisch bis zur Bruchkraft, dann Rest, dann der nächste Wirbel
+        var spec = f.Column("Abdomen");
+        var c = new AxialColumn(spec);
+        double x0 = 0.004;
+        Near(c.Step(x0, 0), spec.stiffness_N_m * x0, 1, "elastisch"); Check(!c.Broken && c.Step(0, 0) == 0, "unter der Bruchkraft kommt alles zurück");
+        double peak = 0, work = 0, last = 0, low = double.MaxValue, end = spec.levels * (spec.crush_m + spec.strength_N * (1 - spec.residual) / spec.after_N_m) + spec.strength_N / spec.stiffness_N_m;
+        const int n = 20000;
+        for (int i = 1; i <= n; i++)
+        {
+            double x = end * i / n, force = c.Step(x, 0);
+            work += (force + last) / 2 * end / n; last = force; peak = Math.Max(peak, force);
+            if (c.Crush_m > spec.softening_m && c.Crush_m < spec.crush_m) low = Math.Min(low, force);
+        }
+        Near(peak, spec.strength_N, 20, "Höchstkraft = Bruchkraft"); Near(low, spec.strength_N * spec.residual, 20, "Restkraft im Bruch");
+        Check(c.Broken && c.Step(end - 0.002, 0) < last - 0.0019 * spec.stiffness_N_m, "Entlasten elastisch");
+        Check(work > 90 && work < 200, "Bruch nimmt Energie auf: " + work.ToString("0") + " J");
+        c.Rearm(); Near(c.Step(0, 0), 0, 1e-9, "neue Einwirkung beginnt ohne Kraft"); Check(c.Broken, "bleibt gebrochen");
+        // Rumpf (35 kg) mit 1, 2 und 4 m/s auf ein Gelenk: heil, begrenzt gebrochen, durchgeschlagen
+        Func<double, double, (double peak, double crush)> drop = (v0, dt) =>
+        {
+            var col = new AxialColumn(spec); double x = 0, v = v0, p = 0;
+            for (double t = 0; t < 0.3 && (v > 0 || col.Force_N > 0); t += dt) { double fo = col.Step(x, v); p = Math.Max(p, fo); v -= fo / 35 * dt; x += v * dt; }
+            return (p, col.Crush_m);
+        };
+        var slow = drop(0.8, 1e-4); var mid = drop(2, 1e-4); var fast = drop(4, 1e-4);
+        Check(slow.crush < 0.0005 && slow.peak < spec.strength_N * 1.001, "0,8 m/s: hält");
+        Check(mid.crush > 0.005 && mid.peak <= spec.strength_N * 1.001, "2 m/s: bricht, Kraft bleibt begrenzt");
+        Check(fast.peak > spec.strength_N && fast.crush > spec.levels * spec.crush_m, "4 m/s: schlägt durch");
+        Near(drop(2, 1e-5).crush, mid.crush, 0.0005, "unabhängig vom Zeitschritt");
+
+        // Biegebruch mit Tiefpass
+        var shaft = f.Shaft("Oberschenkel rechts");
+        Near(shaft.Tolerance_Nm(1.75), 447, 0.5, "Toleranz bei 1,75 m"); Near(shaft.Tolerance_Nm(1.6) / 447, Math.Pow(1.6 / 1.75, 3), 1e-6, "∝ Größe³");
+        var l = new ShaftLoad(447, f.filter_s);
+        Check(!l.Step(2000, 1e-5) && !l.Broken, "ein einzelner Rechenschritt bricht nichts");
+        l.Rearm(); int steps = 0; bool broke = false;
+        while (!broke && steps < 1000) { broke = l.Step(600, 1e-4); steps++; }
+        Check(broke && steps < 10 && l.Probability(shaft.cv) == 1 && !l.Step(600, 1e-4), "600 Nm brechen nach unter 1 ms, genau einmal");
+        l.Rearm(); Check(l.Broken, "bleibt gebrochen");
+        var half = new ShaftLoad(447, f.filter_s); for (int i = 0; i < 200; i++) half.Step(447 * 0.8, 1e-4);
+        Near(half.Probability(0.2), 0.159, 0.005, "80 % der Toleranz: 16 %");
+
+        // Teilung: beide Teile zusammen = Segment nach de Leva
+        foreach (var t in new[] { (10.6, 0.42, 0.42 * 0.41, 0.2, 0.04, 0.5), (3.25, 0.43, 0.43 * 0.446, 0.039, 0.006, 0.55) })
+        {
+            var p = ShaftSplit.Of(t.Item1, t.Item2, t.Item3, t.Item4, t.Item5, t.Item6);
+            Near(p.Mass1 + p.Mass2, t.Item1, 1e-9, "Masse"); Near((p.Mass1 * p.At1 + p.Mass2 * p.At2) / t.Item1, t.Item3, 1e-9, "Schwerpunkt");
+            double sum = p.Across1 + p.Across2 + p.Mass1 * Math.Pow(p.At1 - t.Item3, 2) + p.Mass2 * Math.Pow(p.At2 - t.Item3, 2);
+            Near(sum, t.Item4, t.Item4 * 0.001, "Trägheit quer"); Near(p.Along1 + p.Along2, t.Item5, 1e-9, "Trägheit längs");
+            Check(p.Mass1 > 0 && p.Mass2 > 0 && p.Across1 > 0 && p.Across2 > 0, "positive Teile");
+        }
+
+        // Messgrößen → Verletzung: gebrochen heißt sicher verletzt, am rechten Unterschenkel offen oder geschlossen, nie beides
+        var risk = Risk; var mech = Load<MechanismDatabaseFile>("mechanisms.json");
+        var setup = new CrashSetup { MechanismId = "fussgaenger", Age = 40, Male = true, Weight_kg = 78, Height_cm = 175, Speed_kmh = 40, Rescue_min = 20 };
+        int open = 0;
+        for (uint seed = 1; seed <= 300; seed++)
+        {
+            var m = new List<CrashMeasurement> { new CrashMeasurement { metric = "Unterschenkel rechts.Biegung", value = 1.01 }, new CrashMeasurement { metric = "Unterschenkel rechts.Bruch", value = 1 },
+                new CrashMeasurement { metric = "Unterschenkel rechts.F", value = 9 }, new CrashMeasurement { metric = "Oberschenkel links.Biegung", value = 1.01 }, new CrashMeasurement { metric = "Oberschenkel links.Bruch", value = 1 },
+                new CrashMeasurement { metric = "LWS.Bruch", value = 1 }, new CrashMeasurement { metric = "Fuß links.Bruch", value = 1 }, new CrashMeasurement { metric = "Oberschenkel rechts.Bruch", value = 0 }, new CrashMeasurement { metric = "Oberschenkel rechts.Biegung", value = 0.1 } };
+            var ids = InjuryRisk.BuildScenario(risk, mech, Injuries.injuries, m, setup, seed).Scenario.injuries.Select(i => i.injuryId).ToList();
+            Check(ids.Contains("femur_schaft_links") && ids.Contains("lwk1_berstungsfraktur") && ids.Contains("kalkaneusfraktur_links") && !ids.Contains("femur_schaft_rechts"), "gebrochen = verletzt: " + string.Join(", ", ids));
+            Check(ids.Count(i => i == "unterschenkel_offen_rechts" || i == "unterschenkelfraktur_rechts") == 1, "genau ein Unterschenkelbruch");
+            if (ids.Contains("unterschenkel_offen_rechts")) open++;
+        }
+        Check(open > 60 && open < 160, "offen in " + open + " von 300 Fällen");
     }
 
     static void ImpactModelChecks()

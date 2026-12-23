@@ -95,6 +95,7 @@
     {
       "injuryIds": [
         "unterschenkel_offen_rechts",
+        "unterschenkelfraktur_rechts",
         "amputation_unterschenkel_rechts"
       ]
     }

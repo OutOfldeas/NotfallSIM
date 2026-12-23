@@ -252,6 +252,9 @@ namespace NotfallSIM.Crash
         public double PeakForce_N, Area_cm2, MaxIndentation_m, SegmentLength_m;
         public int Side;               // −1 links, +1 rechts, 0 Mitte
         public string Surface;         // Fläche ("ground", "object:hammer" …), nur zur Anzeige
+        /// <summary>Gemessenes Biegemoment im Schaft und seine Toleranz (Nm; Moment −1 = nicht gemessen, dann aus der Kraft geschätzt).</summary>
+        public double Moment_Nm = -1, Tolerance_Nm;
+        public bool Broken;            // in der Rechnung gebrochen
     }
 
     /// <summary>Ergebnis eines eingedrungenen spitzen Gegenstands.</summary>
@@ -785,8 +788,10 @@ namespace NotfallSIM.Crash
                 {
                     var bone = m.fractures.longBones.FirstOrDefault(x => x.segment == key && b.Segment != null && b.Segment.StartsWith(key));
                     if (bone == null) continue;
-                    double p = LongBoneProbability(bone, b.PeakForce_N, b.SegmentLength_m);
-                    add(b.Side > 0 ? bone.injuryRight : bone.injuryLeft, p, 0.5 + 0.4 * p, $"{b.Segment} {b.PeakForce_N / 1000:0.0} kN quer");
+                    bool measured = b.Moment_Nm >= 0 && b.Tolerance_Nm > 0;
+                    double p = b.Broken ? 1 : !measured ? LongBoneProbability(bone, b.PeakForce_N, b.SegmentLength_m) : b.Moment_Nm > 0 ? Phi((b.Moment_Nm / b.Tolerance_Nm - 1) / bone.cv) : 0;
+                    add(b.Side > 0 ? bone.injuryRight : bone.injuryLeft, p, 0.5 + 0.4 * p, b.Broken ? $"{b.Segment} gebrochen bei {b.Tolerance_Nm:0} Nm"
+                        : measured ? $"{b.Segment} Biegemoment {b.Moment_Nm:0} von {b.Tolerance_Nm:0} Nm" : $"{b.Segment} {b.PeakForce_N / 1000:0.0} kN quer");
                 }
             }
             foreach (var pen in penetrations ?? new PenetrationResult[0])

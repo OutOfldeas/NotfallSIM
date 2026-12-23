@@ -1,0 +1,44 @@
+{
+  "version": "0.1",
+  "note": "Nachgeben von Knochen im Ragdoll (BoneModel.cs, BoneShaft.cs): Schaft von Femur und Unterschenkel in zwei Teilen, die ein starres Gelenk hält, bis das Biegemoment die Toleranz erreicht. Wirbelsäule und Rückfuß als Feder längs mit begrenzter Kraft. Bruch bei der mittleren Toleranz (50 %), nicht je Person gewürfelt.",
+  "filter_s": 0.0003,
+  "filterNote": "Tiefpass vor dem Vergleich mit der Toleranz (Annahme): einzelne Rechenschritte brechen keinen Knochen. In den Versuchen dauerte die Belastung bis zum Bruch 10–20 ms (Funk 2004).",
+  "shafts": [
+    {
+      "segment": "Oberschenkel", "fraction": 0.5, "moment_Nm": 447, "cv": 0.2, "refHeight_m": 1.75,
+      "residual_Nm_rad": 20, "residualDamping_Nms_rad": 1, "freeAngle_deg": 60, "stop_Nm_rad": 150, "sourceId": "kerrigan2004",
+      "note": "50 % Bruchrisiko bei 447 Nm in Schaftmitte (Kerrigan 2004); Funk 2004 maß 458 ± 95 Nm. Toleranz ∝ Körpergröße³. Nach dem Bruch halten nur Muskeln und Haut: 20 Nm/rad, ab 60° 150 Nm/rad (Annahmen)."
+    },
+    {
+      "segment": "Unterschenkel", "fraction": 0.55, "moment_Nm": 312, "cv": 0.2, "refHeight_m": 1.75,
+      "residual_Nm_rad": 10, "residualDamping_Nms_rad": 0.5, "freeAngle_deg": 60, "stop_Nm_rad": 80, "sourceId": "kerrigan2004",
+      "note": "50 % Bruchrisiko bei 312 Nm (Kerrigan 2004); Nyquist 1985 fand rund 320 Nm bei Männern. Restwerte Annahmen."
+    }
+  ],
+  "columns": [
+    {
+      "segment": "Abdomen", "label": "untere LWS", "metric": "LWS", "up": 1, "stiffness_N_m": 1200000, "damping_Ns_m": 2000,
+      "strength_N": 5500, "residual": 0.63, "softening_m": 0.003, "crush_m": 0.016, "after_N_m": 5800000, "levels": 2, "sourceId": "stemper2014",
+      "note": "Steifigkeit der LWS aus fünf Wirbelkörpern (5,8 kN/mm bei hoher Geschwindigkeit, Stemper 2014) und fünf Bandscheiben (6,55 kN/mm bei 1 m/s) in Reihe: 0,6 kN/mm, auf zwei Gelenke verteilt. Bruch bei 5,5 kN (ganze LWS, 3,8–7,9 kN, Stemper 2017, zitiert nach Tushak 2021; Duma 2006: 5,0 und 5,9 kN). Danach 63 % der Kraft (Vergleich gebrochener und heiler Wirbel, alte Spender, 1409 zu 2246 N), bis der Wirbel um 16 mm (60 % der Höhe, größte beobachtete Stauchung, Stemper 2011) zusammengedrückt ist; dann bricht der nächste (Brüche in mehreren Höhen: Stemper 2011), je Gelenk höchstens zwei (Annahme). Entfestigung über 3 mm und Dämpfung (Dämpfungsgrad ≈ 0,22) Annahmen."
+    },
+    {
+      "segment": "Thorax", "label": "obere LWS/Th12", "metric": "LWS", "up": 1, "stiffness_N_m": 1200000, "damping_Ns_m": 2000,
+      "strength_N": 5500, "residual": 0.63, "softening_m": 0.003, "crush_m": 0.016, "after_N_m": 5800000, "levels": 2, "sourceId": "stemper2014",
+      "note": "Wie die untere LWS. Die Brustwirbelsäule selbst bleibt starr (fehlt)."
+    },
+    {
+      "segment": "Fuß", "label": "Rückfuß", "metric": "Fuß", "up": -1, "stiffness_N_m": 1000000, "damping_Ns_m": 300,
+      "strength_N": 7670, "residual": 0.4, "softening_m": 0.003, "crush_m": 0.025, "after_N_m": 1000000, "levels": 1, "sourceId": "yoganandan2015",
+      "note": "Kalkaneus, Talus und Pilon: Bruch bei 7,67 kN (50 %, Yoganandan 2015, wie die Risikokurve). Nach dem Bruch trägt der Knochen die Last nicht mehr (Funk 2002, zitiert nach Springer 2018). Steifigkeit, Restkraft 40 % und Weg 25 mm sind Annahmen."
+    }
+  ],
+  "sources": [
+    { "id": "kerrigan2004", "citation": "Kerrigan JR, Drinkwater DC, Kam CY, et al. Tolerance of the human leg and thigh in dynamic latero-medial bending. Int J Crashworthiness. 2004;9(6):607-623.", "url": "https://doi.org/10.1533/ijcr.2004.0315" },
+    { "id": "funk2004", "citation": "Funk JR, Kerrigan JR, Crandall JR. Dynamic bending tolerance and elastic-plastic material properties of the human femur. Annu Proc Assoc Adv Automot Med. 2004;48:215-233.", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC3217417" },
+    { "id": "stemper2014", "citation": "Stemper BD, Yoganandan N, et al. Rate-dependent fracture characteristics of lumbar vertebral bodies. J Mech Behav Biomed Mater. 2014.", "url": "https://www.researchgate.net/publication/265055050_Rate-dependent_fracture_characteristics_of_lumbar_vertebral_bodies" },
+    { "id": "tushak2021", "citation": "Failure Tolerance of the Human Lumbar Spine in Combined Compression and Flexion Loading. arXiv:2105.11962; 2021 (zitiert Stemper 2017 und Duma 2006).", "url": "https://arxiv.org/pdf/2105.11962v1" },
+    { "id": "stemper2011", "citation": "Stemper BD, Storvik SG, Yoganandan N, et al. A new PMHS model for lumbar spine injuries during vertical acceleration. J Biomech Eng. 2011.", "url": "https://wbldb.lievers.net/10055481.html" },
+    { "id": "pmc9190195", "citation": "Druckversuche an 18 Brust- und Lendenwirbeln (Spender 65–78 Jahre), heil und nach dem Bruch.", "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC9190195/" },
+    { "id": "yoganandan2015", "citation": "Yoganandan N, et al. 2015: axiale Toleranz von Fuß und Unterschenkel (Risikokurve in injury_risk.json).", "url": "" }
+  ]
+}
