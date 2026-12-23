@@ -152,11 +152,7 @@ namespace NotfallSIM.Crash
         /// <summary>Anatomische Stellung des Gelenks jetzt (Grad).</summary>
         static JointAngles Angles(J j)
         {
-            var q = Quaternion.Inverse(j.Parent.rotation) * j.Child.rotation;
-            var dq = Quaternion.Inverse(j.Rest.Rest) * q;
-            JointStops.RotationVector(dq.x, dq.y, dq.z, dq.w, out double rx, out double ry, out double rz);
-            JointStops.Components(rx, ry, rz, new double[] { j.A.x, j.A.y, j.A.z }, new double[] { j.B.x, j.B.y, j.B.z },
-                                  out double tw, out double sy, out double sz);
+            j.Rest.Decompose(j.Parent.rotation, j.Child.rotation, j.A, j.B, out double tw, out double sy, out double sz);
             return j.Rest.Anatomical(tw, sy, sz);
         }
 
@@ -167,11 +163,7 @@ namespace NotfallSIM.Crash
             if (joint == null || joint.connectedBody == null) return false;
             var r = joint.GetComponent<JointRest>();
             if (r == null || r.Range == null) return false;
-            var q = Quaternion.Inverse(joint.connectedBody.rotation) * joint.transform.rotation;
-            var dq = Quaternion.Inverse(r.Rest) * q;
-            JointStops.RotationVector(dq.x, dq.y, dq.z, dq.w, out double rx, out double ry, out double rz);
-            JointStops.Components(rx, ry, rz, new double[] { joint.axis.x, joint.axis.y, joint.axis.z },
-                                  new double[] { joint.secondaryAxis.x, joint.secondaryAxis.y, joint.secondaryAxis.z }, out double tw, out double sy, out double sz);
+            r.Decompose(joint.connectedBody.rotation, joint.transform.rotation, joint.axis, joint.secondaryAxis, out double tw, out double sy, out double sz);
             a = r.Anatomical(tw, sy, sz);
             return true;
         }

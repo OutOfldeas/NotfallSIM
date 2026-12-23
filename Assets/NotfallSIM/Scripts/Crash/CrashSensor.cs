@@ -17,7 +17,7 @@ namespace NotfallSIM.Crash
 
         public readonly List<double> Accel_g = new List<double>();
         public readonly List<double> Force_kN = new List<double>();
-        /// <summary>Kontaktimpuls nach Seite gewichtet (− links, + rechts) und Summe der Impulse — für Abdomen.lateral.</summary>
+        /// <summary>Querkomponente der Kontakte (− Anprall von links, + von rechts) und ihre Summe, je mit Impuls × Kraft gewichtet — für Abdomen.lateral.</summary>
         public double LateralImpulse, TotalImpulse;
         /// <summary>Härtester Einzelkontakt (Impuls eines Schritts) und sein Partner — zur Diagnose unplausibler Messwerte.</summary>
         public float PeakImpulse_Ns; public string PeakPartner; public bool PeakPartnerSoft;
@@ -206,11 +206,14 @@ namespace NotfallSIM.Crash
                 sc.SlideVecLocal += transform.InverseTransformDirection(slideVec) * impulse;
                 if (kind.StartsWith("object:")) sc.StepPartnerAxis = transform.InverseTransformDirection(LongAxis(c.collider));
             }
-            if (c.contactCount > 0 && _body != null)
+            if (c.contactCount > 0)
             {
-                float side = Vector3.Dot(c.GetContact(0).point - transform.position, _body.right);
-                LateralImpulse += Mathf.Sign(side) * impulse;
-                TotalImpulse += impulse;
+                // Seite aus der Kraftrichtung (Normale zeigt vom Gegenstand auf dieses Körperteil), gewichtet mit Impuls × Kraft: Sitz und
+                // Gurt drücken lange, aber schwach. Vorher zählte nur, auf welcher Hälfte der Angriffspunkt lag — bei Lehne und Sitz
+                // entschieden Millimeter, und der Seitenaufprall von links galt als „von rechts“.
+                float w = impulse * impulse / SoftContact.StepDt;
+                LateralImpulse -= Vector3.Dot(c.GetContact(0).normal, transform.right) * w;
+                TotalImpulse += w;
             }
         }
     }
@@ -388,11 +391,7 @@ namespace NotfallSIM.Crash
             if (j == null || j.connectedBody == null) return false;
             var rest = j.GetComponent<JointRest>();
             if (rest == null) return false;
-            var q = Quaternion.Inverse(j.connectedBody.rotation) * j.transform.rotation;
-            var dq = Quaternion.Inverse(rest.Rest) * q;   // Drehung im Rahmen des Kindkörpers (Bezugslage), wie axis/secondaryAxis
-            JointStops.RotationVector(dq.x, dq.y, dq.z, dq.w, out double rx, out double ry, out double rz);
-            JointStops.Components(rx, ry, rz, new double[] { j.axis.x, j.axis.y, j.axis.z }, new double[] { j.secondaryAxis.x, j.secondaryAxis.y, j.secondaryAxis.z },
-                                  out twist, out swingY, out swingZ);
+            rest.Decompose(j.connectedBody.rotation, j.transform.rotation, j.axis, j.secondaryAxis, out twist, out swingY, out swingZ);
             return true;
         }
     }

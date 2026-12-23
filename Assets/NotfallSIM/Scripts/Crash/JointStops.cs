@@ -24,16 +24,41 @@ namespace NotfallSIM.Crash
         public static void Components(double rx, double ry, double rz, double[] axis, double[] secondary,
                                       out double twist, out double swingY, out double swingZ)
         {
-            var a = Unit(axis);
-            // secondaryAxis senkrecht zu axis machen (wie Unity), dann dritte Achse
-            double d = secondary[0] * a[0] + secondary[1] * a[1] + secondary[2] * a[2];
-            var b = Unit(new[] { secondary[0] - d * a[0], secondary[1] - d * a[1], secondary[2] - d * a[2] });
-            var c = new[] { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+            double[] a, b, c; Frame(axis, secondary, out a, out b, out c);
             // Vorzeichen wie die Grenzen des ConfigurableJoint: Unity misst die Beugung entgegen dem Drehvektor (in Unity gesehen:
             // sitzender Fahrer −108° nach dieser Rechnung, innerhalb der Grenze +140°; stehendes Knie −5…+3°)
             twist = -(rx * a[0] + ry * a[1] + rz * a[2]);
             swingY = rx * b[0] + ry * b[1] + rz * b[2];
             swingZ = rx * c[0] + ry * c[1] + rz * c[2];
+        }
+
+        /// <summary>Gelenkrahmen: axis, dazu senkrecht secondaryAxis (wie Unity), dann die dritte Achse.</summary>
+        static void Frame(double[] axis, double[] secondary, out double[] a, out double[] b, out double[] c)
+        {
+            a = Unit(axis);
+            double d = secondary[0] * a[0] + secondary[1] * a[1] + secondary[2] * a[2];
+            b = Unit(new[] { secondary[0] - d * a[0], secondary[1] - d * a[1], secondary[2] - d * a[2] });
+            c = new[] { a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0] };
+        }
+
+        /// <summary>
+        /// Zerlegung wie der Anschlag in PhysX (D6-Gelenk, Unity legt das Kind als ersten Körper an): Drehung um axis (Beugung) und Kippen der
+        /// Achse um die beiden anderen, Vorzeichen wie <see cref="Components"/>. Für Kugelgelenke: Der Drehvektor springt auf die andere Seite,
+        /// sobald Beugung und Drehung zusammen 180° überschreiten. Ein gehobener Arm galt dadurch als 90° überdehnt, und der einseitige
+        /// Anschlag schlug mit falschem Moment zu.
+        /// </summary>
+        public static void SwingTwist(double qx, double qy, double qz, double qw, double[] axis, double[] secondary,
+                                      out double twist, out double swingY, out double swingZ)
+        {
+            double[] a, b, c; Frame(axis, secondary, out a, out b, out c);
+            if (qw < 0) { qx = -qx; qy = -qy; qz = -qz; qw = -qw; }
+            double x = qx * a[0] + qy * a[1] + qz * a[2], y = qx * b[0] + qy * b[1] + qz * b[2], z = qx * c[0] + qy * c[1] + qz * c[2];
+            double n = Math.Sqrt(x * x + qw * qw);
+            const double deg = 180 / Math.PI;
+            if (n < 1e-9) { twist = 0; swingY = 4 * Math.Atan2(y, 1) * deg; swingZ = 4 * Math.Atan2(z, 1) * deg; return; }   // um 180° gekippt
+            twist = -2 * Math.Atan2(x, qw) * deg;
+            swingY = 4 * Math.Atan2((y * qw + z * x) / n, 1 + n) * deg;
+            swingZ = 4 * Math.Atan2((z * qw - x * y) / n, 1 + n) * deg;
         }
 
         /// <summary>Größte Überschreitung eines Anschlags (Grad, ≥ 0). low/high: Beugung nach −/+ (Beträge).</summary>

@@ -122,6 +122,7 @@ static class Tests
         Run("Tiefer Schnitt: Muskeln aus dem Modell, Retraktion quer zur Faser, Grund am Knochen", MuscleCutChecks);
         Run("Haut reißt: Platzwunde über Knochen (stumpf/Kante), Stichspalt, Spaltlinien", SkinTearChecks);
         Run("OP-Zugänge: Laparotomie und Clamshell-Thorakotomie, durchtrennte Gefäße", IncisionChecks);
+        Run("Kugelgelenk: Zerlegung in Beugung und Kippen wie in PhysX, ohne Sprung bei gehobenem Arm", SwingTwistChecks);
         Run("Gelenkanschläge: Winkel aus der Drehung, Überschreitung, Überstreckung; Risiko Knie/Schulter", JointStopChecks);
         Run("Verformbares Fahrzeug in allen Modi: Dellen aus dem Knautschweg (Seite, Front, Haube), Seitenaufprall zweier Gerüste", SoftImpactChecks);
         Run("Motorrad: Gabel, Nicken über das Vorderrad, PKW-Delle in Reihe; ISO-13232-Konfigurationen", MotorcycleChecks);
@@ -1389,6 +1390,47 @@ static class Tests
         Check(!hipAfter.Any(x => x.Contains("verkürzt")) && hipAfter.Any(x => x.StartsWith("Nach Reposition")), "Hüfte nach Reposition: " + string.Join(" | ", hipAfter));
         Check(!shAfter.Any(x => x.Contains("Epaulette")) && shAfter.Any(x => x.StartsWith("Nach Reposition")), "Schulter nach Reposition: " + string.Join(" | ", shAfter));
         Check(defs["hueftluxation_hinten_rechts"].criteria.Any(c => c.tags.Contains(log[0].Tag)), "Kriterium Reposition Hüfte passt zum Tag der Maßnahme");
+    }
+
+    /// <summary>Kugelgelenk: Zerlegung wie in PhysX, ohne Sprung bei gehobenem und gedrehtem Arm.</summary>
+    static void SwingTwistChecks()
+    {
+        Func<double[], double, double[]> rot = (ax, deg) => { double h = deg * Math.PI / 360, s = Math.Sin(h); return new[] { ax[0] * s, ax[1] * s, ax[2] * s, Math.Cos(h) }; };
+        Func<double[], double[], double[]> mul = (p, q) => new[] {
+            p[3] * q[0] + p[0] * q[3] + p[1] * q[2] - p[2] * q[1], p[3] * q[1] - p[0] * q[2] + p[1] * q[3] + p[2] * q[0],
+            p[3] * q[2] + p[0] * q[1] - p[1] * q[0] + p[2] * q[3], p[3] * q[3] - p[0] * q[0] - p[1] * q[1] - p[2] * q[2] };
+        double[] X = { 1, 0, 0 }, Y = { 0, 1, 0 }, Z = { 0, 0, 1 }; double t, y, z, rx, ry, rz, t2, y2, z2;
+        foreach (double a in new[] { -170.0, -90, -5, 0, 5, 90, 170 })
+        {
+            var q = rot(X, a); JointStops.SwingTwist(q[0], q[1], q[2], q[3], X, Y, out t, out y, out z);
+            Check(Math.Abs(t + a) < 1e-9 && Math.Abs(y) < 1e-9 && Math.Abs(z) < 1e-9, $"reine Beugung {a}°: {t:0.0}°");
+            q = rot(Y, a); JointStops.SwingTwist(q[0], q[1], q[2], q[3], X, Y, out t, out y, out z);
+            Check(Math.Abs(y - a) < 1e-9 && Math.Abs(z) < 1e-9 && Math.Abs(t) < 1e-9, $"reine Seitwärtsdrehung {a}°: {y:0.0}°");
+            q = rot(Z, a); JointStops.SwingTwist(q[0], q[1], q[2], q[3], X, Y, out t, out y, out z);
+            Check(Math.Abs(z - a) < 1e-9 && Math.Abs(y) < 1e-9 && Math.Abs(t) < 1e-9, $"reine Drehung um die dritte Achse {a}°: {z:0.0}°");
+        }
+        // kleine Winkel: wie der Drehvektor
+        var k = mul(rot(Y, 3), mul(rot(Z, -2), rot(X, 4)));
+        JointStops.SwingTwist(k[0], k[1], k[2], k[3], X, Y, out t, out y, out z);
+        JointStops.RotationVector(k[0], k[1], k[2], k[3], out rx, out ry, out rz); JointStops.Components(rx, ry, rz, X, Y, out t2, out y2, out z2);
+        Check(Math.Abs(t - t2) < 0.15 && Math.Abs(y - y2) < 0.15 && Math.Abs(z - z2) < 0.15, $"kleine Winkel wie der Drehvektor: {t:0.00}/{t2:0.00}, {y:0.00}/{y2:0.00}, {z:0.00}/{z2:0.00}");
+        // Arm 165° gebeugt und dabei zunehmend gedreht: Der Drehvektor springt, die Zerlegung bleibt stetig; Beugung 165° erhalten
+        double jumpRv = 0, jumpSt = 0, lastRv = 0, lastSt = 0; bool first = true;
+        for (double r = 0; r <= 85; r += 1)
+        {
+            var q = mul(rot(X, 165), rot(Z, r));   // q = Twist · Swing (Kind zuerst, wie Unity das Gelenk anlegt)
+            JointStops.SwingTwist(q[0], q[1], q[2], q[3], X, Y, out t, out y, out z);
+            JointStops.RotationVector(q[0], q[1], q[2], q[3], out rx, out ry, out rz); JointStops.Components(rx, ry, rz, X, Y, out t2, out y2, out z2);
+            Check(Math.Abs(t + 165) < 1e-6 && Math.Abs(Math.Sqrt(y * y + z * z) - r) < 1e-6, $"165° gebeugt, {r}° gedreht → {t:0.0}°, gekippt {Math.Sqrt(y * y + z * z):0.0}°");
+            if (!first) { jumpSt = Math.Max(jumpSt, Math.Abs(t - lastSt)); jumpRv = Math.Max(jumpRv, Math.Abs(t2 - lastRv)); }
+            first = false; lastSt = t; lastRv = t2;
+        }
+        Check(jumpSt < 1e-6, "Zerlegung stetig");
+        var up = mul(rot(X, 165), rot(new[] { 0, 0.8, 0.6 }, 72));   // gehobener Arm, 72° um eine schräge Achse gekippt
+        JointStops.RotationVector(up[0], up[1], up[2], up[3], out rx, out ry, out rz); JointStops.Components(rx, ry, rz, X, Y, out t2, out y2, out z2);
+        JointStops.SwingTwist(up[0], up[1], up[2], up[3], X, Y, out t, out y, out z);
+        Console.WriteLine($"        Arm 165° gebeugt, 72° schräg gekippt: Drehvektor {t2:0}/{y2:0}/{z2:0}°, PhysX {t:0}/{y:0}/{z:0}°");
+        Check(Math.Abs(t + 165) < 1e-6 && Math.Abs(t2 + 165) > 20, "Beugung bleibt erhalten, im Drehvektor nicht");
     }
 
     static void JointStopChecks()
