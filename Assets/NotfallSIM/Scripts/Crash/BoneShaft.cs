@@ -5,8 +5,9 @@ using UnityEngine;
 namespace NotfallSIM.Crash
 {
     /// <summary>
-    /// Röhrenknochen, der in der Physik brechen kann: Ober- und Unterschenkel bestehen aus zwei Körpern, die ein gesperrtes Gelenk an der
-    /// Bruchstelle hält. Dessen Moment quer zur Knochenachse ist das Biegemoment. Erreicht es die Toleranz, halten nur noch Muskeln und Haut:
+    /// Röhrenknochen, der in der Physik brechen kann: Ober- und Unterschenkel bestehen aus zwei Körpern, die ein Gelenk an der Bruchstelle
+    /// hält. Im Unfall ist es eine steife Feder — die Biegung des ganzen Schafts, gemessen im Dreipunktversuch — und ihr Moment das
+    /// Biegemoment; ein starres Gelenk gäbe jeden Stoß ungemildert weiter. Erreicht es die Toleranz, halten nur noch Muskeln und Haut:
     /// Das Bein knickt ein, der Stoßfänger bremst nicht länger das ganze Bein. Vorher trug der Knochen nach dem Bruch volle Last weiter.
     /// Beide Teile haben ihren Ursprung am proximalen Gelenk des Segments, Punkte im Segment gelten also für beide.
     /// </summary>
@@ -23,12 +24,27 @@ namespace NotfallSIM.Crash
         public Vector3 PivotLocal => Dir * Pivot_m;
         public bool Broken => Load.Broken;
 
-        /// <summary>Vor jedem Rechenschritt: Biegemoment des letzten Schritts prüfen.</summary>
-        public void Step(float dt, float time)
+        public float Stiffness_Nm_rad;
+
+        /// <summary>Im Unfall gibt der Schaft quer nach, sonst ist er gesperrt (beim Ziehen in der Sandbox rechnet Unity mit großen Schritten).</summary>
+        public void Begin(bool crash)
+        {
+            if (crash) Load.Rearm();
+            if (Broken || Joint == null) return;
+            Joint.angularXMotion = Joint.angularYMotion = crash ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Locked;   // z = Drehung um die Knochenachse
+        }
+
+        /// <summary>Vor jedem Rechenschritt: Biegemoment aus dem Knick zwischen beiden Teilen; bricht der Knochen, bleibt nur der Weichteilrest.</summary>
+        public void Step(float time)
         {
             if (Broken || Joint == null || Near.isKinematic && Far.isKinematic) return;
-            Vector3 m = Joint.currentTorque, d = Far.transform.TransformDirection(Dir);
-            if (Load.Step((m - Vector3.Dot(m, d) * d).magnitude, dt)) { BrokenAt_s = time; Release(); }
+            Vector3 dn = Near.transform.TransformDirection(Dir), df = Far.transform.TransformDirection(Dir), ax = Vector3.Cross(dn, df);
+            float s = ax.magnitude, angle = Mathf.Atan2(s, Vector3.Dot(dn, df));
+            Vector3 bend = s > 1e-7f ? ax * (angle / s) : Vector3.zero, w = Far.angularVelocity - Near.angularVelocity;
+            if (Load.Step(Stiffness_Nm_rad * angle)) { BrokenAt_s = time; Release(); return; }
+            Vector3 m = Stiffness_Nm_rad * bend + (float)Spec.damping_Nms_rad * (w - Vector3.Dot(w, df) * df);
+            if (!Far.isKinematic) Far.AddTorque(-m);
+            if (!Near.isKinematic) Near.AddTorque(m);
         }
 
         void Release()
@@ -68,7 +84,7 @@ namespace NotfallSIM.Crash
                 Vector3 b = Parent.transform.InverseTransformPoint(Child.transform.TransformPoint(Joint.anchor));
                 Joint.autoConfigureConnectedAnchor = false; Joint.connectedAnchor = b;
             }
-            Law.Rearm();
+            if (crash) Law.Rearm(); else Law.Rest();
             Joint.zMotion = crash ? ConfigurableJointMotion.Free : ConfigurableJointMotion.Locked;   // z = Längsachse (Quer × vorn)
         }
 

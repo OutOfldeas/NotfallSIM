@@ -85,7 +85,7 @@ namespace NotfallSIM.Crash
         {
             _clock = on ? clock : null;
             foreach (var c in _rd.Columns) c.Begin(on);
-            if (on) foreach (var s in _rd.Shafts) s.Load.Rearm();
+            foreach (var s in _rd.Shafts) s.Begin(on);
             foreach (var j in _joints)
             {
                 if (j.Rest.Range.kind != "kugel" || !j.Rest.Segment.StartsWith("Oberarm") || j.Joint == null) continue;
@@ -114,7 +114,7 @@ namespace NotfallSIM.Crash
         {
             float now = _clock != null ? _clock() : 0;
             foreach (var c in _rd.Columns) c.Apply(now);
-            if (_clock != null) foreach (var s in _rd.Shafts) s.Step(SoftContact.StepDt, now);
+            if (_clock != null) foreach (var s in _rd.Shafts) s.Step(now);
             for (int i = 0; i < _joints.Count; i++) _angles[i] = Angles(_joints[i]);
             _model.Evaluate(_angles, _moments);
             for (int i = 0; i < _joints.Count; i++)

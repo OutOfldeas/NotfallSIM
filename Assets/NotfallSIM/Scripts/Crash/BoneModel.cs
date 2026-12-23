@@ -10,10 +10,13 @@ namespace NotfallSIM.Crash
     {
         public string segment;                 // Anfang des Segmentnamens ("Oberschenkel")
         public double fraction, moment_Nm, cv, refHeight_m;
+        public double breakAngle_deg, damping_Nms_rad;         // Knick beim Bruch (Biegung des ganzen Schafts, in einem Gelenk zusammengefasst)
         public double residual_Nm_rad, residualDamping_Nms_rad, freeAngle_deg, stop_Nm_rad;   // Weichteile nach dem Bruch
         public string sourceId, note;
         /// <summary>Toleranz (Nm) bei der Körpergröße: Widerstandsmoment ∝ Länge³.</summary>
         public double Tolerance_Nm(double height_m) => refHeight_m > 0 ? moment_Nm * Math.Pow(height_m / refHeight_m, 3) : moment_Nm;
+        /// <summary>Biegesteifigkeit des Ersatzgelenks (Nm/rad): Toleranz ÷ Knick beim Bruch. EI/L wächst wie die Toleranz mit Länge³.</summary>
+        public double Stiffness_Nm_rad(double height_m) => Tolerance_Nm(height_m) / (breakAngle_deg * Math.PI / 180);
     }
 
     /// <summary>Knochen, der längs gestaucht wird und bricht (Wirbel, Rückfuß), siehe <see cref="AxialColumn"/>.</summary>
@@ -32,8 +35,7 @@ namespace NotfallSIM.Crash
     [Serializable]
     public class BoneModelFile
     {
-        public string version, note, filterNote;
-        public double filter_s;
+        public string version, note;
         public ShaftSpec[] shafts;
         public ColumnSpec[] columns;
         public BoneSource[] sources;
@@ -76,7 +78,9 @@ namespace NotfallSIM.Crash
         }
 
         /// <summary>Neue Einwirkung: Das Gelenk steht wieder in seiner Bezugslage, der Knochen bleibt gebrochen.</summary>
-        public void Rearm() { _offset = 0; Force_N = 0; Peak_N = 0; }
+        public void Rearm() { Rest(); Peak_N = 0; }
+        /// <summary>Ende der Einwirkung: keine Kraft mehr, die Spitze bleibt ablesbar.</summary>
+        public void Rest() { _offset = 0; Force_N = 0; }
 
         /// <summary>Kraft (N, Druck positiv) bei der Stauchung x (m) und der Geschwindigkeit v (m/s, stauchend positiv).</summary>
         public double Step(double x, double v)
@@ -94,21 +98,21 @@ namespace NotfallSIM.Crash
         }
     }
 
-    /// <summary>Biegemoment eines Schafts gegen seine Toleranz, mit Tiefpass (<see cref="BoneModelFile.filter_s"/>).</summary>
+    /// <summary>Biegemoment eines Schafts gegen seine Toleranz.</summary>
     public sealed class ShaftLoad
     {
-        public readonly double Tolerance_Nm, Filter_s;
+        public readonly double Tolerance_Nm;
         public double Moment_Nm { get; private set; }
         public double Peak_Nm { get; private set; }
         public bool Broken { get; private set; }
 
-        public ShaftLoad(double tolerance_Nm, double filter_s) { Tolerance_Nm = tolerance_Nm; Filter_s = filter_s; }
+        public ShaftLoad(double tolerance_Nm) { Tolerance_Nm = tolerance_Nm; }
 
         /// <summary>true in dem Schritt, in dem der Knochen bricht.</summary>
-        public bool Step(double moment_Nm, double dt)
+        public bool Step(double moment_Nm)
         {
             if (Broken) return false;
-            Moment_Nm += (moment_Nm - Moment_Nm) * dt / (Filter_s + dt);
+            Moment_Nm = moment_Nm;
             Peak_Nm = Math.Max(Peak_Nm, Moment_Nm);
             return Broken = Moment_Nm >= Tolerance_Nm;
         }

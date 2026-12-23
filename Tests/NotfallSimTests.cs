@@ -4034,7 +4034,7 @@ static class Tests
         // Stauchgesetz: elastisch bis zur Bruchkraft, dann Rest, dann der nächste Wirbel
         var spec = f.Column("Abdomen");
         var c = new AxialColumn(spec);
-        double x0 = 0.004;
+        double x0 = 0.003;
         Near(c.Step(x0, 0), spec.stiffness_N_m * x0, 1, "elastisch"); Check(!c.Broken && c.Step(0, 0) == 0, "unter der Bruchkraft kommt alles zurück");
         double peak = 0, work = 0, last = 0, low = double.MaxValue, end = spec.levels * (spec.crush_m + spec.strength_N * (1 - spec.residual) / spec.after_N_m) + spec.strength_N / spec.stiffness_N_m;
         const int n = 20000;
@@ -4046,7 +4046,7 @@ static class Tests
         }
         Near(peak, spec.strength_N, 20, "Höchstkraft = Bruchkraft"); Near(low, spec.strength_N * spec.residual, 20, "Restkraft im Bruch");
         Check(c.Broken && c.Step(end - 0.002, 0) < last - 0.0019 * spec.stiffness_N_m, "Entlasten elastisch");
-        Check(work > 90 && work < 200, "Bruch nimmt Energie auf: " + work.ToString("0") + " J");
+        Check(work > 70 && work < 180, "Bruch nimmt Energie auf: " + work.ToString("0") + " J");
         c.Rearm(); Near(c.Step(0, 0), 0, 1e-9, "neue Einwirkung beginnt ohne Kraft"); Check(c.Broken, "bleibt gebrochen");
         // Rumpf (35 kg) mit 1, 2 und 4 m/s auf ein Gelenk: heil, begrenzt gebrochen, durchgeschlagen
         Func<double, double, (double peak, double crush)> drop = (v0, dt) =>
@@ -4064,13 +4064,12 @@ static class Tests
         // Biegebruch mit Tiefpass
         var shaft = f.Shaft("Oberschenkel rechts");
         Near(shaft.Tolerance_Nm(1.75), 447, 0.5, "Toleranz bei 1,75 m"); Near(shaft.Tolerance_Nm(1.6) / 447, Math.Pow(1.6 / 1.75, 3), 1e-6, "∝ Größe³");
-        var l = new ShaftLoad(447, f.filter_s);
-        Check(!l.Step(2000, 1e-5) && !l.Broken, "ein einzelner Rechenschritt bricht nichts");
-        l.Rearm(); int steps = 0; bool broke = false;
-        while (!broke && steps < 1000) { broke = l.Step(600, 1e-4); steps++; }
-        Check(broke && steps < 10 && l.Probability(shaft.cv) == 1 && !l.Step(600, 1e-4), "600 Nm brechen nach unter 1 ms, genau einmal");
+        // Dreipunktversuch (Funk 2004): 420 mm Stützweite, 17,6 mm Durchbiegung beim Bruch
+        Near(447 / shaft.Stiffness_Nm_rad(1.75) * 420 / 4, 17.6, 0.1, "Durchbiegung beim Bruch (mm)");
+        var l = new ShaftLoad(447);
+        Check(!l.Step(400) && l.Step(450) && l.Probability(shaft.cv) == 1 && !l.Step(600), "bricht über 447 Nm, genau einmal");
         l.Rearm(); Check(l.Broken, "bleibt gebrochen");
-        var half = new ShaftLoad(447, f.filter_s); for (int i = 0; i < 200; i++) half.Step(447 * 0.8, 1e-4);
+        var half = new ShaftLoad(447); half.Step(447 * 0.8); half.Step(10);
         Near(half.Probability(0.2), 0.159, 0.005, "80 % der Toleranz: 16 %");
 
         // Teilung: beide Teile zusammen = Segment nach de Leva
@@ -4082,6 +4081,10 @@ static class Tests
             Near(sum, t.Item4, t.Item4 * 0.001, "Trägheit quer"); Near(p.Along1 + p.Along2, t.Item5, 1e-9, "Trägheit längs");
             Check(p.Mass1 > 0 && p.Mass2 > 0 && p.Across1 > 0 && p.Across2 > 0, "positive Teile");
         }
+
+        // Wirbelsäule bricht bei der Kraft, bei der auch die Risikokurve 50 % hat
+        Near(spec.strength_N / 1000, Risk.metrics.First(m => m.id == "LWS.Fz").curve.x50, 1e-9, "LWS: Bruchkraft = 50-%-Wert");
+        Near(f.Column("Fuß rechts").strength_N / 1000, Risk.metrics.First(m => m.id == "Unterschenkel rechts.Fax").curve.x50, 1e-9, "Rückfuß: Bruchkraft = 50-%-Wert");
 
         // Messgrößen → Verletzung: gebrochen heißt sicher verletzt, am rechten Unterschenkel offen oder geschlossen, nie beides
         var risk = Risk; var mech = Load<MechanismDatabaseFile>("mechanisms.json");

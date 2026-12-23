@@ -1082,8 +1082,8 @@ namespace NotfallSIM.Crash
             }
             foreach (var grp in rd.Columns.GroupBy(c => c.Spec.metric + (c.Segment.EndsWith("rechts") ? " rechts" : c.Segment.EndsWith("links") ? " links" : "")))
                 add(grp.Key + ".Bruch", grp.Any(c => c.Law.Broken) ? 1 : 0);
-            Debug.Log("[Crash] Knochen — " + string.Join("; ", rd.Shafts.Select(sh => $"{sh.Segment} {sh.Load.Peak_Nm:0}/{sh.Load.Tolerance_Nm:0} Nm{(sh.Broken ? $" gebrochen bei {sh.BrokenAt_s * 1000:0} ms" : "")}")
-                      .Concat(rd.Columns.Select(c => $"{c.Spec.label}{(c.Segment.StartsWith("Fuß") ? c.Segment.Substring(3) : "")} {c.Law.Peak_N / 1000:0.0} kN, {c.Law.Crush_m * 1000:0.0} mm bleibend{(c.Law.Broken ? $" ab {c.BrokenAt_s * 1000:0} ms" : "")}"))));
+            Debug.Log("[Crash] Knochen — " + string.Join("; ", rd.Shafts.Select(sh => $"{sh.Segment} {sh.Load.Peak_Nm:0}/{sh.Load.Tolerance_Nm:0} Nm{(sh.Broken ? $" gebrochen bei {(sh.BrokenAt_s - CrashStart) * 1000:0} ms" : "")}")
+                      .Concat(rd.Columns.Select(c => $"{c.Spec.label}{(c.Segment.StartsWith("Fuß") ? c.Segment.Substring(3) : "")} {c.Law.Peak_N / 1000:0.0} kN, {c.Law.Crush_m * 1000:0.0} mm bleibend{(c.Law.Broken ? $" ab {(c.BrokenAt_s - CrashStart) * 1000:0} ms" : "")}"))));
             if (rd.AnkleJointRight) add("Sprunggelenk rechts.Inversion", g.AnkleInvR_deg);
             if (rd.AnkleJointLeft) add("Sprunggelenk links.Inversion", g.AnkleInvL_deg);
             // NIC gilt nur für den Heckanprall (dafür ist er abgeleitet): frontal drückt der Airbag den Kopf zurück, beim Motorrad kam 200 heraus

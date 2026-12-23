@@ -367,7 +367,7 @@ namespace NotfallSIM.Crash
                 if (s.name == "Oberarm links") rd.ShoulderJointLeft = j;
             }
 
-            FinishShafts(rd, boneModel);
+            FinishShafts(rd);
             if (boneModel != null)
                 for (int i = 0; i < n; i++)
                 {
@@ -515,7 +515,7 @@ namespace NotfallSIM.Crash
         }
 
         /// <summary>Masse, Schwerpunkt und Trägheit auf beide Teile verteilen und sie starr verbinden.</summary>
-        static void FinishShafts(Ragdoll rd, BoneModelFile model)
+        static void FinishShafts(Ragdoll rd)
         {
             foreach (var s in rd.Shafts)
             {
@@ -526,7 +526,7 @@ namespace NotfallSIM.Crash
                 float kx = 2 * t.x / (t.x + t.z), kz = 2 * t.z / (t.x + t.z);
                 Set(s.Near, p.Mass1, off + (float)p.At1 * s.Dir, q, p.Across1, p.Along1, kx, kz);
                 Set(s.Far, p.Mass2, off + (float)p.At2 * s.Dir, q, p.Across2, p.Along2, kx, kz);
-                s.Load = new ShaftLoad(s.Spec.Tolerance_Nm(rd.Height_m), model.filter_s);
+                s.Load = new ShaftLoad(s.Spec.Tolerance_Nm(rd.Height_m)); s.Stiffness_Nm_rad = (float)s.Spec.Stiffness_Nm_rad(rd.Height_m);
                 var j = s.Far.gameObject.AddComponent<ConfigurableJoint>();
                 j.connectedBody = s.Near;
                 j.anchor = s.PivotLocal;
