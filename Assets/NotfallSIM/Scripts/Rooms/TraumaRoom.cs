@@ -20,12 +20,12 @@ namespace NotfallSIM.Rooms
             var root = new GameObject("Schockraum").transform;
 
             // ---- Materialien
-            var floorMat = Pbr("Boden", new Color(0.58f, 0.60f, 0.60f), 0, 0.45f, FloorTexture());
-            floorMat.mainTextureScale = new Vector2(RoomX * 2 / 0.6f, RoomZ * 2 / 0.6f);
+            var floorMat = Pbr("Boden", new Color(0.62f, 0.66f, 0.68f), 0, 0.62f, FloorTexture());
+            floorMat.mainTextureScale = new Vector2(RoomX * 2 / 1.6f, RoomZ * 2 / 1.6f);   // Kachel der Textur 1,6 m: PVC-Bahnen mit Schweißnaht
             var wall = Pbr("Wand", new Color(0.80f, 0.85f, 0.83f), 0, 0.25f);
             var wallLow = Pbr("Wandschutz", new Color(0.55f, 0.66f, 0.66f), 0, 0.35f);
             var ceiling = Pbr("Decke", new Color(0.92f, 0.93f, 0.93f), 0, 0.1f);
-            var steel = Pbr("Edelstahl", new Color(0.78f, 0.79f, 0.80f), 0.9f, 0.62f);
+            var steel = Pbr("Edelstahl", new Color(0.72f, 0.73f, 0.74f), 1f, 0.66f);
             var dark = Pbr("Kunststoff dunkel", new Color(0.12f, 0.13f, 0.14f), 0, 0.45f);
             var white = Pbr("Kunststoff weiß", new Color(0.90f, 0.91f, 0.90f), 0, 0.55f);
             var mattress = Pbr("Matratze", new Color(0.13f, 0.20f, 0.30f), 0, 0.35f);
@@ -54,8 +54,16 @@ namespace NotfallSIM.Rooms
             var t = new GameObject("Trage").transform; t.SetParent(root, false);
             Box(t, "Liegefläche", new Vector3(0, MattressTop - 0.05f, 0), new Vector3(0.68f, 0.10f, 2.05f), mattress);
             Box(t, "Rahmen", new Vector3(0, MattressTop - 0.14f, 0), new Vector3(0.72f, 0.08f, 2.0f), steel);
-            Box(t, "Seitengitter rechts", new Vector3(-0.38f, MattressTop + 0.06f, 0.05f), new Vector3(0.025f, 0.04f, 1.2f), steel);
-            Box(t, "Seitengitter links", new Vector3(0.38f, MattressTop + 0.06f, 0.05f), new Vector3(0.025f, 0.04f, 1.2f), steel);
+            foreach (int s in new[] { -1, 1 })
+            {
+                // Seitengitter aus Rohr, abgesenkt: Holm, zwei Querrohre, Pfosten
+                string sn = s < 0 ? "rechts" : "links"; float x = s * 0.385f;
+                Cyl(t, "Seitengitter " + sn, new Vector3(x, MattressTop + 0.055f, 0.05f), new Vector3(0.028f, 0.60f, 0.028f), steel, new Vector3(90, 0, 0));
+                Cyl(t, "Gitterrohr " + sn, new Vector3(x, MattressTop - 0.035f, 0.05f), new Vector3(0.018f, 0.58f, 0.018f), steel, new Vector3(90, 0, 0));
+                for (int i = 0; i < 4; i++) Cyl(t, "Pfosten " + sn, new Vector3(x, MattressTop - 0.035f, -0.52f + i * 0.38f), new Vector3(0.018f, 0.09f, 0.018f), steel);
+                Box(t, "Schiene " + sn, new Vector3(s * 0.366f, MattressTop - 0.135f, 0), new Vector3(0.014f, 0.045f, 1.96f), steel);
+            }
+            Cyl(t, "Schiebegriff", new Vector3(0, MattressTop - 0.04f, 1.09f), new Vector3(0.03f, 0.26f, 0.03f), dark, new Vector3(0, 0, 90));
             Box(t, "Säule", new Vector3(0, 0.38f, 0), new Vector3(0.28f, 0.55f, 0.4f), dark);
             Box(t, "Fahrgestell", new Vector3(0, 0.12f, 0), new Vector3(0.6f, 0.08f, 1.7f), dark);
             foreach (var p in new[] { new Vector3(-0.26f, 0.06f, 0.78f), new Vector3(0.26f, 0.06f, 0.78f), new Vector3(-0.26f, 0.06f, -0.78f), new Vector3(0.26f, 0.06f, -0.78f) })
@@ -72,9 +80,9 @@ namespace NotfallSIM.Rooms
             spot.transform.SetParent(lamp, false);
             spot.transform.position = new Vector3(0.05f, RoomH - 0.8f, 0.2f);
             spot.transform.rotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
-            spot.type = LightType.Spot; spot.spotAngle = 70; spot.innerSpotAngle = 35; spot.range = 4.5f;
-            spot.intensity = 6f; spot.color = new Color(1f, 0.97f, 0.92f);
-            spot.shadows = LightShadows.Soft; spot.shadowStrength = 0.6f;
+            spot.type = LightType.Spot; spot.spotAngle = 92; spot.innerSpotAngle = 40; spot.range = 5f;
+            spot.intensity = 2.5f; spot.color = new Color(1f, 0.97f, 0.92f);
+            spot.shadows = LightShadows.Soft; spot.shadowStrength = 0.8f;
 
             // ---- Deckenleuchten
             for (int ix = -1; ix <= 1; ix += 2)
@@ -85,7 +93,7 @@ namespace NotfallSIM.Rooms
                     var l = new GameObject("Licht Decke").AddComponent<Light>();
                     l.transform.SetParent(root, false);
                     l.transform.position = pos + Vector3.down * 0.15f;
-                    l.type = LightType.Point; l.range = 6f; l.intensity = 0.9f; l.color = new Color(0.95f, 0.98f, 1f);
+                    l.type = LightType.Point; l.range = 9f; l.intensity = 2.9f; l.color = new Color(0.95f, 0.98f, 1f);
                     l.shadows = LightShadows.None;
                 }
 
@@ -134,6 +142,9 @@ namespace NotfallSIM.Rooms
             Box(root, "Arbeitsfläche", new Vector3(RoomX - 0.3f, 0.9f, 1.2f), new Vector3(0.6f, 0.05f, 1.8f), steel);
             Box(root, "Unterschrank", new Vector3(RoomX - 0.3f, 0.44f, 1.2f), new Vector3(0.58f, 0.86f, 1.78f), white);
 
+            // Leuchten sind Flächen, keine Punkte: OP-Leuchte 0,3 m Radius in 1,25 m (tan 0,24), Deckenfelder ≈ 0,14 (NsLib.hlsl)
+            Shader.SetGlobalFloat("_NsLightSize", 0.2f);
+
             // ---- Umgebungslicht
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = new Color(0.55f, 0.58f, 0.60f);
@@ -160,6 +171,7 @@ namespace NotfallSIM.Rooms
             go.transform.localPosition = pos;
             go.transform.localScale = size;
             go.GetComponent<Renderer>().sharedMaterial = mat;
+            var round = RoundedBox.For(size); if (round != null) go.GetComponent<MeshFilter>().sharedMesh = round;
             return go;
         }
 
@@ -195,17 +207,19 @@ namespace NotfallSIM.Rooms
         /// <summary>Fliesen-/Vinylmuster als Textur (zur Laufzeit erzeugt).</summary>
         static Texture2D FloorTexture()
         {
-            const int n = 256;
+            // Krankenhaus-PVC: helle Bahn mit eingestreuten Körnern (2–6 mm) in drei Tönen, je 1,6 m eine Schweißnaht
+            const int n = 512;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { name = "Boden", wrapMode = TextureWrapMode.Repeat };
-            var rnd = new System.Random(3);
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    bool grout = x < 2 || y < 2;
-                    float speck = (float)rnd.NextDouble() * 0.06f;
-                    float v = grout ? 0.62f : 0.9f + speck - 0.03f * Mathf.PerlinNoise(x * 0.05f, y * 0.05f);
-                    tex.SetPixel(x, y, new Color(v, v, v * 0.99f));
-                }
+            var rnd = new System.Random(3); var px = new Color[n * n];
+            for (int i = 0; i < px.Length; i++) { float v = 0.90f + 0.03f * (float)rnd.NextDouble(); px[i] = new Color(v, v, v * 0.995f); }
+            var tones = new[] { new Color(0.70f, 0.74f, 0.76f), new Color(0.99f, 0.99f, 0.98f), new Color(0.55f, 0.62f, 0.66f) };
+            for (int k = 0; k < 9000; k++)
+            {
+                int cx = rnd.Next(n), cy = rnd.Next(n); float r = 0.4f + 0.9f * (float)rnd.NextDouble(); var c = tones[rnd.Next(5) > 3 ? 2 : rnd.Next(2)];
+                for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) { float w = Mathf.Clamp01(r - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f) * 0.75f; int q = (cy + dy + n) % n * n + (cx + dx + n) % n; px[q] = Color.Lerp(px[q], c, w); }
+            }
+            for (int y = 0; y < n; y++) for (int x = 0; x < 2; x++) px[y * n + x] = new Color(0.66f, 0.70f, 0.72f);
+            tex.SetPixels(px);
             tex.Apply();
             return tex;
         }

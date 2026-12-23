@@ -127,70 +127,71 @@ namespace NotfallSIM.Anatomy
             return Math.Max(p.widthMin_mm, Math.Min(p.widthMax_mm, w));
         }
 
-        /// <summary>Band entlang des Pfads (geglättet), Breite in Modelleinheiten, sich zur Front hin verjüngend.</summary>
-        public static void BuildStrip(Rivulet r, float[] pos, float[] normals, float width)
+        public const int StripColumns = 6;
+
+        /// <summary>
+        /// Rinnsal als gewölbter Wulst auf der Haut: Pfad geglättet und alle <paramref name="step"/> neu abgetastet, quer
+        /// <see cref="StripColumns"/> Felder mit Linsenprofil (Höhe = 0,42 · halbe Breite, höchstens <paramref name="maxHeight"/>: Benetzung mit etwa
+        /// 40° Randwinkel), alle Ecken auf die Haut gelegt. Breite schwankt leicht und nimmt zur Front ab. Maße in Modelleinheiten.
+        /// </summary>
+        /// <param name="adj">Nachbarn der Hautecken (zum Anlegen an die Haut); null = nur die Pfadecken</param>
+        public static void BuildStrip(Rivulet r, float[] pos, float[] normals, float width, List<int>[] adj = null, float step = 0.0022f, float maxHeight = 0.0007f)
         {
             var p = r.Path;
-            int n = p.Length;
-            if (n < 2) { r.Pos = new float[0]; r.Nrm = new float[0]; r.Across = new float[0]; r.Along = new float[0]; r.Src = new int[0]; r.Triangles = new int[0]; return; }
-            // Pfad glätten: Chaikin (zwei Durchgänge) — weiche Kurven statt Kanten des Hautnetzes; Quelle je Punkt = nächster Pfadvertex
-            var pts = new List<float[]>(); var srcOf = new List<int>();
-            for (int i = 0; i < n; i++) { pts.Add(new[] { pos[3 * p[i]], pos[3 * p[i] + 1], pos[3 * p[i] + 2] }); srcOf.Add(p[i]); }
-            for (int it = 0; it < 2; it++)
+            r.Pos = new float[0]; r.Nrm = new float[0]; r.Across = new float[0]; r.Along = new float[0]; r.Src = new int[0]; r.Triangles = new int[0];
+            if (p.Length < 2) return;
+            // Hautecken um den Pfad (zwei Ringe), Lage auf der Haut = Tangentialebene der nächsten Ecke
+            var cand = new HashSet<int>(p);
+            if (adj != null) for (int ring = 0; ring < 2; ring++) foreach (int v in cand.ToArray()) foreach (int w in adj[v]) cand.Add(w);
+            var near = cand.ToArray();
+            Func<float[], int> Snap = q =>
             {
-                var np = new List<float[]> { pts[0] }; var ns = new List<int> { srcOf[0] };
-                for (int i = 0; i < pts.Count - 1; i++)
-                {
-                    var a = pts[i]; var b = pts[i + 1];
-                    np.Add(new[] { 0.75f * a[0] + 0.25f * b[0], 0.75f * a[1] + 0.25f * b[1], 0.75f * a[2] + 0.25f * b[2] }); ns.Add(srcOf[i]);
-                    np.Add(new[] { 0.25f * a[0] + 0.75f * b[0], 0.25f * a[1] + 0.75f * b[1], 0.25f * a[2] + 0.75f * b[2] }); ns.Add(srcOf[i + 1]);
-                }
-                np.Add(pts[pts.Count - 1]); ns.Add(srcOf[srcOf.Count - 1]);
-                pts = np; srcOf = ns;
-            }
-            n = pts.Count;
-            var c = new float[3 * n];
-            for (int i = 0; i < n; i++) for (int j = 0; j < 3; j++) c[3 * i + j] = pts[i][j];
-            p = srcOf.ToArray();
-            var arc = new float[n];
-            for (int i = 1; i < n; i++)
+                int best = near[0]; float bd = float.MaxValue;
+                foreach (int v in near) { float dx = pos[3 * v] - q[0], dy = pos[3 * v + 1] - q[1], dz = pos[3 * v + 2] - q[2], d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = v; } }
+                float h = (q[0] - pos[3 * best]) * normals[3 * best] + (q[1] - pos[3 * best + 1]) * normals[3 * best + 1] + (q[2] - pos[3 * best + 2]) * normals[3 * best + 2];
+                for (int j = 0; j < 3; j++) q[j] -= h * normals[3 * best + j];
+                return best;
+            };
+            var pts = p.Select(v => new[] { pos[3 * v], pos[3 * v + 1], pos[3 * v + 2] }).ToList();
+            for (int it = 0; it < 14; it++)
             {
-                float dx = c[3 * i] - c[3 * i - 3], dy = c[3 * i + 1] - c[3 * i - 2], dz = c[3 * i + 2] - c[3 * i - 1];
-                arc[i] = arc[i - 1] + (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                var old = pts.Select(x => (float[])x.Clone()).ToList();
+                for (int i = 1; i + 1 < pts.Count; i++) { for (int j = 0; j < 3; j++) pts[i][j] = 0.5f * old[i][j] + 0.25f * (old[i - 1][j] + old[i + 1][j]); if (it % 4 == 3) Snap(pts[i]); }
             }
-            float total = Math.Max(1e-6f, arc[n - 1]);
-            r.Pos = new float[6 * n]; r.Nrm = new float[6 * n]; r.Across = new float[2 * n]; r.Along = new float[2 * n]; r.Src = new int[2 * n];
+            var arc = new float[pts.Count]; for (int i = 1; i < arc.Length; i++) arc[i] = arc[i - 1] + (float)Math.Sqrt(Sq(pts[i][0] - pts[i - 1][0]) + Sq(pts[i][1] - pts[i - 1][1]) + Sq(pts[i][2] - pts[i - 1][2]));
+            float total = arc[arc.Length - 1]; if (total < 1e-5f) return;
+            int n = Math.Max(3, (int)Math.Ceiling(total / step) + 1), C = StripColumns, W = C + 1, k0 = 0; var c = new float[n][]; var src = new int[n];
             for (int i = 0; i < n; i++)
             {
-                int a = Math.Max(0, i - 1), b = Math.Min(n - 1, i + 1);
-                var t = new[] { c[3 * b] - c[3 * a], c[3 * b + 1] - c[3 * a + 1], c[3 * b + 2] - c[3 * a + 2] };
-                var nv = new[] { normals[3 * p[i]], normals[3 * p[i] + 1], normals[3 * p[i] + 2] };
-                var side = Cross(nv, t);
-                float sl = (float)Math.Sqrt(side[0] * side[0] + side[1] * side[1] + side[2] * side[2]);
-                if (sl > 0) for (int j = 0; j < 3; j++) side[j] /= sl;
-                float along = arc[i] / total;
-                float half = width / 2 * (1 - 0.6f * along * along) * (i == 0 ? 0.6f : 1);   // an der Quelle schmaler, zur Front spitz
-                for (int k = 0; k < 2; k++)
+                float a0 = total * i / (n - 1); while (k0 < pts.Count - 2 && arc[k0 + 1] < a0) k0++;
+                float u = Math.Min(1, Math.Max(0, (a0 - arc[k0]) / Math.Max(1e-9f, arc[k0 + 1] - arc[k0])));
+                c[i] = new[] { pts[k0][0] + (pts[k0 + 1][0] - pts[k0][0]) * u, pts[k0][1] + (pts[k0 + 1][1] - pts[k0][1]) * u, pts[k0][2] + (pts[k0 + 1][2] - pts[k0][2]) * u };
+                src[i] = Snap(c[i]);
+            }
+            r.Pos = new float[3 * W * n]; r.Nrm = new float[3 * W * n]; r.Across = new float[W * n]; r.Along = new float[W * n]; r.Src = new int[W * n];
+            for (int i = 0; i < n; i++)
+            {
+                int a = Math.Max(0, i - 2), b = Math.Min(n - 1, i + 2); float along = i / (float)(n - 1), sm = along * total;
+                var t = new[] { c[b][0] - c[a][0], c[b][1] - c[a][1], c[b][2] - c[a][2] };
+                // Normale über drei Nachbarpunkte gemittelt: weiche Lichter statt Facetten
+                var nv = new float[3]; for (int q = a; q <= b; q++) for (int j = 0; j < 3; j++) nv[j] += normals[3 * src[q] + j]; Unit(nv);
+                var side = Cross(nv, t); Unit(side);
+                float half = width / 2 * (1 - 0.35f * along * along) * (0.82f + 0.36f * Wave(sm / 0.011f, src[0])), h0 = Math.Min(0.42f * half, maxHeight);
+                for (int k = 0; k < W; k++)
                 {
-                    float sgn = k == 0 ? -1 : 1;
-                    for (int j = 0; j < 3; j++)
-                    {
-                        r.Pos[6 * i + 3 * k + j] = c[3 * i + j] + sgn * half * side[j];
-                        r.Nrm[6 * i + 3 * k + j] = nv[j];
-                    }
-                    r.Across[2 * i + k] = k;      // quer 0 links … 1 rechts; der Shader formt daraus das Profil (Mitte voll)
-                    r.Along[2 * i + k] = along;
-                    r.Src[2 * i + k] = p[i];
+                    float x = 2f * k / C - 1; int o = W * i + k; var q = new float[3];
+                    for (int j = 0; j < 3; j++) q[j] = c[i][j] + x * half * side[j];
+                    int sv = Snap(q); float h = h0 * (1 - x * x), slope = -2 * h0 * x / half; var m = new float[3];
+                    for (int j = 0; j < 3; j++) { r.Pos[3 * o + j] = q[j] + h * nv[j]; m[j] = nv[j] - slope * side[j]; }
+                    Unit(m); for (int j = 0; j < 3; j++) r.Nrm[3 * o + j] = m[j];
+                    r.Across[o] = k / (float)C; r.Along[o] = along; r.Src[o] = sv;
                 }
             }
+            // Umlaufsinn: quer × längs zeigt nach außen (side = n × t)
             var tris = new List<int>();
             for (int i = 0; i < n - 1; i++)
-            {
-                int l0 = 2 * i, r0 = 2 * i + 1, l1 = 2 * i + 2, r1 = 2 * i + 3;
-                tris.AddRange(new[] { l0, l1, r0, r0, l1, r1 });
-            }
+                for (int k = 0; k < C; k++) { int a = W * i + k, b = a + 1, d = a + W, e = d + 1; tris.AddRange(new[] { a, d, b, b, d, e }); }
             r.Triangles = tris.ToArray();
-            // Ausrichtung: Dreiecke zur Hautnormalen hin drehen
             for (int t = 0; t < r.Triangles.Length; t += 3)
             {
                 int i0 = r.Triangles[t], i1 = r.Triangles[t + 1], i2 = r.Triangles[t + 2];
@@ -199,6 +200,16 @@ namespace NotfallSIM.Anatomy
                 var fn = Cross(e1, e2);
                 if (fn[0] * r.Nrm[3 * i0] + fn[1] * r.Nrm[3 * i0 + 1] + fn[2] * r.Nrm[3 * i0 + 2] < 0) { r.Triangles[t + 1] = i2; r.Triangles[t + 2] = i1; }
             }
+        }
+
+        static float Sq(float x) => x * x;
+        static void Unit(float[] v) { float l = (float)Math.Sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); if (l > 1e-12f) { v[0] /= l; v[1] /= l; v[2] /= l; } }
+        /// <summary>Stetige Zufallsfolge 0..1.</summary>
+        static float Wave(float x, int seed)
+        {
+            int i = (int)Math.Floor(x); float f = x - i; f = f * f * (3 - 2 * f);
+            Func<int, float> h = k => { unchecked { uint v = (uint)(k * 374761393 + seed * 668265263); v = (v ^ (v >> 13)) * 1274126177u; return ((v ^ (v >> 16)) & 0xffffff) / 16777215f; } };
+            return h(i) * (1 - f) + h(i + 1) * f;
         }
 
         static float Dist(float[] p, int a, int b)

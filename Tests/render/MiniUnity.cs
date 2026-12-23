@@ -283,6 +283,12 @@ namespace UnityEngine
                 v[i] = p; float mg = q.magnitude; n[i] = mg > 1e-12f ? q / mg : Vector3.up;
             }
         }
+        public Vector4[] PosedTangents()
+        {
+            var m = sharedMesh; var t = m.tangents; if (t.Length != m.vertexCount || m.BW.Length != t.Length) return new Vector4[0]; var bp = m.BP;
+            for (int i = 0; i < t.Length; i++) { int b = m.BW[i].boneIndex0; var d = (bones[b].localToWorldMatrix * bp[b]).MultiplyVector(new Vector3(t[i].x, t[i].y, t[i].z)).normalized; t[i] = new Vector4(d.x, d.y, d.z, t[i].w); }
+            return t;
+        }
         static void Add(Matrix4x4[] bm, int b, float x, Vector3 v, Vector3 n, ref Vector3 p, ref Vector3 q) { if (x <= 0) return; p += bm[b].MultiplyPoint3x4(v) * x; q += bm[b].MultiplyVector(n) * x; }
         public void BakeMesh(Mesh o) => BakeMesh(o, false);
         public void BakeMesh(Mesh o, bool useScale) { Posed(out var v, out var n); var t = transform; var inv = (useScale ? t.localToWorldMatrix : Matrix4x4.TRS(t.position, t.rotation, Vector3.one)).inverse; for (int i = 0; i < v.Length; i++) { v[i] = inv.MultiplyPoint3x4(v[i]); n[i] = inv.MultiplyVector(n[i]).normalized; } o.Clear(); o.indexFormat = sharedMesh.indexFormat; o.vertices = v; o.normals = n; o.subMeshCount = sharedMesh.subMeshCount; for (int s = 0; s < sharedMesh.subMeshCount; s++) o.SetTriangles(sharedMesh.GetTriangles(s), s); }

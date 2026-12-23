@@ -14,11 +14,13 @@ namespace NotfallSIM.Anatomy
     /// Annahme). Das quere Durchtrennen des Sternums ist nicht dargestellt (zwei Öffnungen).</item>
     /// </list>
     /// Lage aus Rippen, Knorpeln, Xiphoid und Hüftbeinen des Anatomiemodells. Die Laparotomie wird mit Haken offen gehalten
-    /// (4 cm je Seite, Annahme); der Thorakotomieschnitt klafft wie ein Schnitt gleicher Länge (Rippensperrer nicht dargestellt).
+    /// (4 cm je Seite, Annahme); der Thorakotomieschnitt mit Rippensperrer (3 cm je Seite, Annahme).
     /// </summary>
     public static class Incisions
     {
         public const double OpenHalfGape_m = 0.04;
+        /// <summary>Thorakotomie mit Rippensperrer: 3 cm je Seite (Annahme); Mulden hinter den Organen, damit man nicht durch den Körper sieht.</summary>
+        public const double ThoraxHalfGape_m = 0.03, LaparotomyCavity_m = 0.07, ThoraxCavity_m = 0.09;
 
         static IEnumerable<float[]> Verts(AnatomyData d, params string[] names)
         {
@@ -91,7 +93,7 @@ namespace NotfallSIM.Anatomy
                 }
             }
             double wall = walls.Count > 0 ? walls.Average() : 0.03;
-            list.Add(new SkinCutSpec { Start = a, End = b, Inside = new[] { 0f, (yTop + ySym) / 2, -0.05f }, Depth_m = wall, HalfGape_m = OpenHalfGape_m, StopAtOrgan = true, ThroughBone = true });
+            list.Add(new SkinCutSpec { Start = a, End = b, Inside = new[] { 0f, (yTop + ySym) / 2, -0.05f }, Depth_m = wall, HalfGape_m = OpenHalfGape_m, StopAtOrgan = true, ThroughBone = true, Cavity_m = LaparotomyCavity_m, Refine_m = 0.0025 });
             return list;
         }
 
@@ -125,7 +127,7 @@ namespace NotfallSIM.Anatomy
                     if (bone != null) walls.Add(bone.To_m + 0.003);
                 }
                 double wall = walls.Count > 0 ? walls.Average() : 0.03;
-                list.Add(new SkinCutSpec { Start = sternum, End = mal, Inside = centre, Depth_m = wall, StopAtOrgan = true, ThroughBone = true, Segments = thorax });
+                list.Add(new SkinCutSpec { Start = sternum, End = mal, Inside = centre, Depth_m = wall, HalfGape_m = ThoraxHalfGape_m, StopAtOrgan = true, ThroughBone = true, Segments = thorax, Cavity_m = ThoraxCavity_m, Refine_m = 0.0025 });
             }
             return list;
         }

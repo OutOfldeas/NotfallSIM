@@ -24,30 +24,74 @@ namespace NotfallSIM.Anatomy
             int n0 = mesh.vertexCount;
             if (n0 != md.Positions.Length / 3) { Debug.LogWarning("[Schnitt] Hautnetz und Anatomiedaten passen nicht zusammen."); return null; }
 
-            // aktueller Stand der Teilnetze (Amputation kürzt Teilnetz 0)
+            if (spec.Refine_m > 0) { Refine(rig, si, spec); md = rig.Data.Meshes[si]; }
+            var cut = rig.Cut;
+            var r = SkinCut.Apply(Current(rig, si), spec, null, cut?.Depth, cut?.Sub, SkinCut.TissueFromModel(rig.Data), cut?.Kind, cut?.Color, cut?.Closed);
+            if (r == null) return null;
+            Transfer(smr, md, r.Mesh, r.Source, r.Source);
+            rig.Data.Meshes[si] = r.Mesh;
+            rig.Cut = new SkinCutSnapshot { Mesh = r.Mesh, Depth = r.WallDepth, Sub = r.Subcutis, Kind = r.Tissue, Color = r.TissueColor, Closed = r.Closed };
+            AnatomyBuilder.SetWoundAttributes(smr, r.WallDepth, r.Subcutis, r.Tissue, r.TissueColor);
+            return r;
+        }
+
+        /// <summary>Hautnetz mit dem aktuellen Stand der Teilnetze (Amputation kürzt Teilnetz 0).</summary>
+        static AnatomyMeshData Current(AnatomyRig rig, int si)
+        {
+            var md = rig.Data.Meshes[si]; var mesh = rig.Skin.sharedMesh;
             var subs = new List<int[]>();
             for (int s = 0; s < mesh.subMeshCount; s++) subs.Add(mesh.GetTriangles(s));
             while (subs.Count < 2) subs.Add(new int[0]);
             var info = SkinCut.Clone(md.Info);
             info.submeshes = subs.Select(x => x.Length).ToArray();
             info.indexCount = info.submeshes.Sum();
-            var cur = new AnatomyMeshData { Info = info, Positions = md.Positions, Indices = subs.SelectMany(x => x).ToArray(), Bones = md.Bones, Weight0 = md.Weight0, Detail = md.Detail, BlendShapes = md.BlendShapes };
-            var cut = rig.Cut;
-            var r = SkinCut.Apply(cur, spec, null, cut?.Depth, cut?.Sub, SkinCut.TissueFromModel(rig.Data), cut?.Kind, cut?.Color, cut?.Closed);
-            if (r == null) return null;
+            return new AnatomyMeshData { Info = info, Positions = md.Positions, Indices = subs.SelectMany(x => x).ToArray(), Bones = md.Bones, Weight0 = md.Weight0, Detail = md.Detail, BlendShapes = md.BlendShapes };
+        }
 
-            int n = r.Mesh.Positions.Length / 3;
-            var src = r.Source;
-            // Ecken: neue Ruhelage + Versatz, den das alte Netz an der Herkunftsecke hatte (Netz = Modell, ggf. verändert)
-            var oldV = mesh.vertices;
-            var v = new Vector3[n];
+        /// <summary>Haut um die Schnittlinie feiner vernetzen (Wundrand ≈ 1 mm statt 4 mm).</summary>
+        static void Refine(AnatomyRig rig, int si, SkinCutSpec spec) => Refine(rig, si, SkinRefine.Near(Current(rig, si), spec.Start, spec.End, spec.Refine_m));
+
+        /// <summary>Haut an einer Ebene feiner vernetzen (Amputation), nur Ecken der angegebenen Segmente.</summary>
+        public static void RefinePlane(AnatomyRig rig, float[] o, float[] n, double edge, double reach, HashSet<int> segments)
+        {
+            int si = rig.Data.Meshes.FindIndex(m => m.Info.layer == "skin"); if (si < 0) return;
+            var h = rig.Data.Header; float limit = 0.12f;      // nur die betroffene Gliedmaße, nicht die Gegenseite auf gleicher Höhe
+            Refine(rig, si, SkinRefine.Near(Current(rig, si), (x, y, z) =>
+            {
+                double dx = x - o[0], dy = y - o[1], dz = z - o[2], d = dx * n[0] + dy * n[1] + dz * n[2], r = System.Math.Sqrt(System.Math.Max(0, dx * dx + dy * dy + dz * dz - d * d));
+                return r > limit || x * o[0] < 0 ? 1 : System.Math.Abs(d);
+            }, edge, reach));
+        }
+
+        static void Refine(AnatomyRig rig, int si, SkinRefineResult f)
+        {
+            if (f == null) return;
+            var md = rig.Data.Meshes[si];
+            Transfer(rig.Skin, md, f.Mesh, f.A, f.B);
+            rig.Data.Meshes[si] = f.Mesh;
+            var c = rig.Cut; int n = f.A.Length;
+            if (c == null) return;
+            rig.Cut = new SkinCutSnapshot { Mesh = f.Mesh, Depth = SkinRefine.Pad(c.Depth, 1, n, -1), Sub = SkinRefine.Pad(c.Sub, 1, n, 0), Kind = SkinRefine.Pad(c.Kind, 1, n, -1),
+                                            Color = SkinRefine.Pad(c.Color, 4, n, 0), Closed = SkinRefine.Spread(c.Closed, 3, n, f.A, f.B) };
+            AnatomyBuilder.SetWoundAttributes(rig.Skin, rig.Cut.Depth, rig.Cut.Sub, rig.Cut.Kind, rig.Cut.Color);
+        }
+
+        /// <summary>
+        /// Unity-Netz auf das neue Hautnetz umstellen. Jede neue Ecke übernimmt das Mittel ihrer Eltern <paramref name="A"/>, <paramref name="B"/>
+        /// (Schnitt: beide gleich) für alles, was am alten Netz hing: Versatz, Gewichte (auch der Bruchstücke), Blendshapes, Merkmale.
+        /// </summary>
+        static void Transfer(SkinnedMeshRenderer smr, AnatomyMeshData old, AnatomyMeshData md, int[] A, int[] B)
+        {
+            var mesh = smr.sharedMesh; int n0 = mesh.vertexCount, n = md.Positions.Length / 3;
+            var oldV = mesh.vertices; var oldW = mesh.boneWeights; var ofs = new Vector3[n]; var v = new Vector3[n]; var w = new BoneWeight[n];
             for (int i = 0; i < n; i++)
             {
-                var p = new Vector3(r.Mesh.Positions[3 * i], r.Mesh.Positions[3 * i + 1], r.Mesh.Positions[3 * i + 2]);
-                int k = src[i];
-                v[i] = p + (oldV[k] - new Vector3(md.Positions[3 * k], md.Positions[3 * k + 1], md.Positions[3 * k + 2]));
+                var p = new Vector3(md.Positions[3 * i], md.Positions[3 * i + 1], md.Positions[3 * i + 2]); int a = A[i], b = B[i];
+                if (a == i) { ofs[i] = oldV[i] - new Vector3(old.Positions[3 * i], old.Positions[3 * i + 1], old.Positions[3 * i + 2]); w[i] = oldW[i]; }
+                else { ofs[i] = (ofs[a] + ofs[b]) * 0.5f; w[i] = a == b ? w[a] : Mix(w[a], w[b]); }
+                v[i] = p + ofs[i];
             }
-            var uv2Old = new List<Vector3>(); mesh.GetUVs(2, uv2Old);
+            var uv2 = new List<Vector3>(); mesh.GetUVs(2, uv2); var uv5 = new List<Vector2>(); mesh.GetUVs(5, uv5);
             var bind = mesh.bindposes;
             // Blendshapes sichern (Name, Gewicht, Deltas je Bild)
             var shapes = new List<(string name, float weight, List<(float w, Vector3[] dv)> frames)>();
@@ -58,7 +102,7 @@ namespace NotfallSIM.Anatomy
                 {
                     var dv = new Vector3[n0];
                     mesh.GetBlendShapeFrameVertices(b, f, dv, null, null);
-                    frames.Add((mesh.GetBlendShapeFrameWeight(b, f), dv));
+                    frames.Add((mesh.GetBlendShapeFrameWeight(b, f), Spread(dv, n, A, B)));
                 }
                 shapes.Add((mesh.GetBlendShapeName(b), smr.GetBlendShapeWeight(b), frames));
             }
@@ -67,42 +111,52 @@ namespace NotfallSIM.Anatomy
             mesh.ClearBlendShapes();
             mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.vertices = v;
-            mesh.SetUVs(0, Enumerable.Range(0, n).Select(i => new Vector3(r.Mesh.Positions[3 * i], r.Mesh.Positions[3 * i + 1], r.Mesh.Positions[3 * i + 2])).ToList());
-            if (uv2Old.Count == n0) mesh.SetUVs(2, Enumerable.Range(0, n).Select(i => uv2Old[src[i]]).ToList());
-            AnatomyBuilder.SkinDetail(mesh, r.Mesh);
-            var w = new BoneWeight[n];
-            for (int i = 0; i < n; i++)
+            mesh.SetUVs(0, Enumerable.Range(0, n).Select(i => new Vector3(md.Positions[3 * i], md.Positions[3 * i + 1], md.Positions[3 * i + 2])).ToList());
+            if (uv2.Count == n0) mesh.SetUVs(2, Spread(uv2.ToArray(), n, A, B).ToList());
+            AnatomyBuilder.SkinDetail(mesh, md, uv5.Count != n0);
+            if (uv5.Count == n0)     // Krümmung übernehmen: am feineren Netz neu gerechnet wäre sie nur an den alten Kanten ungleich null
             {
-                float w0 = r.Mesh.Weight0[i] / 255f;
-                w[i] = new BoneWeight { boneIndex0 = r.Mesh.Bones[2 * i], weight0 = w0, boneIndex1 = r.Mesh.Bones[2 * i + 1], weight1 = 1 - w0 };
+                var c = Spread(uv5.Select(x => new Vector3(x.x, x.y, 0)).ToArray(), n, A, B); mesh.SetUVs(5, c.Select(x => new Vector2(x.x, x.y)).ToList());
             }
             mesh.boneWeights = w;
             mesh.bindposes = bind;
-            var sm = r.Mesh.Info.submeshes;
+            var sm = md.Info.submeshes;
             mesh.subMeshCount = sm.Length;
             int off = 0;
             for (int s = 0; s < sm.Length; s++)
             {
                 var tri = new int[sm[s]];
-                System.Array.Copy(r.Mesh.Indices, off, tri, 0, sm[s]);
+                System.Array.Copy(md.Indices, off, tri, 0, sm[s]);
                 mesh.SetTriangles(tri, s);
                 off += sm[s];
             }
-            foreach (var sh in shapes)
-                foreach (var fr in sh.frames)
-                {
-                    var dv = new Vector3[n];
-                    for (int i = 0; i < n; i++) dv[i] = fr.dv[src[i]];
-                    mesh.AddBlendShapeFrame(sh.name, fr.w, dv, null, null);
-                }
+            foreach (var sh in shapes) foreach (var fr in sh.frames) mesh.AddBlendShapeFrame(sh.name, fr.w, fr.dv, null, null);
             mesh.RecalculateNormals();
             mesh.RecalculateBounds();
             smr.sharedMesh = mesh;
             for (int b = 0; b < shapes.Count; b++) smr.SetBlendShapeWeight(b, shapes[b].weight);
+        }
 
-            rig.Data.Meshes[si] = r.Mesh;
-            rig.Cut = new SkinCutSnapshot { Mesh = r.Mesh, Depth = r.WallDepth, Sub = r.Subcutis, Kind = r.Tissue, Color = r.TissueColor, Closed = r.Closed };
-            AnatomyBuilder.SetWoundAttributes(smr, r.WallDepth, r.Subcutis, r.Tissue, r.TissueColor);
+        static Vector3[] Spread(Vector3[] v, int n, int[] A, int[] B)
+        {
+            var r = new Vector3[n];
+            for (int i = 0; i < n; i++) r[i] = A[i] == i ? v[i] : A[i] == B[i] ? r[A[i]] : (r[A[i]] + r[B[i]]) * 0.5f;
+            return r;
+        }
+
+        /// <summary>Mittel zweier Knochengewichte (höchstens vier Knochen).</summary>
+        static BoneWeight Mix(BoneWeight a, BoneWeight b)
+        {
+            var acc = new Dictionary<int, float>();
+            System.Action<int, float> Add = (k, w) => { if (w > 0) acc[k] = (acc.TryGetValue(k, out var x) ? x : 0) + w * 0.5f; };
+            Add(a.boneIndex0, a.weight0); Add(a.boneIndex1, a.weight1); Add(a.boneIndex2, a.weight2); Add(a.boneIndex3, a.weight3);
+            Add(b.boneIndex0, b.weight0); Add(b.boneIndex1, b.weight1); Add(b.boneIndex2, b.weight2); Add(b.boneIndex3, b.weight3);
+            var t = acc.OrderByDescending(x => x.Value).Take(4).ToArray(); float sum = t.Sum(x => x.Value); var r = new BoneWeight();
+            if (sum <= 0) return a;
+            if (t.Length > 0) { r.boneIndex0 = t[0].Key; r.weight0 = t[0].Value / sum; }
+            if (t.Length > 1) { r.boneIndex1 = t[1].Key; r.weight1 = t[1].Value / sum; }
+            if (t.Length > 2) { r.boneIndex2 = t[2].Key; r.weight2 = t[2].Value / sum; }
+            if (t.Length > 3) { r.boneIndex3 = t[3].Key; r.weight3 = t[3].Value / sum; }
             return r;
         }
 

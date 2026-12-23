@@ -68,6 +68,10 @@ static class Tests
         Run("Differenzialdiagnosen: eindeutige IDs, Argumente gültig, spezifisches Argument bevorzugt", Differentials);
         Run("Anatomie: body.bin vollständig lesbar, Skelett plausibel", AnatomyFileReads);
         Run("Feine Haut: Merkmale, wasserdicht, Lidschluss, Übergabe beim Schnitt", SkinDetailData);
+        Run("Offene Wunden: feines Netz am Rand, gezackt bis auf den Knochen, Gewebebrücken, Blutspiegel", OpenWoundMeshes);
+        Run("Amputationsstumpf: Querschnitt aus dem Modell, Fläche nach distal, Knochenende mit Rinde und Mark", StumpFromModel);
+        Run("Tropfspuren: Fleckgröße nach Laan 2014, Flugbahn mit Luftwiderstand, Landung auf Trage oder Boden", BloodStainPhysics);
+        Run("Augen: Lidschluss nach GCS, Pupillen (Einklemmung, Opioid, Stillstand), Lidrand aus dem Modell", EyeSignsState);
         Run("Hals: eigenes Segment zwischen Thorax und Kopf, Gelenke C7/T1 und C0/C1, Halshaut am Hals", NeckSegmentChecks);
         Run("Hand und Fuß: eigene Segmente am Hand- und Sprunggelenk, Massen nach de Leva, Haut und Knochen zugeordnet", HandFootSegmentChecks);
         Run("Nachträgliche Verletzungen: Kriterien und präklinischer Blutverlust für die Rettungszeit", LateInjuryChecks);
@@ -1711,6 +1715,119 @@ static class Tests
             Check(data.Meshes.First(m => m.Info.name == name).Info.segment == iH, name + " gehört zum Hals");
         Check(data.Meshes.First(m => m.Info.name == "mandible").Info.segment == iK, "Unterkiefer bleibt am Kopf");
         Check(SkinMarks.ExamRegion("Hals") == "Kopf", "Hals wird mit dem Kopf untersucht");
+    }
+
+    static AnatomyData _body;
+    static AnatomyData Body()
+    {
+        if (_body == null)
+            _body = AnatomyFile.Read(File.ReadAllBytes(Path.Combine(DataRoot, "anatomy", "body.bin")), json =>
+            {
+                var ser = new DataContractJsonSerializer(typeof(AnatomyHeader));
+                using (var st = new MemoryStream(Encoding.UTF8.GetBytes(json))) return (AnatomyHeader)ser.ReadObject(st);
+            });
+        return new AnatomyData { Header = _body.Header, Meshes = new List<AnatomyMeshData>(_body.Meshes) };
+    }
+
+    static int OpenEdges(int[] idx)
+    {
+        var c = new Dictionary<long, int>();
+        for (int k = 0; k < idx.Length; k += 3) for (int j = 0; j < 3; j++) { int a = idx[k + j], b = idx[k + (j + 1) % 3]; long e = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a; c.TryGetValue(e, out int n); c[e] = n + 1; }
+        return c.Values.Count(v => v == 1);
+    }
+
+    static void OpenWoundMeshes()
+    {
+        var data = Body(); var skin = data.Meshes[0]; float scale = 1.75f / data.Header.modelHeight; var f = Load<InjuryVisualsFile>("injury_visuals.json");
+        int all = (skin.Info.submeshes[0] + skin.Info.submeshes[1]) / 3, tc = skin.Info.submeshes[0] / 3;
+        var nrm = SkinMarks.VertexNormals(skin.Positions, skin.Indices, all); var adj = SkinMarks.Adjacency(skin.Info.vertexCount, skin.Indices, tc);
+        var tissue = SkinCut.TissueFromModel(data); int done = 0;
+        foreach (var m in f.marks.Where(OpenWounds.IsOpen))
+        {
+            var p = SkinMarks.Select(data, m, scale, tc, nrm, adj); var spec = OpenWounds.Plan(data, m, p, scale);
+            Check(spec != null, m.id + ": keine Schnittvorgabe"); if (spec == null) continue; done++;
+            // Netz am Rand fein und weiter wasserdicht, alte Ecken unverändert, neue zwischen ihren Eltern
+            var r = SkinRefine.Near(skin, spec.Start, spec.End, spec.Refine_m); Check(r != null, m.id + ": Haut nicht verfeinert"); if (r == null) continue;
+            int n0 = skin.Info.vertexCount, n = r.Mesh.Info.vertexCount; Check(n > n0 && r.Mesh.Positions.Length == 3 * n && r.Mesh.Weight0.Length == n && r.Mesh.Detail.Length == 8 * n && r.Mesh.BlendShapes.All(b => b.Length == 3 * n), m.id + ": Werte je Ecke");
+            if (done <= 2) Check(OpenEdges(r.Mesh.Indices) == OpenEdges(skin.Indices), m.id + ": Verfeinern hat die Haut geöffnet");
+            Check(Enumerable.Range(0, 3 * n0).All(i => r.Mesh.Positions[i] == skin.Positions[i]) && Enumerable.Range(n0, n - n0).All(i => r.A[i] < i && r.B[i] < i), m.id + ": alte Ecken verschoben oder Eltern nach dem Kind");
+            var mid = new[] { (spec.Start[0] + spec.End[0]) / 2, (spec.Start[1] + spec.End[1]) / 2, (spec.Start[2] + spec.End[2]) / 2 }; double longest = 0;
+            for (int k = 0; k < r.Mesh.Info.submeshes[0]; k += 3) for (int j = 0; j < 3; j++) { int a = r.Mesh.Indices[k + j], b = r.Mesh.Indices[k + (j + 1) % 3]; if (Dist3(r.Mesh.Positions, a, mid) < 0.005) longest = Math.Max(longest, Dist3(r.Mesh.Positions, a, new[] { r.Mesh.Positions[3 * b], r.Mesh.Positions[3 * b + 1], r.Mesh.Positions[3 * b + 2] })); }
+            Check(longest < 1.6 * spec.Refine_m, $"{m.id}: Kante am Rand {longest * 1000:F2} mm");
+            var c = SkinCut.Apply(r.Mesh, spec, null, null, null, tissue); Check(c != null, m.id + ": nicht geschnitten"); if (c == null) continue;
+            bool blunt = OpenWounds.Blunt(m); double dep = c.Geometry.Depth * scale;
+            if (blunt && m.kind != "offene_fraktur") Check(c.Tissue.Contains((float)TissueKind.Bone), m.id + ": Platzwunde reicht nicht bis zum Knochen");
+            if (m.kind == "stichwunde") Check(dep > 0.02 && spec.Bridges == 0 && spec.Ragged_m == 0, m.id + $": Stich {dep * 1000:F0} mm, glatte Ränder");
+            Check(blunt == (spec.Bridges > 0 && spec.Ragged_m > 0), m.id + ": Zeichen stumpfer Gewalt");
+            // Faserrichtung bzw. Farbe und Tiefe des Grunds je Wandecke
+            for (int i = c.WallStart; i < c.Mesh.Info.vertexCount; i += 37) Check(c.TissueColor[4 * i + 3] >= c.WallDepth[i] - 1e-5f, m.id + ": Tiefe des Wundgrunds kleiner als die Wandecke");
+            // Blutspiegel liegt zwischen Rand und Grund, Volumen plausibel
+            var l = OpenWounds.Level(c, 0.5); Check(l != null && l.Thickness.Max() > 0 && l.Thickness.Max() <= c.Geometry.Depth * 0.52 && l.Tris.Length > 0, m.id + ": Blutspiegel");
+            double mL = l.Volume_mL * scale * scale * scale; Check(mL > 0.02 && mL < 40, $"{m.id}: {mL:F2} mL in der Wunde");
+            Check(OpenWounds.Margin(c, m, scale).Count == (blunt ? 2 : 1), m.id + ": Wundsaum");
+            if (done <= 3) Console.WriteLine($"        {m.id}: {c.Length_m * scale * 100:F1} cm lang, {dep * 1000:F0} mm tief, {n - n0} neue Ecken, {c.WallTriangles} Wanddreiecke, {spec.Bridges} Brücken, halb voll {mL:F1} mL");
+        }
+        Check(done >= 6, $"nur {done} offene Wunden geprüft");
+        // glätten ohne Schrumpfen: Kugelähnliches Organ behält sein Volumen
+        var org = data.Meshes.First(x => x.Info.name == "left kidney"); var q = (float[])org.Positions.Clone(); SkinRefine.Smooth(q, org.Indices, 8);
+        double v0 = BoneFracture.Volume(new BonePiece { Positions = org.Positions, Indices = org.Indices }), v1 = BoneFracture.Volume(new BonePiece { Positions = q, Indices = org.Indices }); Check(Math.Abs(v1 / v0 - 1) < 0.03, $"Glätten ändert das Volumen um {(v1 / v0 - 1) * 100:F1} %");
+    }
+
+    static double Dist3(float[] p, int i, float[] q) => Math.Sqrt((p[3 * i] - q[0]) * (p[3 * i] - q[0]) + (p[3 * i + 1] - q[1]) * (p[3 * i + 1] - q[1]) + (p[3 * i + 2] - q[2]) * (p[3 * i + 2] - q[2]));
+
+    static void StumpFromModel()
+    {
+        var data = Body(); var skin = data.Meshes[0]; float scale = 1.75f / data.Header.modelHeight; var f = Load<InjuryVisualsFile>("injury_visuals.json"); var m = f.marks.First(x => x.amputation);
+        int tc = skin.Info.submeshes[0] / 3; var a = SkinMarks.Amputate(data, m, scale, tc, 0.0055f / scale); var rim = StumpBuilder.Rim(a.RimEdges); Check(rim.Count > 40, $"Hautrand mit {rim.Count} Ecken");
+        var o = a.PlanePoint.Select(x => (double)x).ToArray(); var n = a.PlaneNormal.Select(x => (double)x).ToArray(); var pts = rim.Select(v => new double[] { skin.Positions[3 * v], skin.Positions[3 * v + 1], skin.Positions[3 * v + 2] }).ToList();
+        var segs = SkinMarks.AmputationSegments(data, m.segments); var map = StumpBuilder.Section(data, o, n, pts, segs);
+        double cm2 = map.Pixel * map.Pixel * scale * scale * 1e4; Func<SectionKind, double> A = k => map.Kind.Count(x => x == (byte)k) * cm2;
+        Console.WriteLine($"        Querschnitt: Muskel {A(SectionKind.Muscle):F0} cm² ({map.Muscles.Length} Muskeln), Knochen {A(SectionKind.Bone):F1} cm², Gefäße/Nerven: {string.Join(", ", map.Vessels.Select(v => v.Label + $" Ø {2000 * v.Radius * scale:F1} mm"))}");
+        Check(A(SectionKind.Bone) > 3 && A(SectionKind.Bone) < 12 && A(SectionKind.Muscle) > 25 && map.Muscles.Length >= 9, "Tibia, Fibula und die Wadenmuskeln im Querschnitt");
+        Check(map.Vessels.Any(v => v.Layer == "artery") && map.Vessels.Any(v => v.Layer == "nerve"), "A. tibialis posterior und N. tibialis im Querschnitt");
+        var tib = StumpBuilder.Slice(data.Meshes.First(x => x.Info.name == "right tibia").Positions, data.Meshes.First(x => x.Info.name == "right tibia").Indices, o, n); Check(tib.Count >= 1, "Tibia geschnitten");
+        var c = new double[3]; foreach (var p in tib[0]) for (int j = 0; j < 3; j++) c[j] += p[j] / tib[0].Count; Check(StumpBuilder.At(map, c, out _, out double edge) == SectionKind.Bone && edge > 0, "Mitte der Tibia ist Knochen");
+        var s = StumpBuilder.Surface(map, skin.Positions, rim, scale); double nx = 0;
+        for (int t = 0; t < s.Tris.Length; t += 3)
+        {
+            Func<int, int, double> P = (k, j) => s.Pos[3 * s.Tris[t + k] + j]; double ux = P(1, 0) - P(0, 0), uy = P(1, 1) - P(0, 1), uz = P(1, 2) - P(0, 2), vx = P(2, 0) - P(0, 0), vy = P(2, 1) - P(0, 1), vz = P(2, 2) - P(0, 2);
+            nx += (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2];
+        }
+        Check(nx > 0, "Stumpf zeigt nach distal"); for (int i = 0; i < rim.Count; i++) for (int j = 0; j < 3; j++) Check(Math.Abs(s.Pos[3 * i + j] - skin.Positions[3 * rim[i] + j]) < 1e-4, "erster Ring liegt auf dem Hautrand");
+        double hi = 0; for (int i = 0; i < s.Pos.Length / 3; i++) { double h = 0; for (int j = 0; j < 3; j++) h += (s.Pos[3 * i + j] - o[j]) * n[j]; hi = Math.Max(hi, Math.Abs(h) * scale); } Check(hi < 0.03, $"Relief {hi * 1000:F0} mm");
+        // Knochenende: Rinde außen, Mark innen, Rinde dicker als 3 mm
+        var bone = data.Meshes.First(x => x.Info.name == "right tibia"); var pv = new[] { (float)c[0], (float)c[1], (float)c[2] }; var parts = BoneFracture.Split(bone.Positions, bone.Indices, pv, a.PlaneNormal, new float[] { 1, 0, 0 }, FracturePattern.Transverse, scale, 2);
+        var tip = BoneFracture.MarrowEnd(parts.Item1, pv, a.PlaneNormal, 0.05f / scale, false, 0.0048f / scale); Check(tip.Kind.Contains(3f) && tip.Kind.Contains(5f) && tip.Kind.Length == tip.Positions.Length / 3 && tip.Indices.Max() < tip.Kind.Length, "Rinde und Mark");
+        double deep = 0; for (int i = 0; i < tip.Kind.Length; i++) if (tip.Kind[i] == 5) { double h = 0; for (int j = 0; j < 3; j++) h += (tip.Positions[3 * i + j] - pv[j]) * n[j]; deep = Math.Min(deep, h * scale); } Check(deep < -0.002 && deep > -0.02, $"Markhöhle {deep * 1000:F1} mm eingesunken");
+    }
+
+    static void BloodStainPhysics()
+    {
+        var f = Load<InjuryVisualsFile>("injury_visuals.json"); double rho = f.bloodPool.density_kg_m3, sig = f.bloodPool.surfaceTension_N_m;
+        // Laan 2014: D/D0 für Blut bei 2–5 m/s etwa 2,5–4,5; wächst mit Geschwindigkeit, höchstens Re^(1/5)
+        double w2 = BloodStains.Width(0.003, 2, Math.PI / 2, rho, sig) / 0.003, w5 = BloodStains.Width(0.003, 5, Math.PI / 2, rho, sig) / 0.003; Check(w2 > 2 && w5 > w2 && w5 < Math.Pow(rho * 0.003 * 5 / BloodStains.HighShearViscosity_Pa_s, 0.2), $"Ausbreitung {w2:F2} / {w5:F2}");
+        Check(BloodStains.Width(0.003, 4, Math.PI / 6, rho, sig) < 0.85 * BloodStains.Width(0.003, 4, Math.PI / 2, rho, sig), "schräger Aufprall: schmaler Fleck");
+        Check(BloodStains.Spines(0.004, 1, rho, sig) == 0 && BloodStains.Spines(0.004, 5, rho, sig) > BloodStains.Spines(0.003, 3, rho, sig), "Zacken nehmen mit Geschwindigkeit und Größe zu");
+        // senkrecht aus 1 m Höhe: rund, Geschwindigkeit nahe √(2gh)
+        var a = BloodStains.Fly(new[] { 0.1, 1.84, 0.1 }, new[] { 0.0, 0, 0 }, 0.0015, f.spurt, f.bloodPool, 0.84, 0.34, 1.025).Value; Check(!a.OnFloor && Math.Abs(a.Y - 0.84) < 1e-9 && a.Speed_m_s > 3.9 && a.Speed_m_s < Math.Sqrt(2 * 9.81), $"Fall 1 m: {a.Speed_m_s:F2} m/s"); Check(a.Length_m / a.Width_m < 1.001, "senkrechter Fleck ist rund");
+        // Strahl bei 120 mmHg waagrecht aus 0,95 m: landet auf dem Boden, länglich mit W/L = sin α
+        double v = SkinMarks.JetSpeed_m_s(120, rho, f.spurt.velocityCoefficient); var b = BloodStains.Fly(new[] { 0.3, 0.95, 0.0 }, new[] { v, 0, 0 }, 0.0015, f.spurt, f.bloodPool, 0.84, 0.34, 1.025).Value;
+        Check(b.OnFloor && b.X > 1.5 && b.X < 0.3 + v * Math.Sqrt(2 * 0.95 / 9.81), $"Strahl landet bei {b.X:F2} m"); Check(Math.Abs(b.Width_m / b.Length_m - Math.Sin(b.Angle_deg * Math.PI / 180)) < 1e-6 && b.Angle_deg < 60, "W/L = sin α");
+        double vol = Math.PI / 4 * b.Width_m * b.Length_m * b.Thickness_mm / 1000; Check(Math.Abs(vol / (4.0 / 3 * Math.PI * Math.Pow(0.0015, 3)) - 1) < 1e-6, "Fleck enthält das Volumen des Tropfens");
+        Check(BloodStains.Fly(new[] { 0.0, 0.5, 0.0 }, new[] { 0.0, 0, 0 }, 0.0015, f.spurt, f.bloodPool, 0.84, 0.34, 1.025) == null, "unter der Trage: kein sichtbarer Fleck");
+        Console.WriteLine($"        3-mm-Tropfen: Fleck {w2 * 3:F1} mm bei 2 m/s, {w5 * 3:F1} mm bei 5 m/s; Strahl 120 mmHg ({v:F1} m/s) landet {b.X - 0.3:F2} m weit, {b.Width_m * 1000:F1} × {b.Length_m * 1000:F1} mm, {b.Angle_deg:F0}°");
+    }
+
+    static void EyeSignsState()
+    {
+        Func<double, bool, bool, bool, int, bool, EyeState> E = (gcs, tube, arrest, anis, side, opi) => EyeSigns.Evaluate(gcs, tube, arrest, arrest ? 90 : 0, anis, side, opi, 0);
+        Check(E(15, false, false, false, 0, false).LidClosure == 0 && E(15, false, false, false, 0, false).Awake && E(12, false, false, false, 0, false).LidClosure > 0.2f && E(7, false, false, false, 0, false).LidClosure == 1, "Lider nach GCS");
+        Check(E(15, true, false, false, 0, false).LidClosure == 1 && !E(15, true, false, false, 0, false).Awake, "Narkose: Augen geschlossen");
+        var r = E(6, false, false, true, 1, false); var l = E(6, false, false, true, -1, false); Check(r.PupilRight_mm > 6 && r.PupilLeft_mm < 4 && l.PupilLeft_mm > 6 && l.PupilRight_mm < 4, "Einklemmung weitet die Pupille der betroffenen Seite");
+        var o = E(14, false, false, false, 0, true); Check(o.PupilRight_mm < 2.5f && o.PupilLeft_mm < 2.5f, "Opioid: enge Pupillen"); var x = E(3, false, true, false, 0, false); Check(x.PupilRight_mm >= 6 && x.PupilLeft_mm >= 6, "Stillstand: weite Pupillen nach einer Minute");
+        var data = Body(); Check(EyeSigns.Centers(data, out var cr, out var cl, out float rad) && Math.Abs(cr[0] + cl[0]) < 0.004 && rad > 0.010 && rad < 0.018, "Augapfelmitten symmetrisch");
+        int si = Array.IndexOf(data.Meshes[0].Info.blendShapes, "LidschlussRechts"); Check(si >= 0, "Form Lidschluss"); EyeSigns.LidMargin(data.Meshes[0], si, cr, 1, out var az, out var up, out var gap); float g = gap[10];
+        Check(up[10] > 0 && g > 12 && g < 50, $"Lidspalte {g:F0}° in der Mitte"); Console.WriteLine($"        Augen {cr[0] * 1000:F1} / {cl[0] * 1000:F1} mm seitlich, Radius {rad * 1000:F1} mm, Lidspalte {g:F0}°, Oberlid bei {up[10]:F0}°");
     }
 
     /// <summary>Feine Haut (tools/anatomy/detail_skin.py): Merkmale je Ecke, Lidschluss, Übergabe an geschnittene Haut.</summary>

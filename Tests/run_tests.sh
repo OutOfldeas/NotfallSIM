@@ -30,12 +30,18 @@ mcs -nologo -warnaserror- \
     $SCRIPTS/Anatomy/BloodFlow.cs \
     $SCRIPTS/Anatomy/CrashMarks.cs \
     $SCRIPTS/Anatomy/SkinDamage.cs \
+    $SCRIPTS/Anatomy/SkinCurvature.cs \
     $SCRIPTS/Anatomy/BoneFracture.cs \
     $SCRIPTS/Anatomy/StabChannel.cs \
     $SCRIPTS/Anatomy/WoundSite.cs \
     $SCRIPTS/Anatomy/SkinCut.cs \
     $SCRIPTS/Anatomy/TissueColumn.cs \
     $SCRIPTS/Anatomy/SkinTear.cs \
+    $SCRIPTS/Anatomy/SkinRefine.cs \
+    $SCRIPTS/Anatomy/OpenWounds.cs \
+    $SCRIPTS/Anatomy/StumpBuilder.cs \
+    $SCRIPTS/Anatomy/BloodStains.cs \
+    $SCRIPTS/Anatomy/EyeSigns.cs \
     $SCRIPTS/Anatomy/Incisions.cs \
     $SCRIPTS/Crash/InjuryRisk.cs \
     $SCRIPTS/Crash/OrganMechanics.cs \

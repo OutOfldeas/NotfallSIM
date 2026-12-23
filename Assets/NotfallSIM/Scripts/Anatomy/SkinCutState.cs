@@ -27,6 +27,9 @@ namespace NotfallSIM.Anatomy
             Rebuild();
         }
 
+        /// <summary>Hosen-Teilnetz nicht mehr zeichnen (die Unterhose ist ein eigenes Netz, <see cref="PatientDress"/>).</summary>
+        public void HideShorts(Material hidden) { _shorts = hidden; }
+
         void Rebuild()
         {
             var old = _smr.sharedMesh;
@@ -51,7 +54,7 @@ namespace NotfallSIM.Anatomy
                 var dir = new[] { inside[0] - p[0], inside[1] - p[1], inside[2] - p[2] };
                 return StabChannel.SkinEntry(Data, p, dir);
             };
-            var spec = new SkinCutSpec { Start = Onto(start), End = Onto(end), Inside = inside, Depth_m = depth_m / Mathf.Max(Scale, 1e-4f) };
+            var spec = new SkinCutSpec { Start = Onto(start), End = Onto(end), Inside = inside, Depth_m = depth_m / Mathf.Max(Scale, 1e-4f), Refine_m = 0.0013 };
             // Klaffen nach der Spaltlinie: quer zu ihr weiter als entlang (crash_marks.json gapeAlongLanger)
             if (inside != null)
             {
@@ -75,7 +78,7 @@ namespace NotfallSIM.Anatomy
             if (spec.Inside != null)
             {
                 System.Func<float[], float[]> Onto = p => StabChannel.SkinEntry(Data, p, new[] { spec.Inside[0] - p[0], spec.Inside[1] - p[1], spec.Inside[2] - p[2] });
-                spec = new SkinCutSpec { Start = Onto(spec.Start), End = Onto(spec.End), Inside = spec.Inside, Depth_m = spec.Depth_m, HalfGape_m = spec.HalfGape_m };
+                var cp = spec.Copy(); cp.Start = Onto(spec.Start); cp.End = Onto(spec.End); spec = cp;
             }
             return Apply(spec);
         }
@@ -100,6 +103,15 @@ namespace NotfallSIM.Anatomy
 
         bool Apply(SkinCutSpec spec)
         {
+            if (spec.Refine_m > 0)
+            {
+                var fine = SkinRefine.Near(Mesh, spec.Start, spec.End, spec.Refine_m);
+                if (fine != null)
+                {
+                    int n = fine.A.Length; Mesh = fine.Mesh;
+                    _depth = SkinRefine.Pad(_depth, 1, n, -1); _sub = SkinRefine.Pad(_sub, 1, n, 0); _kind = SkinRefine.Pad(_kind, 1, n, -1); _color = SkinRefine.Pad(_color, 4, n, 0); _closed = SkinRefine.Spread(_closed, 3, n, fine.A, fine.B);
+                }
+            }
             var r = SkinCut.Apply(Mesh, spec, null, _depth, _sub, SkinCut.TissueFromModel(Data), _kind, _color, _closed);
             if (r == null) return false;
             Last = r;

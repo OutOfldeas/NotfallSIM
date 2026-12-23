@@ -89,7 +89,15 @@ namespace NotfallSIM.Anatomy
             double len = Math.Min(r.tearMaxLength_m > 0 ? r.tearMaxLength_m : 0.08, (r.tearLength_m > 0 ? r.tearLength_m : 0.03) * Math.Sqrt(c.PeakForce_N / thr));
             double depth = double.IsInfinity(col.BoneAt_m) ? col.Subcutis_m + 0.003 : col.BoneAt_m;
             double gape = 0.5 * SkinCut.DefaultGape(len) * GapeFactor(dir, langer, r.gapeAlongLanger > 0 ? r.gapeAlongLanger : 1);
-            return Spec(c.ModelPoint, dir, len, c.ModelInside, depth, gape);
+            var t = Spec(c.ModelPoint, dir, len, c.ModelInside, depth, gape);
+            return Blunt(t, len);
+        }
+
+        /// <summary>Darstellung stumpfer Gewalt: gezackter Rand, Gewebebrücken, feines Netz am Rand (Rechtsmedizin: Zeichen der Riss-Quetschwunde).</summary>
+        public static SkinCutSpec Blunt(SkinCutSpec s, double length)
+        {
+            s.Ragged_m = Math.Min(0.0026, 0.05 * length); s.Bridges = (int)Math.Round(Math.Max(3, Math.Min(9, length / 0.007))); s.Refine_m = 0.0012; s.Seed = (int)Math.Abs(s.Start[0] * 9973 + s.Start[1] * 7919) % 997;
+            return s;
         }
 
         /// <summary>
@@ -106,7 +114,7 @@ namespace NotfallSIM.Anatomy
             if (dir == null) return null;
             // Durchstich: Ränder klaffen wenig (Spalt entlang der Linie), Annahme wie beim Schnitt entlang der Linie
             double gape = SkinCut.DefaultGape(width) * GapeFactor(dir, langer, gapeAlong);
-            return Spec(point, dir, width, inside, depth, gape);
+            var q = Spec(point, dir, width, inside, depth, gape); q.Refine_m = 0.0009; return q;
         }
 
         /// <summary>Breite einer Klinge in der Tiefe aus dem Spitzenwinkel (keilförmige Spitze), höchstens maxWidth.</summary>

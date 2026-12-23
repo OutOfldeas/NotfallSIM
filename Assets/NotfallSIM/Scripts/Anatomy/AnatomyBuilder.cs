@@ -264,7 +264,7 @@ namespace NotfallSIM.Anatomy
         }
 
         /// <summary>Merkmale der Haut (Lippen, Haar, Nägel, Dicke, Öffnung, Rötung, Handfläche) als Eckenfarbe und UV4 für den Haut-Shader.</summary>
-        internal static void SkinDetail(Mesh mesh, AnatomyMeshData md)
+        internal static void SkinDetail(Mesh mesh, AnatomyMeshData md, bool curvature = true)
         {
             int n = mesh.vertexCount;
             var c = new Color[n]; var u = new List<Vector4>(n);
@@ -278,16 +278,23 @@ namespace NotfallSIM.Anatomy
             }
             mesh.colors = c;
             mesh.SetUVs(4, u);
+            if (!curvature) return;
+            // Krümmung der Ruhelage (nur Haut und Unterhose, ohne Wundwände)
+            int tris = md.Info.submeshes != null && md.Info.submeshes.Length > 1 ? (md.Info.submeshes[0] + md.Info.submeshes[1]) / 3 : md.Indices.Length / 3;
+            var k5 = SkinCurvature.Compute(md.Positions, md.Indices, tris);
+            var u5 = new List<Vector2>(n);
+            for (int i = 0; i < n; i++) u5.Add(new Vector2(i < k5.Length ? k5[i] : 0, 0));
+            mesh.SetUVs(5, u5);
         }
 
         /// <summary>UV1 = (Tiefe unter der Haut, Dicke Haut+Fett), UV3 = (Gewebeart, Farbe der Struktur) für den Wundwand-Shader.</summary>
         internal static void WoundUVs(Mesh mesh, int n, float[] wallDepth, float[] subcutis, float[] tissue, float[] tissueColor)
         {
             if (wallDepth == null) return;
-            var uv1 = new List<Vector2>(n);
-            for (int i = 0; i < n; i++) uv1.Add(new Vector2(i < wallDepth.Length ? wallDepth[i] : -1, subcutis != null && i < subcutis.Length ? subcutis[i] : 0));
+            var uv1 = new List<Vector3>(n);   // Tiefe, Dicke Haut + Fett, Tiefe des Wundgrunds
+            for (int i = 0; i < n; i++) uv1.Add(new Vector3(i < wallDepth.Length ? wallDepth[i] : -1, subcutis != null && i < subcutis.Length ? subcutis[i] : 0, tissueColor != null && 4 * i + 3 < tissueColor.Length ? tissueColor[4 * i + 3] : 0));
             mesh.SetUVs(1, uv1);
-            // UV3: Gewebeart (TissueKind, −1 Haut) und Farbe der Struktur aus dem Modell (für Organe)
+            // UV3: Gewebeart (TissueKind, −1 Haut) und Faserrichtung bzw. Farbe der Struktur (Organe)
             var uv3 = new List<Vector4>(n);
             for (int i = 0; i < n; i++)
             {
@@ -317,9 +324,35 @@ namespace NotfallSIM.Anatomy
         internal static Material WoundWallMaterial()
         {
             if (_woundWall != null) return _woundWall;
-            var sh = Shader.Find("NotfallSIM/WoundWall");
+            var sh = Resources.Load<Shader>("WoundWall") ?? Shader.Find("NotfallSIM/WoundWall");
             _woundWall = sh != null ? new Material(sh) { name = "Wundwand" } : CrashLitFallback(new Color(0.45f, 0.06f, 0.05f));
             return _woundWall;
+        }
+
+        static Material _tissue;
+        /// <summary>Gewebe außerhalb der Hautschnitte (Knochenenden, Gefäßstümpfe): wie die Wundwand, ohne stehendes Blut.</summary>
+        internal static Material TissueMaterial()
+        {
+            if (_tissue != null) return _tissue;
+            _tissue = new Material(WoundWallMaterial()) { name = "Gewebe" };
+            if (_tissue.HasProperty("_Pool")) { _tissue.SetFloat("_Pool", 0); _tissue.SetFloat("_Blood", 0.045f); }
+            return _tissue;
+        }
+
+        /// <summary>
+        /// Starres Gewebenetz für den Wundwand-Shader: UV0 = Lage (Muster), UV1 = (Tiefe, Haut + Fett, Grund), UV3 = (Art, Faserrichtung bzw. Farbe).
+        /// </summary>
+        internal static Mesh TissueMesh(string name, float[] pos, int[] idx, float[] kind, float[] rgb, float depth, float sub, float total)
+        {
+            int n = pos.Length / 3; var v = new Vector3[n]; var u1 = new List<Vector3>(n); var u3 = new List<Vector4>(n);
+            for (int i = 0; i < n; i++)
+            {
+                v[i] = new Vector3(pos[3 * i], pos[3 * i + 1], pos[3 * i + 2]); u1.Add(new Vector3(depth, sub, total));
+                u3.Add(rgb != null ? new Vector4(kind[i], rgb[3 * i], rgb[3 * i + 1], rgb[3 * i + 2]) : new Vector4(kind[i], 0.5f, 0, 0.5f));
+            }
+            var mesh = new Mesh { name = name }; if (n > 65000) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.vertices = v; mesh.SetTriangles(idx, 0); mesh.SetUVs(0, new List<Vector3>(v)); mesh.SetUVs(1, u1); mesh.SetUVs(3, u3); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            return mesh;
         }
 
         static Material CrashLitFallback(Color c)

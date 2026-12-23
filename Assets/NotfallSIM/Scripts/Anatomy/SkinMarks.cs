@@ -239,7 +239,9 @@ namespace NotfallSIM.Anatomy
         /// der (ggf. längliche) Abstand unter dem Radius liegt. So greift ein Zeichen am Thorax nicht auf den daneben
         /// liegenden Arm über. triCount: nur die Dreiecke der sichtbaren Haut (ohne Unterhose).
         /// </summary>
-        public static SkinPatch Select(AnatomyData data, SkinMark mark, float scale, int triCount, float[] normals, List<int>[] adj)
+        /// <param name="known">Bereits bestimmter Ort (vor einem Hautschnitt): kein neuer Strahl — er ginge durch die offene Wunde —,
+        /// die Auswahl beginnt auf beiden Seiten des Spalts.</param>
+        public static SkinPatch Select(AnatomyData data, SkinMark mark, float scale, int triCount, float[] normals, List<int>[] adj, SkinPatch known = null)
         {
             var skin = data.Meshes[0];
             var pos = skin.Positions; var idx = skin.Indices;
@@ -251,13 +253,30 @@ namespace NotfallSIM.Anatomy
             var d = Norm(mark.anchor.direction);
             // Strahl gegen die ganze Haut einschließlich Unterhose: liegt der Ort darunter, ist das Zeichen verdeckt (HiddenByShorts)
             int allTris = idx.Length / 3;
-            int tri = RayExit(pos, idx, allTris, o, d, out float t,
-                              segs == null ? (Func<int, bool>)null : k => segs.Contains(DominantSegment(skin.Bones, skin.Weight0, idx[3 * k])));
-            if (tri < 0) return null;
-            var hit = new[] { o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t };
+            int tri; float[] hit; var seeds = new List<int>();
+            if (known?.HitPoint == null)
+            {
+                tri = RayExit(pos, idx, allTris, o, d, out float t, segs == null ? (Func<int, bool>)null : k => segs.Contains(DominantSegment(skin.Bones, skin.Weight0, idx[3 * k])));
+                if (tri < 0) return null;
+                hit = new[] { o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t };
+            }
+            else
+            {
+                hit = known.HitPoint; tri = -1; float best = float.MaxValue, near = 0.016f / scale;
+                for (int k = 0; k < triCount; k++)
+                    for (int j = 0; j < 3; j++)
+                    {
+                        int v = idx[3 * k + j]; float dv = Metric(pos, v, hit, null, 1);
+                        if (dv > near && dv >= best || segs != null && !segs.Contains(DominantSegment(skin.Bones, skin.Weight0, v))) continue;
+                        if (dv < best) { best = dv; tri = k; }
+                        if (dv <= near) seeds.Add(v);
+                    }
+                if (tri < 0) return null;
+            }
             int a0 = idx[3 * tri], b0 = idx[3 * tri + 1], c0 = idx[3 * tri + 2];
-            var hn = Norm(Cross(Sub(pos, b0, a0), Sub(pos, c0, a0)));
-            var patch = new SkinPatch { HitTriangle = tri, HitPoint = hit, HitNormal = hn, HiddenByShorts = tri >= triCount };
+            var hn = known?.HitNormal ?? Norm(Cross(Sub(pos, b0, a0), Sub(pos, c0, a0)));
+            seeds.AddRange(new[] { a0, b0, c0 });
+            var patch = new SkinPatch { HitTriangle = tri, HitPoint = hit, HitNormal = hn, HiddenByShorts = known != null ? known.HiddenByShorts : tri >= triCount };
             patch.HitRegion = ExamRegion(data.Header.segments[DominantSegment(skin.Bones, skin.Weight0, a0)].region);
 
             float r = mark.radius_m / scale;
@@ -278,7 +297,7 @@ namespace NotfallSIM.Anatomy
 
             var dist = new Dictionary<int, float>();
             var queue = new Queue<int>();
-            foreach (int s in new[] { a0, b0, c0 }) { dist[s] = Metric(pos, s, hit, axis, mark.stretch); queue.Enqueue(s); }
+            foreach (int s in seeds) { if (dist.ContainsKey(s)) continue; dist[s] = Metric(pos, s, hit, axis, mark.stretch); queue.Enqueue(s); }
             while (queue.Count > 0)
             {
                 int v = queue.Dequeue();
@@ -401,6 +420,8 @@ namespace NotfallSIM.Anatomy
             public float[] CapFalloff;       // 1 Mitte (Knochen) … 0 Hautrand
             public int[] CapSource;          // Hautvertex, dessen Gewichte der Stumpfvertex übernimmt
             public int[] CapTriangles;
+            /// <summary>Randkanten (a, b) der verbleibenden Haut an der Amputation, in Laufrichtung.</summary>
+            public int[] RimEdges;
             public int BoundaryEdges;
         }
 
@@ -431,7 +452,8 @@ namespace NotfallSIM.Anatomy
             return set;
         }
 
-        public static Amputation Amputate(AnatomyData data, SkinMark mark, float scale, int triCount)
+        /// <param name="ragged">Zackung des Hautrands (Modelleinheiten): eine abgerissene Gliedmaße hat keinen geraden Rand</param>
+        public static Amputation Amputate(AnatomyData data, SkinMark mark, float scale, int triCount, float ragged = 0)
         {
             var skin = data.Meshes[0]; var pos = skin.Positions; var idx = skin.Indices;
             var o = AnchorPoint(data, mark.anchor, scale);
@@ -439,7 +461,7 @@ namespace NotfallSIM.Anatomy
             var nrm = Norm(mark.anchor.direction);
             HashSet<int> segs = AmputationSegments(data, mark.segments);
             Func<int, bool> distal = v =>
-                (pos[3 * v] - o[0]) * nrm[0] + (pos[3 * v + 1] - o[1]) * nrm[1] + (pos[3 * v + 2] - o[2]) * nrm[2] > 0 &&
+                (pos[3 * v] - o[0]) * nrm[0] + (pos[3 * v + 1] - o[1]) * nrm[1] + (pos[3 * v + 2] - o[2]) * nrm[2] > (ragged > 0 ? ragged * Rag(pos[3 * v] - o[0], pos[3 * v + 1] - o[1], pos[3 * v + 2] - o[2]) : 0) &&
                 (segs == null || segs.Contains(DominantSegment(skin.Bones, skin.Weight0, v)));
             var removed = new bool[triCount];
             var kept = new List<int>();
@@ -471,7 +493,7 @@ namespace NotfallSIM.Anatomy
                 }
             }
             var res = new Amputation { PlanePoint = o, PlaneNormal = nrm, KeptTriangles = kept.ToArray(),
-                                       RemovedTriangles = triCount - kept.Count / 3, BoundaryEdges = boundary.Count };
+                                       RemovedTriangles = triCount - kept.Count / 3, BoundaryEdges = boundary.Count, RimEdges = boundary.SelectMany(e => e).ToArray() };
             if (boundary.Count == 0) { res.CapPositions = new float[0]; res.CapFalloff = new float[0]; res.CapSource = new int[0]; res.CapTriangles = new int[0]; return res; }
 
             var rim = boundary.SelectMany(e => e).Distinct().ToArray();
@@ -505,6 +527,9 @@ namespace NotfallSIM.Anatomy
             res.CapPositions = cp.ToArray(); res.CapFalloff = cf.ToArray(); res.CapSource = cs.ToArray(); res.CapTriangles = ct.ToArray();
             return res;
         }
+
+        /// <summary>Unregelmäßiger Rand −1..1: grobe Lappen (etwa 2–4 cm) und feine Zacken.</summary>
+        static float Rag(float x, float y, float z) => (float)(0.45 * Math.Sin(x * 95 + 1.3 * Math.Sin(z * 60)) + 0.33 * Math.Sin(z * 140 + 2.1) + 0.22 * Math.Sin(x * 310 + z * 270));
 
         /// <summary>Hautvertices, die nach einer Amputation in keinem verbleibenden Dreieck mehr vorkommen.</summary>
         public static HashSet<int> RemovedVertices(int[] indices, int triCount, int[] keptTriangles)
@@ -655,6 +680,16 @@ namespace NotfallSIM.Anatomy
             }
             return deltas;
         }
+
+        /// <summary>Beulenhöhe, die ein festes Schwellungsvolumen höchstens erreicht (m); das Profil hat im Mittel etwa 35 % der Höhe.</summary>
+        public const double BumpHeight_m = 0.012;
+
+        /// <summary>Zeichen mit rundem Bereich, der das Volumen bei höchstens <see cref="BumpHeight_m"/> Höhe aufnimmt.</summary>
+        public static SkinMark Bump(SkinMark m, double volume_mL) => new SkinMark
+        {
+            id = m.id, injuryId = m.injuryId, kind = m.kind, anchor = m.anchor, segments = m.segments, wrap = m.wrap, stretch = 1,
+            radius_m = Math.Max(m.radius_m, (float)Math.Sqrt(volume_mL * 1e-6 / (0.35 * Math.PI * BumpHeight_m)))
+        };
 
         /// <summary>Volumen eines Verschiebungsfelds (Σ Fläche · Normalverschiebung) in mL bei Körperskalierung scale.</summary>
         public static double DisplacedVolume_mL(float[] deltas, float[] normals, float[] areas, float scale)

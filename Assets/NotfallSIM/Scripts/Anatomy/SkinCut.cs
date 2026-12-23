@@ -16,8 +16,20 @@ namespace NotfallSIM.Anatomy
         public bool ThroughBone;
         /// <summary>Schnitt endet an der ersten Organstruktur (Bauch-/Brusthöhle eröffnet, Organe nicht verletzt), z. B. OP-Zugang.</summary>
         public bool StopAtOrgan;
+        /// <summary>Eröffnete Körperhöhle: Die Wundwände bleiben auseinander, dahinter liegt eine Mulde dieser Tiefe (Bauch-/Brustfell), in der die Organe
+        /// des Modells sichtbar werden. 0 = Wundgrund geschlossen.</summary>
+        public double Cavity_m;
         /// <summary>Nur Haut dieser Segmente (Index wie Header.segments, nach dem stärkeren Gewicht) wird geschnitten; null = alle.</summary>
         public int[] Segments;
+        /// <summary>Gezackter Rand (m): größte Abweichung von der Geraden. 0 = glatter Schnitt, stumpfe Gewalt ≈ 2 mm (Darstellung).</summary>
+        public double Ragged_m;
+        /// <summary>Gewebebrücken quer durch den Wundspalt (Nerven, Gefäße, Bindegewebe bleiben bei stumpfer Gewalt stehen).</summary>
+        public int Bridges;
+        /// <summary>Haut vorher feiner vernetzen (Kantenlänge am Rand in Modelleinheiten), 0 = nicht (<see cref="SkinRefine"/>).</summary>
+        public double Refine_m;
+        public int Seed;
+
+        public SkinCutSpec Copy() => (SkinCutSpec)MemberwiseClone();
     }
 
     /// <summary>Lage eines ausgeführten Schnitts (Modellkoordinaten): Linie A→B, Normale der Schnittebene M, Hautnormale N, Klingenrichtung.</summary>
@@ -66,6 +78,10 @@ namespace NotfallSIM.Anatomy
         public float[] Closed;
         public int CutVertices, WallTriangles;
         public double Length_m;
+        /// <summary>Wundwände im neuen Netz: erste Ecke, Spalten je Seite, Zeilen je Spalte; Seite + zuerst, dann Seite −.
+        /// Anteil der Tiefe je Zeile in <see cref="WallRow"/>.</summary>
+        public int WallStart, WallColumns, WallRowCount;
+        public double[] WallRow;
     }
 
     /// <summary>
@@ -81,7 +97,7 @@ namespace NotfallSIM.Anatomy
     {
         public const int WallRows = 5;
         /// <summary>Zeilen der Wundwand höchstens (je ~3 mm Tiefe eine Zeile, damit Schichtgrenzen sichtbar bleiben).</summary>
-        public const int MaxWallRows = 24;
+        public const int MaxWallRows = 30;
         /// <summary>
         /// Retraktion durchtrennter Muskelfasern: Anteil der Faszikellänge, um den sich jeder Stumpf zurückzieht.
         /// Annahme (5 %): entspannte Muskeln liegen in Neutralstellung nahe ihrer Ruhelänge, teils sogar schlaff
@@ -111,6 +127,14 @@ namespace NotfallSIM.Anatomy
 
         static double Smooth(double e0, double e1, double x) { double t = Math.Max(0, Math.Min(1, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); }
         static double Profile(double t) => t <= 0 || t >= 1 ? 0 : Math.Sqrt(1 - (2 * t - 1) * (2 * t - 1));
+
+        /// <summary>Stetige Zufallsfolge −1..1 (für gezackte Ränder), Stützstellen bei ganzen Zahlen.</summary>
+        static double Wob(double x, int seed)
+        {
+            int i = (int)Math.Floor(x); double f = x - i; f = f * f * (3 - 2 * f);
+            Func<int, double> h = k => { uint v = (uint)(k * 374761393 + seed * 668265263); v = (v ^ (v >> 13)) * 1274126177u; return ((v ^ (v >> 16)) & 0xffffff) / 8388607.5 - 1; };
+            return h(i) * (1 - f) + h(i + 1) * f;
+        }
 
         static V3[] VertexNormals(float[] pos, int[] idx, int n)
         {
@@ -163,6 +187,8 @@ namespace NotfallSIM.Anatomy
             {
                 var p = P(pos, i) - A;
                 f[i] = p.Dot(m); tt[i] = p.Dot(u) / L;
+                // stumpfe Gewalt: die Haut reißt gezackt; an den Wundwinkeln läuft der Riss auf die Linie zu
+                if (spec.Ragged_m > 0 && tt[i] > 0 && tt[i] < 1) f[i] -= spec.Ragged_m * Math.Sqrt(Math.Sin(Math.PI * tt[i])) * (0.62 * Wob(tt[i] * L / 0.0062, spec.Seed + 1) + 0.38 * Wob(tt[i] * L / 0.0021, spec.Seed + 2));
                 if (Math.Abs(f[i]) < 1e-7) f[i] = 1e-7;
                 double along = Math.Max(0, Math.Max(-tt[i] * L, (tt[i] - 1) * L));
                 bool oldWall = prevDepth != null && i < prevDepth.Length && prevDepth[i] >= 0;
@@ -349,9 +375,10 @@ namespace NotfallSIM.Anatomy
                 double fall = 1 - Smooth(0, R, Math.Abs(fAll[i]));
                 if (fall <= 0) continue;
                 var mt = (m - nrm[i] * m.Dot(nrm[i])).Norm;       // in der Hautebene
-                all[i] = all[i] + mt * (side[i] * halfGape * pr * fall);
+                double hg = halfGape * (spec.Ragged_m > 0 ? 1 + 0.35 * Wob(tAll[i] * L / 0.009, spec.Seed + 5 + side[i]) : 1);
+                all[i] = all[i] + mt * (side[i] * hg * pr * fall);
                 // Rand sinkt leicht ein (Haut rollt nach innen), dadurch keine scharfe Kante
-                all[i] = all[i] - nrm[i] * (0.15 * halfGape * pr * fall * fall);
+                all[i] = all[i] - nrm[i] * (0.15 * hg * pr * fall * fall);
             }
 
             // Wundwände: Ränder je Seite nach t sortiert, Wundwinkel (unverdoppelte Schnittpunkte) an beiden Enden
@@ -397,7 +424,9 @@ namespace NotfallSIM.Anatomy
                 floorRest[c] = tissue != null ? rest[v] + blade * depthAt[c] : rest[v] - nrm[v] * depthAt[c];
                 maxDepth = Math.Max(maxDepth, depthAt[c]);
             }
-            int nRows = tissue != null ? Math.Max(WallRows, Math.Min(MaxWallRows, (int)Math.Ceiling(maxDepth / 0.003))) : WallRows;
+            int nRows = tissue != null ? Math.Max(WallRows + 3, Math.Min(MaxWallRows, 6 + (int)Math.Ceiling(maxDepth / 0.0016))) : WallRows;
+            // Zeilen oben dichter (Lederhaut 2 mm, Fettgrenze), unten weiter
+            var rowA = new double[nRows + 1]; for (int r = 0; r <= nRows; r++) rowA[r] = tissue != null ? Math.Pow((double)r / nRows, 1.5) : (double)r / nRows;
             var wallKind = new List<float>(); var wallCol = new List<float>(); var wallSrc = new List<int>();
             double maxRetract = 0;
             V3 bladeG = blade;
@@ -411,9 +440,11 @@ namespace NotfallSIM.Anatomy
                     int v = chain[c];
                     for (int r = 0; r <= nRows; r++)
                     {
-                        double a = (double)r / nRows;
-                        // vom (klaffenden) Hautrand zum Grund auf der Schnittlinie; leicht gewölbt (Fett quillt)
-                        var p = all[v] * (1 - a) + floorRest[c] * a + m * (sideSign * 0.25 * halfGape * Profile(tAll[v]) * Math.Sin(Math.PI * a));
+                        double a = rowA[r];
+                        // vom (klaffenden) Hautrand zum Grund auf der Schnittlinie: mit Gewebe aus dem Modell gerundet (Wunde klafft
+                        // auch in der Tiefe, Fett quillt vor), sonst V-förmig und leicht gewölbt
+                        var p = tissue != null ? rest[v] + (floorRest[c] - rest[v]) * a + (all[v] - rest[v]) * (spec.Cavity_m > 0 ? 1 - 0.10 * a : Math.Sqrt(Math.Max(0, 1 - Math.Pow(a, 2.4))) * (1 + 0.10 * Math.Sin(Math.PI * a)))
+                                               : all[v] * (1 - a) + floorRest[c] * a + m * (sideSign * 0.25 * halfGape * Profile(tAll[v]) * Math.Sin(Math.PI * a));
                         double dd = depthAt[c] * a;
                         float kind = (float)TissueKind.Fat; float[] col = null;
                         if (cols[c] != null)
@@ -421,7 +452,18 @@ namespace NotfallSIM.Anatomy
                             var iv = cols[c].At(dd);
                             kind = (float)cols[c].KindAt(dd);
                             if (r == nRows && dd >= cols[c].BoneAt_m - 1e-4 && !spec.ThroughBone) kind = (float)TissueKind.Bone;
-                            if (iv != null) col = iv.Color;
+                            // Organ: Farbe aus dem Modell; sonst Faserrichtung des nächstliegenden Muskels (0,5 + 0,5·f) für den Shader
+                            if (iv != null && iv.Kind == TissueKind.Organ) col = iv.Color;
+                            else
+                            {
+                                TissueInterval mu = null; double bestD = double.MaxValue;
+                                foreach (var q in cols[c].Intervals)
+                                {
+                                    if (q.Kind != TissueKind.Muscle || q.Fiber == null) continue;
+                                    double dq = Math.Max(0, Math.Max(q.From_m - dd, dd - q.To_m)); if (dq < bestD) { bestD = dq; mu = q; }
+                                }
+                                if (mu != null) { var fb = new V3(mu.Fiber[0], mu.Fiber[1], mu.Fiber[2]).Norm; col = new[] { (float)(0.5 + 0.5 * fb.X), (float)(0.5 + 0.5 * fb.Y), (float)(0.5 + 0.5 * fb.Z) }; }
+                            }
                             if (iv != null && iv.Kind == TissueKind.Muscle && r < nRows)
                             {
                                 // Durchtrennte Fasern ziehen sich zurück: am stärksten quer zur Faser, 0 bei Schnitt entlang der Faser
@@ -435,8 +477,9 @@ namespace NotfallSIM.Anatomy
                         }
                         wallSrc.Add(v);
                         wallKind.Add(kind);
-                        if (col != null && col.Length >= 3) { wallCol.Add(col[0]); wallCol.Add(col[1]); wallCol.Add(col[2]); wallCol.Add(col.Length > 3 ? col[3] : 1); }
-                        else { wallCol.Add(0); wallCol.Add(0); wallCol.Add(0); wallCol.Add(0); }
+                        if (col != null && col.Length >= 3) { wallCol.Add(col[0]); wallCol.Add(col[1]); wallCol.Add(col[2]); }
+                        else { wallCol.Add(0.5f); wallCol.Add(0.5f); wallCol.Add(0.5f); }
+                        wallCol.Add((float)depthAt[c]);                       // 4. Wert: Tiefe des Wundgrunds in dieser Spalte
                         wallPos.Add(p);
                         int srcV = v;
                         wallB.Add(B2(md, newB, n0, srcV, 0)); wallB.Add(B2(md, newB, n0, srcV, 1)); wallW.Add(W1(md, newW, n0, srcV));
@@ -466,6 +509,68 @@ namespace NotfallSIM.Anatomy
                 double sgn = (centre - A).Dot(m);                      // Seite der Wand
                 var want = m * (sgn > 0 ? -1 : 1) + n * 0.3;
                 if (nt.Dot(want) < 0) { int tmp = wallTris[k + 1]; wallTris[k + 1] = wallTris[k + 2]; wallTris[k + 2] = tmp; }
+            }
+
+            // Körperhöhle: Mulde zwischen den Unterkanten der Wände, hinter den Organen (Bauch-/Brustfell, blutig)
+            int rowsC = nRows + 1, colsC = chainPlus.Count;
+            if (spec.Cavity_m > 0 && tissue != null)
+            {
+                const int K = 10; int bs = wallPos.Count;
+                for (int c = 0; c < colsC; c++)
+                {
+                    int i0 = c * rowsC + nRows, i1 = (colsC + c) * rowsC + nRows; double pr = Math.Sqrt(Profile(tAll[chainPlus[c]]));
+                    for (int k = 0; k <= K; k++)
+                    {
+                        double q = (double)k / K, w = Math.Sin(Math.PI * q); int near = q < 0.5 ? i0 : i1;
+                        wallPos.Add(wallPos[i0] * (1 - q) + wallPos[i1] * q + bladeG * (spec.Cavity_m * pr * Math.Pow(w, 0.55)));
+                        wallSrc.Add(wallSrc[near]); wallKind.Add((float)TissueKind.Septum); wallCol.Add((float)(0.5 + 0.5 * u.X)); wallCol.Add((float)(0.5 + 0.5 * u.Y)); wallCol.Add((float)(0.5 + 0.5 * u.Z)); wallCol.Add((float)(depthAt[c] + spec.Cavity_m));
+                        wallB.Add(wallB[2 * near]); wallB.Add(wallB[2 * near + 1]); wallW.Add(wallW[near]);
+                        for (int h = 0; h < shapes.Count; h++) wallShapes[h].Add(wallShapes[h][near]);
+                        wallDepth.Add((float)(depthAt[c] + spec.Cavity_m * w)); wallSub.Add(Math.Max(0, Math.Min(wallSub[near], (float)depthAt[c] - 0.003f)));
+                    }
+                }
+                for (int c = 0; c + 1 < colsC; c++)
+                    for (int k = 0; k < K; k++)
+                    {
+                        int a00 = bs + c * (K + 1) + k, a01 = a00 + 1, a10 = a00 + K + 1, a11 = a10 + 1; bool up = (wallPos[a10] - wallPos[a00]).Cross(wallPos[a01] - wallPos[a00]).Dot(n) >= 0;
+                        if (up) wallTris.AddRange(new[] { baseIndex + a00, baseIndex + a10, baseIndex + a01, baseIndex + a01, baseIndex + a10, baseIndex + a11 });
+                        else wallTris.AddRange(new[] { baseIndex + a00, baseIndex + a01, baseIndex + a10, baseIndex + a01, baseIndex + a11, baseIndex + a10 });
+                    }
+            }
+
+            // Gewebebrücken: dünne Stränge von Wand zu Wand in der oberen Hälfte des Spalts, an den Ansätzen breiter, leicht durchhängend
+            int rowsN = nRows + 1, columns = chainPlus.Count;
+            if (spec.Bridges > 0 && columns > 6 && tissue != null)
+            {
+                var rnd = new System.Random(spec.Seed * 31 + 17);
+                for (int b = 0; b < spec.Bridges; b++)
+                {
+                    int c0 = (int)(columns * (0.18 + 0.64 * (b + rnd.NextDouble()) / spec.Bridges)), c1 = Math.Max(1, Math.Min(columns - 2, c0 + rnd.Next(-3, 4)));
+                    c0 = Math.Max(1, Math.Min(columns - 2, c0));
+                    double aB = 0.16 + 0.50 * rnd.NextDouble(); int r0 = 0; while (r0 < nRows && rowA[r0] < aB) r0++;
+                    int i0 = c0 * rowsN + r0, i1 = (columns + c1) * rowsN + Math.Min(nRows - 1, r0 + rnd.Next(0, 3));
+                    V3 p0 = wallPos[i0], p1 = wallPos[i1], ax = p1 - p0; double len = ax.Len; if (len < 0.0015) continue;
+                    ax = ax * (1 / len); V3 s1 = bladeG.Cross(ax).Norm, s2 = ax.Cross(s1).Norm; double rad = 0.00035 + 0.00055 * rnd.NextDouble(); int K = 8, S = 6, bs = wallPos.Count;
+                    for (int k = 0; k <= K; k++)
+                    {
+                        double q = (double)k / K, w = 2 * q - 1, rr = rad * (0.55 + 1.5 * Math.Pow(Math.Abs(w), 3)); V3 ctr = p0 + (p1 - p0) * q + bladeG * (0.10 * len * (1 - w * w)) - ax * (0.0004 * (k == 0 ? 1 : k == K ? -1 : 0));
+                        int near = q < 0.5 ? i0 : i1;
+                        for (int j = 0; j < S; j++)
+                        {
+                            double an = 2 * Math.PI * j / S; wallPos.Add(ctr + s1 * (Math.Cos(an) * rr) + s2 * (Math.Sin(an) * rr * 0.7));
+                            wallSrc.Add(wallSrc[near]); wallKind.Add((float)TissueKind.Septum); wallCol.Add((float)(0.5 + 0.5 * ax.X)); wallCol.Add((float)(0.5 + 0.5 * ax.Y)); wallCol.Add((float)(0.5 + 0.5 * ax.Z)); wallCol.Add(wallCol[4 * near + 3]);
+                            wallB.Add(wallB[2 * near]); wallB.Add(wallB[2 * near + 1]); wallW.Add(wallW[near]);
+                            for (int h = 0; h < shapes.Count; h++) wallShapes[h].Add(wallShapes[h][near]);
+                            wallDepth.Add(wallDepth[near]); wallSub.Add(Math.Max(0, Math.Min(wallSub[near], wallDepth[near] - 0.003f)));
+                        }
+                    }
+                    for (int k = 0; k < K; k++)
+                        for (int j = 0; j < S; j++)
+                        {
+                            int a00 = baseIndex + bs + k * S + j, a01 = baseIndex + bs + k * S + (j + 1) % S, a10 = a00 + S, a11 = a01 + S;
+                            wallTris.AddRange(new[] { a00, a01, a10, a10, a01, a11 });
+                        }
+                }
             }
 
             // zusammensetzen
@@ -552,7 +657,7 @@ namespace NotfallSIM.Anatomy
             };
             return new SkinCutResult
             {
-                Source = src, Geometry = geo, Closed = closed,
+                Source = src, Geometry = geo, Closed = closed, WallStart = nAll, WallColumns = columns, WallRowCount = rowsN, WallRow = rowA,
                 Mesh = new AnatomyMeshData { Info = info, Positions = outPos, Indices = outIdx, Bones = bones, Weight0 = w0, Detail = detail, BlendShapes = outShapes },
                 WallDepth = depthArr, Subcutis = subArr, Tissue = kindArr, TissueColor = colArr, MaxRetraction_m = maxRetract, CutVertices = copyOf.Count, WallTriangles = wallTris.Count / 3, Length_m = L,
             };

@@ -65,7 +65,7 @@ namespace NotfallSIM.Offline
             var sim = new GameObject("Simulation").AddComponent<SimulationManager>();
             Call(sim, "Start");
             var patient = UnityEngine.Object.FindAnyObjectByType<AnatomyPatient>();
-            Call(patient, "Start");
+            var sw = System.Diagnostics.Stopwatch.StartNew(); Call(patient, "Start"); Console.WriteLine($"Aufbau Patient {sw.ElapsedMilliseconds} ms");
             var visuals = patient.GetComponent<InjuryVisuals>();
             // Ablauf in Schritten: Simulation, Patient, Verletzungszeichen
             double until = D("zeit", 60); float step = 0.5f;
@@ -84,6 +84,8 @@ namespace NotfallSIM.Offline
                 Call(sim, "Update"); Call(patient, "Update"); if (visuals != null) Call(visuals, "LateUpdate");
                 foreach (var mb in UnityEngine.Object.FindObjectsByType<MonoBehaviour>()) if (!(mb is SimulationManager) && !(mb is AnatomyPatient) && !(mb is InjuryVisuals)) { Call(mb, "Update"); Call(mb, "LateUpdate"); }
             }
+            // Operativer Zugang ohne Vorlaufzeit: zugang=laparotomie|thorakotomie
+            if (o.ContainsKey("zugang")) { var m = typeof(AnatomyPatient).GetMethod("OpenAccess", new[] { typeof(string) }); m.Invoke(patient, new object[] { S("zugang", "") }); Call(patient, "Update"); if (visuals != null) Call(visuals, "LateUpdate"); }
             if (S("roentgen", "0") == "1") patient.ToggleXRay();
             foreach (var ex in S("ohne", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)) foreach (var g in GameObject.All.Where(g => g.name.Contains(ex)).ToArray()) g.SetActive(false);
             Dump(S("aus", "/tmp/szene"));
@@ -145,18 +147,20 @@ namespace NotfallSIM.Offline
                         mi = mj.Count; meshes[key] = mi;
                         Vector3[] v, n; if (smr != null) smr.Posed(out v, out n); else { v = mesh.vertices; n = mesh.normals; if (n.Length != v.Length) n = new Vector3[v.Length]; }
                         var sb = new StringBuilder($"{{\"name\":{Q(mesh.name)},\"n\":{v.Length},\"pos\":{Put(v)},\"nrm\":{Put(n)}");
-                        for (int u = 0; u < 4; u++) { var l = new List<Vector4>(); mesh.GetUVs(u, l); if (l.Count == v.Length) sb.Append($",\"uv{u}\":{Put(l.ToArray())}"); }
-                        var tg = mesh.tangents; if (tg.Length == v.Length && smr == null) sb.Append($",\"tan\":{Put(tg)}");
+                        for (int u = 0; u < 7; u++) { var l = new List<Vector4>(); mesh.GetUVs(u, l); if (l.Count == v.Length) sb.Append($",\"uv{u}\":{Put(l.ToArray())}"); }
+                        var tg = smr != null ? smr.PosedTangents() : mesh.tangents; if (tg.Length == v.Length) sb.Append($",\"tan\":{Put(tg)}");
                         var c = mesh.colors; if (c.Length == v.Length) sb.Append($",\"col\":{Put(c.Select(x => (Vector4)x).ToArray())}");
                         sb.Append(",\"sub\":[" + string.Join(",", Enumerable.Range(0, mesh.subMeshCount).Select(s => { var t = mesh.GetTriangles(s); return $"[{Put(t)},{t.Length}]"; })) + "]}");
                         mj.Add(sb.ToString());
                     }
-                    for (int s = 0; s < Math.Min(mesh.subMeshCount, r.sharedMaterials.Length); s++)
+                    // wie Unity: überzählige Werkstoffe zeichnen das letzte Teilnetz noch einmal (Blut: Durchlass + Glanz)
+                    for (int mk = 0; mk < r.sharedMaterials.Length; mk++)
                     {
-                        var m = r.sharedMaterials[s]; if (m == null || mesh.GetTriangles(s).Length == 0) continue;
+                        int s = Math.Min(mk, mesh.subMeshCount - 1);
+                        var m = r.sharedMaterials[mk]; if (m == null || mesh.GetTriangles(s).Length == 0) continue;
                         if (!mats.TryGetValue(m, out int ma)) { ma = matj.Count; mats[m] = ma; matj.Add($"{{\"name\":{Q(m.name)},\"shader\":{Q(m.shader.name)},\"path\":{Q(m.shader.Path)},\"queue\":{m.renderQueue},\"keywords\":[{string.Join(",", m.Keywords.Select(Q))}],\"props\":{Props(m.P)}}}"); }
                         var bl = new Dictionary<string, object>();
-                        foreach (int bi in new[] { -1, s }) if (r.Blocks.TryGetValue(bi, out var d)) foreach (var kv in d) bl[kv.Key] = kv.Value;
+                        foreach (int bi in new[] { -1, mk }) if (r.Blocks.TryGetValue(bi, out var d)) foreach (var kv in d) bl[kv.Key] = kv.Value;
                         rj.Add($"{{\"name\":{Q(g.name)},\"mesh\":{mi},\"sub\":{s},\"mat\":{ma},\"order\":{r.sortingOrder},\"cast\":{(r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off ? "false" : "true")},\"m\":{M(smr != null ? Matrix4x4.identity : g.transform.localToWorldMatrix)},\"block\":{Props(bl)}}}");
                     }
                 }

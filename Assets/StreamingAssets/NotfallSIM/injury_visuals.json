@@ -34,11 +34,11 @@
     "shearHigh_per_s": 1000,
     "viscositySourceId": "alexy2022",
     "volumePerRivulet_mL": 40,
-    "widthMin_mm": 3,
-    "widthMax_mm": 12,
+    "widthMin_mm": 2.5,
+    "widthMax_mm": 7,
     "widthAtRate_mL_min": 120,
     "maxLength_m": 0.5,
-    "note": "Weg: steilster Abstieg nach der Schwerkraft in der aktuellen Lagerung, Abtropfen wo die Haut nach unten zeigt. Geschwindigkeit der Front: laminarer Rieselfilm (Nußelt) auf dem örtlichen Gefälle mit dem äußeren Blutfluss aus der Physiologie, Blut scherverdünnend (Potenzgesetz zwischen 65 mPa·s bei 0,1/s und 5 mPa·s bei 1000/s, Alexy 2022); Filmdicke höchstens so dick wie eine ruhende Lache. Benetzung trockener Haut und Gerinnung an der Front bremsen in Wirklichkeit zusätzlich (nicht modelliert). Zahl der Rinnsale (je 40 mL eines) und Breite 3–12 mm: Darstellungsannahmen."
+    "note": "Weg: steilster Abstieg nach der Schwerkraft in der aktuellen Lagerung, Abtropfen wo die Haut nach unten zeigt. Geschwindigkeit der Front: laminarer Rieselfilm (Nußelt) auf dem örtlichen Gefälle mit dem äußeren Blutfluss aus der Physiologie, Blut scherverdünnend (Potenzgesetz zwischen 65 mPa·s bei 0,1/s und 5 mPa·s bei 1000/s, Alexy 2022); Filmdicke höchstens so dick wie eine ruhende Lache. Benetzung trockener Haut und Gerinnung an der Front bremsen in Wirklichkeit zusätzlich (nicht modelliert). Zahl der Rinnsale (je 40 mL eines) und Breite 2,5–7 mm: Darstellungsannahmen."
   },
   "hematoma": {
     "hbDiffusivity_m2_s": 4.2e-13,

@@ -36,6 +36,9 @@ namespace NotfallSIM.Anatomy
         int _bsRight = -1, _bsLeft = -1, _bsAbd = -1;
         Camera _cam;
         InjuryVisuals _visuals;
+        PatientDress.Parts _dress;   // Augen, Haar, Unterhose
+        OpenCavity _cavity;          // Organe in einer eröffneten Körperhöhle
+        double _arrestAt = double.NaN; int _lesionSide; bool _opioid;
         Transform _regionsRoot;
         NotfallSIM.Rooms.Stretcher _stretcher;
         string _positionId = "flach";
@@ -84,6 +87,11 @@ namespace NotfallSIM.Anatomy
             // Verletzungszeichen vor den Klickflächen: eine Amputation verändert die Haut
             _visuals = gameObject.AddComponent<InjuryVisuals>();
             _visuals.Init(sim, _rig, mattressTop, () => _xrayOn);
+
+            _dress = PatientDress.Add(_rig.Skin, _rig.Data, _rig.Data.Meshes[0], 1f);   // nach den Schwellungen (Haar folgt der Kopfschwarte)
+            if (sim != null && sim.Scenario?.injuries != null)
+                foreach (var si in sim.Scenario.injuries)
+                    if (si.injuryId.Contains("haematom") || si.injuryId.StartsWith("sdh")) _lesionSide = si.injuryId.Contains("links") ? -1 : 1;
 
             var mesh = _rig.Skin.sharedMesh;
             _bsRight = mesh.GetBlendShapeIndex("AtmungThoraxRechts");
@@ -153,6 +161,7 @@ namespace NotfallSIM.Anatomy
             {
                 if (ev[i].Tag != null && ev[i].Tag.StartsWith("intervention:Positioning:"))
                     latest = ev[i].Tag.Split(':')[2];
+                if (ev[i].Tag != null && ev[i].Tag.StartsWith("intervention:Medication:") && ev[i].Tag.IndexOf("fentanyl", System.StringComparison.OrdinalIgnoreCase) >= 0) _opioid = true;
                 OperativeIncision(ev[i]);
             }
             _eventsSeen = ev.Count;
@@ -169,7 +178,7 @@ namespace NotfallSIM.Anatomy
             if (_visuals != null) _visuals.Repose();
         }
 
-        bool _thoracotomyDone, _laparotomyDone;
+        bool _thoracotomyDone, _laparotomyDone, _binder;
 
         /// <summary>
         /// Druckverband am Arm: offene Wunden dieses Arms werden zusammengedrückt (Blendshape „Wundverschluss …“). Genäht wird
@@ -191,28 +200,30 @@ namespace NotfallSIM.Anatomy
                 return;
             }
             if (id == "tourniquet") { TourniquetBands(); return; }
+            if (id == "beckengurt") { if (!_binder) { _binder = true; Bandage.PelvicBinder(_rig); } return; }
             string side = id == "druckverband_arm_li" ? "links" : id == "druckverband_arm_re" ? "rechts" : null;
             if (side == null) return;
             if (LiveSkinCut.AddClosure(_rig, "Wundverschluss Arm " + side, new[] { "Oberarm " + side, "Unterarm " + side }))
                 Debug.Log($"[Schnitt] Druckverband: Wunde am Arm {side} komprimiert");
             // Binde über der Wunde (ohne offene Wunde: Mitte des Unterarms), 8 cm breit
-            string seg = "Unterarm " + side; float at = 0.5f;
+            string seg = "Unterarm " + side; float at = 0.5f; Vector3? spot = null;
             var cut = _rig.Cut;
             if (cut?.Closed != null && cut.Mesh == _rig.Data.Meshes.First(m => m.Info.layer == "skin"))
             {
                 var md = cut.Mesh; var h = _rig.Data.Header;
                 System.Func<int, string> segOf = i => h.segments[md.Weight0[i] >= 128 ? md.Bones[2 * i] : md.Bones[2 * i + 1]].name;
                 System.Func<int, bool> wound = i => cut.Closed[3 * i] * cut.Closed[3 * i] + cut.Closed[3 * i + 1] * cut.Closed[3 * i + 1] + cut.Closed[3 * i + 2] * cut.Closed[3 * i + 2] > 1e-6f;
-                int nU = 0, nO = 0;
+                int nU = 0, nO = 0; var mid = Vector3.zero;
                 for (int i = 0; i < md.Positions.Length / 3; i++)
-                    if (wound(i)) { string sn = segOf(i); if (sn == "Unterarm " + side) nU++; else if (sn == "Oberarm " + side) nO++; }
+                    if (wound(i)) { string sn = segOf(i); if (sn.EndsWith("arm " + side)) mid += new Vector3(md.Positions[3 * i], md.Positions[3 * i + 1], md.Positions[3 * i + 2]); if (sn == "Unterarm " + side) nU++; else if (sn == "Oberarm " + side) nO++; }
                 if (nU + nO > 0)
                 {
+                    spot = mid / (nU + nO);
                     seg = nO > nU ? "Oberarm " + side : "Unterarm " + side;
                     at = Bandage.AxisPosition(_rig, seg, i => wound(i) && segOf(i) == seg);
                 }
             }
-            Bandage.Add(_rig, seg, Mathf.Clamp(at, 0.15f, 0.85f), 0.08f, 0.006f, Bandage.Gauze, "Druckverband " + seg);
+            Bandage.Dressing(_rig, seg, Mathf.Clamp(at, 0.15f, 0.85f), spot, 0.026f);   // Blut schlägt über der Wunde durch
         }
 
         /// <summary>
@@ -237,7 +248,7 @@ namespace NotfallSIM.Anatomy
                     segs.Add(c.Contains("UpperArm") ? (left ? "Oberarm links" : "Oberarm rechts") : (left ? "Oberschenkel links" : "Oberschenkel rechts"));
                 }
             }
-            foreach (var sg in segs) Bandage.Add(_rig, sg, 0.18f, 0.04f, 0.008f, Bandage.Strap, "Tourniquet " + sg);
+            foreach (var sg in segs) Bandage.Tourniquet(_rig, sg, sg.StartsWith("Oberschenkel") ? 0.42f : 0.30f);
         }
 
         static List<NotfallSIM.Data.InterventionDefinition> _interventions;
@@ -265,11 +276,20 @@ namespace NotfallSIM.Anatomy
             { _thoracotomyDone = true; specs = Incisions.Clamshell(_rig.Data); what = "Clamshell-Thorakotomie"; }
             else if (!_laparotomyDone && msg.IndexOf("Laparotomie", System.StringComparison.OrdinalIgnoreCase) >= 0)
             { _laparotomyDone = true; specs = Incisions.Laparotomy(_rig.Data); what = "Laparotomie"; }
-            if (specs == null) return;
-            int ok = 0;
-            foreach (var sp in specs) if (LiveSkinCut.Apply(_rig, sp) != null) ok++;
-            Debug.Log($"[Schnitt] {what}: {ok} von {specs.Count} Schnitten in die Haut übernommen");
-            if (ok > 0) { BuildRegions(); if (_visuals != null) _visuals.Repose(); }
+            if (specs != null) OpenAccess(specs, what);
+        }
+
+        /// <summary>Zugang nach Namen („laparotomie“, „thorakotomie“) ohne Vorlaufzeit (Vorschaubilder, Tests).</summary>
+        public void OpenAccess(string which) => OpenAccess(which.StartsWith("thora") ? Incisions.Clamshell(_rig.Data) : Incisions.Laparotomy(_rig.Data), which);
+
+        void OpenAccess(List<SkinCutSpec> specs, string what)
+        {
+            var cuts = new List<SkinCutResult>();
+            foreach (var sp in specs) { var r = LiveSkinCut.Apply(_rig, sp); if (r != null) cuts.Add(r); }
+            Debug.Log($"[Schnitt] {what}: {cuts.Count} von {specs.Count} Schnitten in die Haut übernommen");
+            if (cuts.Count == 0) return;
+            _cavity = OpenCavity.Show(_rig, cuts, _cavity); if (_cavity != null) _cavity.SetVisible(!_xrayOn);
+            BuildRegions(); if (_visuals != null) _visuals.Repose();
         }
 
         /// <summary>
@@ -343,6 +363,8 @@ namespace NotfallSIM.Anatomy
             _xrayOn = !_xrayOn;
             _rig.Skin.sharedMaterials = _xrayOn ? new[] { _xray, _xray } : new[] { _skin, _shorts };
             _rig.Skin.shadowCastingMode = _xrayOn ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
+            if (_dress != null) foreach (var r in _dress.Renderers()) if (r != null) r.enabled = !_xrayOn;
+            if (_cavity != null) _cavity.SetVisible(!_xrayOn);
             if (_xrayOn && !_collidersBuilt) BuildPartColliders();
             ApplyLayers();
             if (xrayButtonLabel) xrayButtonLabel.text = _xrayOn ? "Röntgenblick aus" : "Röntgenblick";
@@ -439,6 +461,15 @@ namespace NotfallSIM.Anatomy
             if (_bsLeft >= 0) _rig.Skin.SetBlendShapeWeight(_bsLeft, 100 * b * depth * (1 - 0.9f * tp));
             if (_bsAbd >= 0) _rig.Skin.SetBlendShapeWeight(_bsAbd, 100 * b * depth * 0.8f);
 
+            if (_cavity != null) _cavity.Beat(v.HeartRate_bpm, v.CardiacArrest);
+            // Augen: Lider nach Bewusstseinslage, Pupillen (Einklemmung, Opioid, Stillstand)
+            if (_dress?.Eyes != null)
+            {
+                double t = v.SimTime_s;
+                if (v.CardiacArrest && double.IsNaN(_arrestAt)) _arrestAt = t; else if (!v.CardiacArrest) _arrestAt = double.NaN;
+                _dress.Eyes.Set(EyeSigns.Evaluate(v.GCS, v.Intubated, v.CardiacArrest, v.CardiacArrest ? t - _arrestAt : 0, v.Anisocoria, _lesionSide, _opioid, v.BloodLossFraction));
+            }
+
             // Hautfarbe aus der Durchblutung (skin.json): Blässe, Schweiß, Marmorierung, Zyanose aus kapillärem Desoxy-Hb
             if (_skin.HasProperty("_Pallor") && AnatomyBuilder.SkinData != null)
             {
@@ -447,6 +478,7 @@ namespace NotfallSIM.Anatomy
                 _skin.SetFloat("_Sweat", st.Sweat);
                 _skin.SetFloat("_Mottling", st.Mottling);
                 _skin.SetFloat("_Cyanosis", st.Cyanosis);
+                _dress?.Eyes?.SetColor(st.Pallor, 0.15f);
                 return;
             }
             float pale = Mathf.Clamp01(((float)v.BloodLossFraction - 0.15f) / 0.3f);

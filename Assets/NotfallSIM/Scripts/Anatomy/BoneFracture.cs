@@ -16,6 +16,13 @@ namespace NotfallSIM.Anatomy
         public int VertexCount => Positions.Length / 3;
     }
 
+    /// <summary>Sichtbares Knochenende mit Rinde und Mark (Fraktur, Amputation): je Ecke die Gewebeart 3 Rinde, 5 Mark.</summary>
+    public class BoneEnd
+    {
+        public float[] Positions, Kind;
+        public int[] Indices;
+    }
+
     /// <summary>
     /// Teilt ein Knochennetz (BodyParts3D) an einer gezackten Bruchfläche in ein proximales und ein distales Stück und
     /// verschließt die Bruchenden (ohne Unity, getestet). Die Bruchfläche ist eine Ebene quer zur Knochenachse, für
@@ -45,7 +52,8 @@ namespace NotfallSIM.Anatomy
             else if (pattern == FracturePattern.Spiral) f = along - (float)(Math.Atan2(tx, sx) / Math.PI) * SpiralHalfTurn_m / scale;
             // Zackung: zwei Frequenzen um die Achse und entlang der Fläche
             double ang = Math.Atan2(tx, sx);
-            float jag = (float)(0.6 * Math.Sin(7 * ang + seed) + 0.4 * Math.Sin(17 * ang + 2.3 * seed + 40 * sx * scale)) * Jag_m / scale;
+            // unregelmäßig um den Umfang (mehrere Wellenzahlen), dazu feine Splitter
+            float jag = (float)(0.44 * Math.Sin(3 * ang + seed) + 0.30 * Math.Sin(5 * ang + 2.3 * seed) + 0.17 * Math.Sin(9 * ang + 4.1 * seed) + 0.13 * Math.Sin(17 * ang + 1.7 * seed + 40 * sx * scale)) * Jag_m / scale;
             return f + jag;
         }
 
@@ -111,14 +119,23 @@ namespace NotfallSIM.Anatomy
             // nahe der Fläche fein unterteilen (Kanten ≈ 2,5 mm statt 1 cm), damit die Zackung sichtbar wird
             var refined = Refine(pos, idx, q => Signed(q, pivot, axis, side, pattern, scale, seed), 0.012f / scale, 2);
             pos = refined.pos; idx = refined.idx;
-            var tris = new List<int>[2] { new List<int>(), new List<int>() };
-            for (int t = 0; t < idx.Length / 3; t++)
+            // Dreiecke genau an der Fläche teilen: beide Stücke haben dieselbe glatte Bruchkante statt der Zacken des Netzes
+            var P = new List<float>(pos); int n = pos.Length / 3; var fv = new float[n];
+            for (int v = 0; v < n; v++) { fv[v] = Signed(new[] { pos[3 * v], pos[3 * v + 1], pos[3 * v + 2] }, pivot, axis, side, pattern, scale, seed); if (Math.Abs(fv[v]) < 1e-7f) fv[v] = 1e-7f; }
+            var tris = new List<int>[2] { new List<int>(), new List<int>() }; var cut = new Dictionary<long, int>();
+            Func<int, int, int> X = (a, b) =>
             {
-                var c = new float[3];
-                for (int k = 0; k < 3; k++) for (int j = 0; j < 3; j++) c[j] += pos[3 * idx[3 * t + k] + j] / 3;
-                int s = Signed(c, pivot, axis, side, pattern, scale, seed) > 0 ? 1 : 0;
-                tris[s].Add(idx[3 * t]); tris[s].Add(idx[3 * t + 1]); tris[s].Add(idx[3 * t + 2]);
+                long k = EKey(a, b); if (cut.TryGetValue(k, out int m)) return m;
+                float t = fv[a] / (fv[a] - fv[b]); m = P.Count / 3; for (int j = 0; j < 3; j++) P.Add(pos[3 * a + j] + (pos[3 * b + j] - pos[3 * a + j]) * t); cut[k] = m; return m;
+            };
+            for (int t = 0; t < idx.Length; t += 3)
+            {
+                int a = idx[t], b = idx[t + 1], c = idx[t + 2]; bool sa = fv[a] > 0, sb = fv[b] > 0, sc = fv[c] > 0;
+                if (sa == sb && sb == sc) { tris[sa ? 1 : 0].AddRange(new[] { a, b, c }); continue; }
+                int lone = sa == sb ? 2 : sa == sc ? 1 : 0; int x = idx[t + lone], y = idx[t + (lone + 1) % 3], z = idx[t + (lone + 2) % 3], xy = X(x, y), xz = X(x, z), sx = fv[x] > 0 ? 1 : 0;
+                tris[sx].AddRange(new[] { x, xy, xz }); tris[1 - sx].AddRange(new[] { xy, y, z, xy, z, xz });
             }
+            pos = P.ToArray();
             return (Build(pos, tris[0], pivot, axis, outward: Neg(axis)), Build(pos, tris[1], pivot, axis, outward: axis));
         }
 
@@ -205,6 +222,46 @@ namespace NotfallSIM.Anatomy
             }
             return new BonePiece { Positions = p.ToArray(), Indices = ind.ToArray() };
         }
+
+        /// <summary>
+        /// Knochenende zum Ansehen: Rinde bis <paramref name="length"/> hinter die Bruchstelle, an der Bruchfläche ein Ring der Dicke
+        /// <paramref name="cortex"/> (Tibiaschaft vorn 4–5 mm) und dahinter die Markhöhle, 4 mm eingesunken. Maße in Modelleinheiten.
+        /// </summary>
+        public static BoneEnd MarrowEnd(BonePiece piece, float[] pivot, float[] axis, float length, bool distalSide, float cortex)
+        {
+            var body = new BonePiece { Positions = piece.Positions, Indices = piece.Indices.Take(piece.Indices.Length - 3 * piece.CapTriangles).ToArray() };
+            var e = EndPiece(body, pivot, axis, length, distalSide);
+            var p = new List<float>(e.Positions); var ind = new List<int>(e.Indices); var kind = new List<float>(Enumerable.Repeat(3f, e.VertexCount));
+            float inSign = distalSide ? 1 : -1;       // Richtung in den Knochen hinein
+            foreach (var loop in BoundaryLoops(e.Indices))
+            {
+                float along = 0; var c = new float[3];
+                foreach (int v in loop) { for (int j = 0; j < 3; j++) c[j] += p[3 * v + j] / loop.Count; }
+                for (int j = 0; j < 3; j++) along += (c[j] - pivot[j]) * axis[j];
+                if (loop.Count < 6 || Math.Abs(along) > 0.6f * length) continue;            // Rand im Körper bleibt offen
+                float rad = 0; foreach (int v in loop) rad += Dist(p, v, c) / loop.Count;
+                float cx = Math.Min(cortex, 0.42f * rad), deep = Math.Min(0.9f * rad, cortex);
+                // Ringe: Bruchkante | innere Rindenkante | Markwand | Mark innen; dann Mitte
+                var inset = new[] { 0f, cx, cx * 1.08f, cx + 0.45f * (rad - cx) }; var sink = new[] { 0f, 0.06f * cx, deep, deep * 1.15f }; var kd = new[] { 3f, 3f, 5f, 5f }; int n = loop.Count, b0 = p.Count / 3;
+                for (int r = 0; r < 4; r++)
+                    for (int i = 0; i < n; i++)
+                    {
+                        int v = loop[i]; float d = Math.Max(1e-6f, Dist(p, v, c)), w = Math.Min(0.92f, inset[r] / d * (rad > 0 ? d / rad : 1)); float mean = 0; for (int j = 0; j < 3; j++) mean += (p[3 * v + j] - c[j]) * axis[j];
+                        for (int j = 0; j < 3; j++) p.Add(p[3 * v + j] + (c[j] - p[3 * v + j]) * w + axis[j] * (inSign * sink[r] + mean * w * (r < 2 ? 1 : 0.3f)));   // Zackung bleibt über die Rinde erhalten
+                        kind.Add(kd[r]);
+                    }
+                int ci = p.Count / 3; for (int j = 0; j < 3; j++) p.Add(c[j] + axis[j] * inSign * deep * 1.3f); kind.Add(5);
+                for (int i = 0; i < n; i++)
+                {
+                    int k = (i + 1) % n;
+                    for (int r = 0; r < 3; r++) { int a0 = b0 + r * n + i, a1 = b0 + r * n + k, b1 = a0 + n, b2 = a1 + n; ind.AddRange(new[] { a1, a0, b1, a1, b1, b2 }); }
+                    ind.AddRange(new[] { b0 + 3 * n + k, b0 + 3 * n + i, ci });
+                }
+            }
+            return new BoneEnd { Positions = p.ToArray(), Indices = ind.ToArray(), Kind = kind.ToArray() };
+        }
+
+        static float Dist(List<float> p, int v, float[] c) { float dx = p[3 * v] - c[0], dy = p[3 * v + 1] - c[1], dz = p[3 * v + 2] - c[2]; return (float)Math.Sqrt(dx * dx + dy * dy + dz * dz); }
 
         /// <summary>Volumen eines geschlossenen Netzes (Divergenzsatz), für Tests.</summary>
         public static double Volume(BonePiece b)

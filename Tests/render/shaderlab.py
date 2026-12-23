@@ -121,8 +121,12 @@ class ShaderFile:
         return next((p for p in self.passes if p.tags.get('LightMode') == lightmode), None)
 
 
-def pragmas(hlsl):
-    """(vertex, fragment, [Schlüsselwort-Listen je multi_compile/shader_feature])"""
+def pragmas(hlsl, directory=None):
+    """(vertex, fragment, [Schlüsselwort-Listen je multi_compile/shader_feature]); eigene #include_with_pragmas eingeschlossen"""
+    def inc(m):
+        f = os.path.join(directory, m.group(1)) if directory else ''
+        return open(f, encoding='utf-8').read() if os.path.exists(f) else m.group(0)
+    hlsl = re.sub(r'#include_with_pragmas\s+"([^"]+)"', inc, hlsl)
     v = re.search(r'#pragma\s+vertex\s+(\w+)', hlsl); f = re.search(r'#pragma\s+fragment\s+(\w+)', hlsl)
     kw = []
     for m in re.finditer(r'(?m)^[ \t]*#pragma[ \t]+(multi_compile\w*|shader_feature\w*)[ \t]*([^\n/]*)', hlsl):

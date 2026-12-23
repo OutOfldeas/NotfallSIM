@@ -52,7 +52,7 @@ def main():
         sh = sl.ShaderFile(f)
         for w in text_rules(f, open(f, encoding='utf-8').read()): print('  ' + w); bad += 1
         for p in sh.passes:
-            v, fr, kw = sl.pragmas(p.hlsl)
+            v, fr, kw = sl.pragmas(p.hlsl, sh.dir)
             errs = {}
             for k in variants(kw):
                 for api in ('vulkan', 'd3d11', 'metal') if k == variants(kw)[-1] else ('vulkan',):

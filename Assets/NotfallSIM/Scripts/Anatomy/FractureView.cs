@@ -76,13 +76,12 @@ namespace NotfallSIM.Anatomy
                 // offene Fraktur: proximales Tibiaende durch die Haut, immer sichtbar
                 if (spec.Open && name.Contains("tibia"))
                 {
-                    var endPiece = BoneFracture.EndPiece(pieces.Item1, new[] { pivotModel.x, pivotModel.y, pivotModel.z }, new[] { dir.x, dir.y, dir.z }, 0.06f * m, false);
+                    var tip = BoneFracture.MarrowEnd(pieces.Item1, new[] { pivotModel.x, pivotModel.y, pivotModel.z }, new[] { dir.x, dir.y, dir.z }, 0.07f * m, false, 0.0045f * m);
                     var eo = new GameObject("Knochenende (offene Fraktur)");
                     eo.transform.SetParent(part.Renderer.transform.parent, false);
                     eo.transform.localPosition = part.Renderer.transform.localPosition;
-                    eo.AddComponent<MeshFilter>().sharedMesh = ToMesh(endPiece, name + " (Ende)");
-                    var er = eo.AddComponent<MeshRenderer>();
-                    er.sharedMaterial = AnatomyBuilder.Lit(new Color(0.86f, 0.80f, 0.68f), 0.55f);   // feucht glänzender Knochen
+                    eo.AddComponent<MeshFilter>().sharedMesh = AnatomyBuilder.TissueMesh(name + " (Ende)", tip.Positions, tip.Indices, tip.Kind, null, 0.02f, 0.003f, 0.06f);
+                    eo.AddComponent<MeshRenderer>().sharedMaterial = AnatomyBuilder.TissueMaterial();
                 }
             }
 

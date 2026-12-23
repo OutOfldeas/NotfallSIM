@@ -106,21 +106,23 @@ V fsv(uint i : SV_VertexID) { V o; o.uv = float2((i << 1) & 2, i & 2); o.p = flo
 cbuffer P { float4x4 Proj; float4x4 InvProj; float4x4 View; float4 Size; float4 Par; float4 F, U, R; };
 Texture2D<float> Depth; Texture2D Nrm; Texture2D<float> AO; TextureCube Env; SamplerState sPoint; SamplerState sLin;
 float3 VP(float2 uv) { float d = Depth.SampleLevel(sPoint, uv, 0); float4 v = mul(InvProj, float4(uv * float2(2, -2) + float2(-1, 1), d, 1)); return v.xyz / v.w; }
+float Sq(float x) { return x * x; }
 float ign(float2 p) { return frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715)))); }
 // Umgebungsverdeckung: Halbkugel-Abtastung mit Radius und Stärke des SSAO-Renderer-Features (PC_Renderer)
 float ssao(V i) : SV_Target
 {
     if (Depth.SampleLevel(sPoint, i.uv, 0) <= 0) return 1;
     float3 p = VP(i.uv), n = normalize(mul((float3x3)View, Nrm.SampleLevel(sPoint, i.uv, 0).xyz));
-    float a = ign(i.p.xy) * 6.2831853, occ = 0; const int N = 24;
+    // Formel aus SSAO.hlsl (Blue-Noise-Modus): v·lerp(0,1; 1; t²)·Radius, nur Treffer innerhalb des Radius, Kontrast 0,6 — mit mehr Abtastungen statt Rauschen
+    float a = ign(i.p.xy), occ = 0; const int N = 32;
     [loop] for (int k = 0; k < N; k++)
     {
-        float z = 1 - (k + .5) / N, r = sqrt(1 - z * z), t = a + k * 2.39996; float3 d = float3(r * cos(t), r * sin(t), z);
-        if (dot(d, n) < 0) d = -d; float3 s = p + n * 0.002 + d * Par.x * lerp(0.05, 1, pow((k * 0.618 + a) % 1.0, 1.5));
-        float4 c = mul(Proj, float4(s, 1)); float2 u = c.xy / c.w * float2(.5, -.5) + .5; if (any(u < 0) || any(u > 1)) continue;
-        float3 q = VP(u); float3 v = q - p; float vn = dot(v, n) - 0.002; occ += max(0, vn) / (dot(v, v) + 1e-4) * (dot(v, v) < Par.x * Par.x * 4);
+        float t = (k + .5) / N, z = 1 - 2 * frac((k + a) * 0.61803), r = sqrt(max(0, 1 - z * z)), ph = (k * 0.7548 + a) * 6.2831853; float3 d = float3(r * cos(ph), r * sin(ph), z);
+        if (dot(d, n) < 0) d = -d; float3 s = p + d * Par.x * lerp(0.1, 1, t * t);
+        float4 c = mul(Proj, float4(s, 1)); float2 u = saturate(c.xy / c.w * float2(.5, -.5) + .5); if (Depth.SampleLevel(sPoint, u, 0) <= 0) continue;
+        float3 q = VP(u); if (abs(q.z - s.z) >= Par.x) continue; float3 v = q - p; occ += max(0, dot(v, n) - 0.004 * -p.z) / (dot(v, v) + 1e-4);
     }
-    return pow(saturate(1 - occ / N * Par.y * Par.x * 2), 1);
+    return 1 - pow(saturate(occ * Par.x * Par.y * Sq(1 + p.z / 100) / N), 0.6);
 }
 float blur(V i) : SV_Target
 {
@@ -162,7 +164,7 @@ class Renderer:
     def mesh(self, k):
         if k in self.meshbuf: return self.meshbuf[k]
         m = self.sc['meshes'][k]; n = m['n']; r = {}
-        for a, s, sem in (('pos', 12, 'POSITION'), ('nrm', 12, 'NORMAL'), ('tan', 16, 'TANGENT'), ('col', 16, 'COLOR'), ('uv0', 16, 'TEXCOORD0'), ('uv1', 16, 'TEXCOORD1'), ('uv2', 16, 'TEXCOORD2'), ('uv3', 16, 'TEXCOORD3')):
+        for a, s, sem in (('pos', 12, 'POSITION'), ('nrm', 12, 'NORMAL'), ('tan', 16, 'TANGENT'), ('col', 16, 'COLOR'), ('uv0', 16, 'TEXCOORD0'), ('uv1', 16, 'TEXCOORD1'), ('uv2', 16, 'TEXCOORD2'), ('uv3', 16, 'TEXCOORD3'), ('uv4', 16, 'TEXCOORD4'), ('uv5', 16, 'TEXCOORD5'), ('uv6', 16, 'TEXCOORD6')):
             if a in m: b = self.nb; self.nb += 1; self.cmd.append(f'buffer {b} 0 {m[a]} {n * s}'); r[sem] = (b, s)
         r['sub'] = []
         for p, c in m['sub']: b = self.nb; self.nb += 1; self.cmd.append(f'buffer {b} 0 {p} {max(4, c * 4)}'); r['sub'].append((b, c))
@@ -180,7 +182,7 @@ class Renderer:
     def program(self, sh, p, kws):
         key = (sh.path, p.name, tuple(kws))
         if key in self.spv: return self.spv[key]
-        v, f, avail = sl.pragmas(p.hlsl); av = {x for o in avail for x in o}; use = [k for k in kws if k in av]
+        v, f, avail = sl.pragmas(p.hlsl, sh.dir); av = {x for o in avail for x in o}; use = [k for k in kws if k in av]
         if '_SHADOWS_SOFT_HIGH' in use and '_SHADOWS_SOFT' in use: use.remove('_SHADOWS_SOFT')
         res = []
         for st, e in (('vertex', v), ('fragment', f)):
@@ -392,7 +394,7 @@ def render(scene_dir, out, eye, target, fov, w, h, ss=2, probe=True, post=True, 
     v = look(eye, target - eye); p = persp(fov, W / H, near, far); C = cam(eye, v, p, W, H, near, far)
     col = R.new_image(W, H, 1, 1, 'rgba16f', 'st'); dep = R.new_image(W, H, 1, 1, 'd32', 'sd'); nrm = R.new_image(W, H, 1, 1, 'rgba16f', 'st'); ao0 = R.new_image(W, H, 1, 1, 'r32f', 'st'); ao = R.new_image(W, H, 1, 1, 'r32f', 'st'); dep2 = R.new_image(W, H, 1, 1, 'd32', 'sd'); opq = R.new_image(W, H, 1, 1, 'rgba16f', 'st')
     R.cmd.append(f'begin {nrm} 0 0 {dep} 0 {W} {H} clear 0 0 0 0 clear 0'); do_pass(['DepthNormals'], C, base_tex, 'rgba16f', 'd32', opaque, []); R.cmd.append('end')
-    par = {'Proj': p, 'InvProj': np.linalg.inv(p), 'View': v, 'Size': [W, H, 1 / W, 1 / H], 'Par': [0.15, 0.7 * 6, 0, 0], 'F': [0] * 4, 'U': [0] * 4, 'R': [0] * 4}
+    par = {'Proj': p, 'InvProj': np.linalg.inv(p), 'View': v, 'Size': [W, H, 1 / W, 1 / H], 'Par': [0.15, 0.7, 0, 0], 'F': [0] * 4, 'U': [0] * 4, 'R': [0] * 4}
     for k, (dst, src) in enumerate(((ao0, white), (ao, ao0))):
         R.cmd.append(f'begin {dst} 0 0 - 0 {W} {H} clear 1 1 1 1 load'); R.draw(R.program(us, us.passes[k], ()), None, 0, [par], [{'Depth': dep, 'Nrm': nrm, 'AO': src, 'Env': R.blackcube}], 'r32f', '-', ['Off', '0', 'Always', 0, 'all', 0, 0], 'Util'); R.cmd.append('end')
     tex = {**base_tex, '_ScreenSpaceOcclusionTexture': ao, 'unity_SpecCube0': cube, '_CameraDepthTexture': dep2, '_CameraNormalsTexture': nrm, '_CameraOpaqueTexture': opq}

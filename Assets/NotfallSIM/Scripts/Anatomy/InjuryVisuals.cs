@@ -14,7 +14,7 @@ namespace NotfallSIM.Anatomy
     /// Stumpf), äußere Blutungen mit Blutstrahl im Herzrhythmus und wachsender Blutlache auf Trage und Boden.
     /// Geometrie und Mengen kommen aus <see cref="SkinMarks"/> (ohne Unity getestet).
     /// </summary>
-    public class InjuryVisuals : MonoBehaviour
+    public partial class InjuryVisuals : MonoBehaviour
     {
         // Liegefläche der Trage (TraumaRoom: 0,68 m breit, 2,05 m lang, Mitte im Ursprung)
         const float MattressHalfWidth = 0.34f, MattressHalfLength = 1.025f;
@@ -32,6 +32,7 @@ namespace NotfallSIM.Anatomy
             public SkinPatch Patch;                          // für den Neuaufbau der Rinnsale nach Umlagerung
             public double StreamT = double.NaN;              // Simulationszeit der letzten Rinnsal-Aktualisierung
             public double OnSkin_mL;                         // Blut, das gerade als Rinnsal auf der Haut liegt
+            public Wound Wound;                              // echter Schnitt statt Auflage
         }
 
         /// <summary>Ein Rinnsal über die Haut (BloodFlow), erscheint ab einem Verlust und wächst mit der Blutung.</summary>
@@ -49,7 +50,7 @@ namespace NotfallSIM.Anatomy
             public Transform Emitter; public ParticleSystem Particles;
             public Transform Pool, FloorPool; public Vector3 PoolCenter;
             public double LastLost, LastT, Rate_mL_s; public float BeatPhase;
-            public MaterialPropertyBlock PoolMpb; public double PoolWet_s, PoolLost;
+            public MaterialPropertyBlock PoolMpb; public double PoolWet_s, PoolLost; public float Seed;
             public Mark Owner;                                // Zeichen mit den Rinnsalen dieser Blutung
             public Vector3 FloorCenter; public float MattressShare = 1; // Anteil, der auf die Trage tropft (Rest auf den Boden)
         }
@@ -115,9 +116,6 @@ namespace NotfallSIM.Anatomy
                 for (int i = 0; i < heart.Positions.Length; i += 3) c += new Vector3(heart.Positions[i], heart.Positions[i + 1], heart.Positions[i + 2]);
                 _heartModel = c / (heart.Positions.Length / 3);
             }
-            // Frakturen mit Fehlstellung und geteilten Knochen — vor den Auflagen, die die Hautgewichte übernehmen
-            FractureView.Apply(rig, _onset.Keys.Where(k => !string.IsNullOrEmpty(k)));
-            var mesh = rig.Skin.sharedMesh;
             var marks = _file.marks.Where(m => _onset.ContainsKey(m.injuryId)).ToList();
             // Zeichen aus dem Crash-Simulator: ohne eigene Verletzung, von Anfang an da
             _extraFindings.Clear();
@@ -144,18 +142,33 @@ namespace NotfallSIM.Anatomy
             }
             PendingDamage = null;
 
+            // 0) Offene Wunden als echte Schnitte — vor den Frakturen (sie hängen Hautgewichte um) und vor allen Auflagen.
+            //    Danach neu messen: das Hautnetz hat neue Ecken und Dreiecke.
+            if (OpenAll(marks, normals, adj, visibleTris))
+            {
+                skin = data.Meshes[0]; visibleTris = skin.Info.submeshes[0] / 3; int all = (skin.Info.submeshes[0] + skin.Info.submeshes[1]) / 3;
+                normals = SkinMarks.VertexNormals(skin.Positions, skin.Indices, all);
+                areas = SkinMarks.VertexAreas(skin.Positions, skin.Indices, all);
+                adj = SkinMarks.Adjacency(skin.Info.vertexCount, skin.Indices, visibleTris);
+                _normals = normals; _adj = adj;
+            }
+            // Frakturen mit Fehlstellung und geteilten Knochen — vor den Auflagen, die die Hautgewichte übernehmen
+            FractureView.Apply(rig, _onset.Keys.Where(k => !string.IsNullOrEmpty(k)));
+            var mesh = rig.Skin.sharedMesh;
+
             // 1) Amputationen: Haut kürzen, Stumpf, innere Teile distal ausblenden
             HashSet<int> removed = null;
             foreach (var m in marks.Where(x => x.amputation))
             {
-                var a = SkinMarks.Amputate(data, m, rig.Scale, visibleTris);
+                var a = SkinMarks.Amputate(data, m, rig.Scale, visibleTris, 0.0055f / rig.Scale);
                 if (a == null || a.RemovedTriangles == 0) { Debug.LogWarning("[Verletzungen] Amputation ohne Wirkung: " + m.id); continue; }
                 mesh.SetTriangles(a.KeptTriangles, 0);
                 removed = SkinMarks.RemovedVertices(skin.Indices, visibleTris, a.KeptTriangles);
                 _removed = removed;
                 var kind = KindOf(m);
-                // Stumpf ganz deckend (uv1 = 1), sonst sähe man am Rand in die hohle Gliedmaße
-                var stump = BuildSkinned("Stumpf " + m.id, a.CapPositions, null, a.CapFalloff.Select(_ => 1f).ToArray(),
+                // Stumpf aus dem Querschnitt des Anatomiemodells; ohne Shader wie früher eine gefärbte Fläche, ganz deckend (uv1 = 1),
+                // sonst sähe man am Rand in die hohle Gliedmaße
+                var stump = Stump(m, a, mesh) ?? BuildSkinned("Stumpf " + m.id, a.CapPositions, null, a.CapFalloff.Select(_ => 1f).ToArray(),
                                          SkinMarks.StumpColors(kind, a.CapFalloff), a.CapSource, null, a.CapTriangles, mesh, kind, 0);
                 var segs = SkinMarks.AmputationSegments(data, m.segments);
                 foreach (var p in rig.Parts)
@@ -166,19 +179,28 @@ namespace NotfallSIM.Anatomy
                 var mk = new Mark { Def = m, Kind = kind, Overlay = stump, Mpb = new MaterialPropertyBlock() };
                 if (m.bleeding) mk.Bleed = MakeBleeding(m, a.PlanePoint, a.PlaneNormal, SegmentAt(skin, a.CapSource.Length > 0 ? a.CapSource[0] : 0));
                 _marks.Add(mk);
+                if (BloodLook.Materials(BloodLook.Kind.Smear) != null)
+                {
+                    var cm = new Mark { Def = new SkinMark { id = m.id + "_saum", injuryId = m.injuryId, kind = "blutspur" }, Kind = _file.kinds.FirstOrDefault(k => k.id == "blutspur"), Mpb = new MaterialPropertyBlock() };
+                    cm.Overlay = Smear(cm, Cuff(a, removed, normals, 0.065f / rig.Scale), mesh, 0.0006f / rig.Scale); _marks.Add(cm);
+                }
             }
 
             // 2) Schwellungen als Blendshapes der Haut (vor den Auflagen, damit diese sie übernehmen)
             var patches = new Dictionary<SkinMark, SkinPatch>();
             foreach (var m in marks.Where(x => !x.amputation))
             {
-                var p = SkinMarks.Select(data, m, rig.Scale, visibleTris, normals, adj);
+                _hit.TryGetValue(m, out var known);
+                var p = SkinMarks.Select(data, m, rig.Scale, visibleTris, normals, adj, known);
                 if (p == null || p.HiddenByShorts) { Debug.LogWarning("[Verletzungen] " + m.id + ": kein sichtbarer Hautort"); continue; }
                 SkinMarks.DropRemoved(p, removed);
                 patches[m] = p;
                 double vol = m.swellingFromLoss ? NominalLoss(m.injuryId) : m.swelling_mL;
                 if (vol <= 0) continue;
-                var d = SkinMarks.SwellingDeltas(p, normals, areas, skin.Info.vertexCount, vol, rig.Scale);
+                // Feste Schwellung (Beule) breitet sich unter der Kopfschwarte aus: so breit, dass sie höchstens etwa 12 mm hoch wird
+                var ps = m.swellingFromLoss ? p : SkinMarks.Select(data, SkinMarks.Bump(m, vol), rig.Scale, visibleTris, normals, adj, known ?? p) ?? p;
+                if (ps != p) SkinMarks.DropRemoved(ps, removed);
+                var d = SkinMarks.SwellingDeltas(ps, normals, areas, skin.Info.vertexCount, vol, rig.Scale);
                 var deltas = new Vector3[skin.Info.vertexCount];
                 for (int i = 0; i < deltas.Length; i++) deltas[i] = new Vector3(d[3 * i], d[3 * i + 1], d[3 * i + 2]);
                 mesh.AddBlendShapeFrame("Schwellung " + m.id, 100f, deltas, null, null);
@@ -202,15 +224,19 @@ namespace NotfallSIM.Anatomy
                     mk.Swell = SkinDamage.Swelling(m, p, rig.Scale, SkinDamage.DeepBruiseFor(m));
                     if (mk.Swell != null) _stamps.Add(mk.Swell);
                 }
-                else if (mk.Kind != null && p.Triangles.Length > 0)
-                    mk.Overlay = BuildSkinned("Verletzung " + m.id, p.Pos, p.Nrm, p.RFalloff, SkinMarks.Colors(mk.Kind, p), p.Src, p.W,
-                                              p.Triangles, mesh, mk.Kind, (_file.surfaceOffset_m > 0 ? _file.surfaceOffset_m : 0.0006f) * (1 + mk.Kind.layer) / rig.Scale);
+                // Auflage nur, wenn weder der Haut-Shader noch ein echter Schnitt das Zeichen zeigt (sonst läge es doppelt auf der Haut)
+                float lift = (_file.surfaceOffset_m > 0 ? _file.surfaceOffset_m : 0.0006f) / rig.Scale;
+                if (_opened.TryGetValue(m, out var wound)) { mk.Wound = wound; wound.Owner = mk; }
+                else if (stamp == null && mk.Kind != null && p.Triangles.Length > 0)
+                    mk.Overlay = m.kind == "blutspur" && BloodLook.Materials(BloodLook.Kind.Smear) != null ? Smear(mk, p, mesh, lift)
+                               : BuildSkinned("Verletzung " + m.id, p.Pos, p.Nrm, p.RFalloff, SkinMarks.Colors(mk.Kind, p), p.Src, p.W, p.Triangles, mesh, mk.Kind, lift * (1 + mk.Kind.layer));
                 if (m.bleeding) mk.Bleed = MakeBleeding(m, p.HitPoint, p.HitNormal, SegmentAt(skin, p.Vertices.Length > 0 ? p.Vertices[0] : 0));
                 if (m.rivulets > 0 && _file.rivulets != null) MakeStreams(mk, p, normals, adj, removed);
                 if (mk.Bleed != null) { mk.Bleed.Owner = mk; UpdatePoolPlacement(mk.Bleed); }
                 _marks.Add(mk);
             }
             foreach (var mk in _marks) if (mk.Bleed != null && mk.Bleed.Owner == null) { mk.Bleed.Owner = mk; UpdatePoolPlacement(mk.Bleed); }
+            foreach (var w in _opened.Values) FinishWound(w, mesh);
             if (_stamps.Count > 0 && SkinDamageView.Supports(rig.Skin))
             {
                 _damageSkin = rig.Skin;
@@ -341,17 +367,21 @@ namespace NotfallSIM.Anatomy
             var kind = _file.kinds.FirstOrDefault(k => k.id == "blutspur");
             for (int r = 0; r < mk.Def.rivulets; r++)
             {
-                int start = sources[(r * 7919) % sources.Count];
+                int start = sources[(r * 7919) % sources.Count], lip = -1;
+                if (mk.Wound != null) lip = Lip(mk.Wound, r, mk.Def.rivulets, normals, gSeg, ref start);
                 var riv = BloodFlow.Trace(skin.Positions, normals, adj, start, v => gSeg[SegmentAt(skin, v)],
                                           (float)(rp.maxLength_m / _rig.Scale), 1000 * r + mk.Def.id.Length, allowed);
-                BloodFlow.BuildStrip(riv, skin.Positions, normals, width * (1 - 0.15f * r));
+                if (lip >= 0) riv.Path = new[] { lip }.Concat(riv.Path).ToArray();     // beginnt am Wundrand
+                BloodFlow.BuildStrip(riv, skin.Positions, normals, width * (1 - 0.15f * r), adj, 0.0022f / _rig.Scale, 0.0007f / _rig.Scale);
                 if (riv.Triangles.Length == 0) continue;
                 int n = riv.Across.Length;
                 var col = new float[4 * n];
                 var c0 = kind != null ? kind.colorCenter : new[] { 0.42f, 0.02f, 0.04f };
                 for (int i = 0; i < n; i++) { col[4 * i] = c0[0] * 0.8f; col[4 * i + 1] = c0[1] * 0.8f; col[4 * i + 2] = c0[2] * 0.8f; col[4 * i + 3] = 0.92f; } // im Rinnsal dicker, dunkler
                 var smr = BuildSkinned("Rinnsal " + mk.Def.id + " " + r, riv.Pos, riv.Nrm, riv.Across, col, riv.Src, null, riv.Triangles,
-                                       _rig.Skin.sharedMesh, kind, (_file.surfaceOffset_m > 0 ? _file.surfaceOffset_m : 0.0006f) * 2.5f / _rig.Scale, riv.Along, mat);
+                                       _rig.Skin.sharedMesh, kind, (_file.surfaceOffset_m > 0 ? _file.surfaceOffset_m : 0.0006f) * 0.6f / _rig.Scale, riv.Along, mat);
+                var bl = BloodLook.Materials(BloodLook.Kind.Rivulet);
+                if (bl != null) smr.sharedMaterials = bl;
                 smr.sortingOrder = 1;
                 mk.Streams.Add(new Stream { Renderer = smr, AppearsAt_mL = r * rp.volumePerRivulet_mL, Length_m = riv.Length * _rig.Scale,
                                             Riv = riv, Width_m = width * (1 - 0.15f * r) * _rig.Scale });
@@ -399,6 +429,7 @@ namespace NotfallSIM.Anatomy
                 st.Mpb.SetFloat("_Reveal", st.Reveal);
                 st.Mpb.SetFloat("_Dry", dry);
                 st.Mpb.SetFloat("_Amount", 1);
+                st.Mpb.SetVector("_Size", new Vector4(st.Width_m, st.Length_m, 0, 0)); st.Mpb.SetFloat("_Seed", st.Riv.Path.Length > 0 ? st.Riv.Path[0] % 97 : 0);
                 st.Renderer.SetPropertyBlock(st.Mpb);
             }
         }
@@ -532,7 +563,7 @@ namespace NotfallSIM.Anatomy
             var nrm = new Vector3(modelNormal[0], modelNormal[1], modelNormal[2]).normalized;
             var def = DefOf(m.injuryId);
             bool arterial = def?.effects != null && def.effects.Any(e => e.lesion == "partial" || e.lesion == "transection");
-            var b = new Bleeding { InjuryId = m.injuryId, Arterial = arterial };
+            var b = new Bleeding { InjuryId = m.injuryId, Arterial = arterial, Seed = 1 + (m.id ?? "").Length * 3 };
 
             var em = new GameObject("Blutung " + m.id).transform;
             em.SetParent(bone, false);
@@ -558,8 +589,8 @@ namespace NotfallSIM.Anatomy
             var main = ps.main;
             main.loop = true; main.playOnAwake = false;
             main.startLifetime = 1.2f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.004f, 0.009f);
-            main.startColor = new Color(0.42f, 0.02f, 0.03f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.0016f, 0.0048f);   // Durchmesser der Tropfen
+            main.startColor = Color.white;
             main.gravityModifier = 1f;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.maxParticles = 1500;
@@ -580,12 +611,20 @@ namespace NotfallSIM.Anatomy
             col.enabled = true; col.type = ParticleSystemCollisionType.World; col.lifetimeLoss = 1f; col.bounce = 0f;
             col.collidesWith = ~(1 << 2); // nicht mit den Röntgen-Kollidern
             var r = go.GetComponent<ParticleSystemRenderer>();
-            var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            var m = sh != null ? new Material(sh) : AnatomyBuilder.Lit(new Color(0.42f, 0.02f, 0.03f), 0.6f);
-            m.color = new Color(0.42f, 0.02f, 0.03f);
-            r.sharedMaterial = m;
+            // Kugeln statt flacher Bildchen: Tropfen spiegeln die Leuchten (Farbe: dicke arterielle Blutschicht, blood_color.py)
+            r.renderMode = ParticleSystemRenderMode.Mesh; r.mesh = DropMesh();
+            r.sharedMaterial = AnatomyBuilder.Lit(new Color(0.42f, 0.01f, 0.03f), 0.93f);
+            r.shadowCastingMode = ShadowCastingMode.Off;
             ps.Play();
             return ps;
+        }
+
+        static Mesh _drop;
+        static Mesh DropMesh()
+        {
+            if (_drop != null) return _drop;
+            var g = GameObject.CreatePrimitive(PrimitiveType.Sphere); _drop = g.GetComponent<MeshFilter>().sharedMesh; g.SetActive(false); Destroy(g);
+            return _drop;
         }
 
         /// <summary>Runde Lache (Radius 1, über die Skalierung vergrößert), unregelmäßiger Rand über den Shader.</summary>
@@ -618,7 +657,9 @@ namespace NotfallSIM.Anatomy
             go.transform.localScale = new Vector3(0.0001f, 1, 0.0001f);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = mat; mr.shadowCastingMode = ShadowCastingMode.Off;
+            var bl = BloodLook.Materials(BloodLook.Kind.Pool);
+            if (bl != null) mr.sharedMaterials = bl; else mr.sharedMaterial = mat;
+            mr.shadowCastingMode = ShadowCastingMode.Off;
             go.SetActive(false);
             return go.transform;
         }
@@ -687,6 +728,8 @@ namespace NotfallSIM.Anatomy
                 }
                 if (m.Bleed != null && started) UpdateBleeding(m.Bleed, eng.InjuryBloodLoss_mL(m.Bleed.InjuryId), t);
             }
+            foreach (var w in _opened.Values) UpdateWound(w, t, xray);
+            UpdateStains(t);
             // Atmung und Schwellungen auf die Auflagen übertragen
             int count = skin.sharedMesh.blendShapeCount;
             foreach (var o in _overlays)
@@ -729,11 +772,15 @@ namespace NotfallSIM.Anatomy
             SetPool(b.Pool, onMattress);
             if (b.PoolMpb == null) b.PoolMpb = new MaterialPropertyBlock();
             if (lost > b.PoolLost + 1e-3) { b.PoolWet_s = t; b.PoolLost = lost; }
-            b.PoolMpb.SetFloat("_Dry", (float)SkinMarks.Dryness(_file.drying, t - b.PoolWet_s));
-            b.Pool.GetComponent<Renderer>().SetPropertyBlock(b.PoolMpb);
-            b.FloorPool.GetComponent<Renderer>().SetPropertyBlock(b.PoolMpb);
+            // Eine 3 mm dicke Lache trocknet in Stunden, nicht wie der Film auf der Haut: sie gerinnt (Gallerte nach einigen Minuten)
+            b.PoolMpb.SetFloat("_Dry", 0.12f * (float)SkinMarks.Dryness(_file.drying, t - b.PoolWet_s));
+            b.PoolMpb.SetFloat("_Clot", (float)System.Math.Min(1, System.Math.Max(0, t - 120) / 480) * (b.Rate_mL_s > 0.05 ? 0.35f : 1f));
+            b.PoolMpb.SetFloat("_Film", (float)(_poolThickness * 1000)); b.PoolMpb.SetFloat("_Seed", b.Seed); b.PoolMpb.SetFloat("_So2", b.Arterial ? 0.72f : 0.5f);
+            b.PoolMpb.SetVector("_Size", new Vector4(onMattress * PoolMesh, 0, 0, 0)); b.Pool.GetComponent<Renderer>().SetPropertyBlock(b.PoolMpb);
             double over = System.Math.Max(0, toMattress - System.Math.PI * maxR * maxR * _poolThickness * 1e6) + pooled * (1 - b.MattressShare);
-            SetPool(b.FloorPool, over > 0 ? (float)SkinMarks.PoolRadius_m(over, _poolThickness) : 0);
+            float onFloor = over > 0 ? (float)SkinMarks.PoolRadius_m(over, _poolThickness) : 0;
+            SetPool(b.FloorPool, onFloor);
+            b.PoolMpb.SetVector("_Size", new Vector4(onFloor * PoolMesh, 0, 0, 0)); b.PoolMpb.SetFloat("_Seed", b.Seed + 11); b.FloorPool.GetComponent<Renderer>().SetPropertyBlock(b.PoolMpb);
 
             // Strahl: je Herzschlag ein Schwall, Geschwindigkeit aus dem systolischen Druck
             if (_sim.Paused || b.Particles == null) return;
@@ -749,6 +796,7 @@ namespace NotfallSIM.Anatomy
             if (speed <= 0.05f) return;
             int count = Mathf.Clamp((int)(b.Rate_mL_s * 6), 4, 40);
             var dir = b.Emitter.forward;
+            Spatter(b, dir, speed, Mathf.Clamp((int)(b.Rate_mL_s * 2), 2, 9), t);
             var ep = new ParticleSystem.EmitParams();
             for (int i = 0; i < count; i++)
             {
@@ -759,11 +807,14 @@ namespace NotfallSIM.Anatomy
             }
         }
 
+        /// <summary>Netzradius je Lachenradius: der Umriss im Shader füllt im Mittel (0,62 + 0,42·0,5)² ≈ 69 % der Scheibe.</summary>
+        const float PoolMesh = 1.205f;
+
         static void SetPool(Transform pool, float radius)
         {
             bool on = radius > 0.005f;
             if (pool.gameObject.activeSelf != on) pool.gameObject.SetActive(on);
-            if (on) pool.localScale = new Vector3(radius, 1, radius);
+            if (on) pool.localScale = new Vector3(radius * PoolMesh, 1, radius * PoolMesh);
         }
     }
 }

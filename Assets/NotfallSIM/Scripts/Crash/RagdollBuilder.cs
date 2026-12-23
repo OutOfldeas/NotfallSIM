@@ -358,6 +358,8 @@ namespace NotfallSIM.Crash
             // Haut-Shader (Streuung, Poren) auch am Ragdoll — er zeigt die Hautschäden (SkinDamage) schon während der Wiedergabe
             rd.Skin = AnatomyBuilder.BuildSkinForBones(T, bones, k, AnatomyBuilder.SkinMaterial(new Color(0.86f, 0.67f, 0.55f)), CrashPhysics.Mat(new Color(0.12f, 0.15f, 0.22f)),
                                                        Core.BodyComposition.Bmi(mass_kg, H * 100), male);
+            // Augen, Haar und Unterhose wie im Schockraum (Haar mit weniger Schalen: hier zählt die Bildrate)
+            PatientDress.Add(rd.Skin, data, data.Meshes.Find(m => m.Info.layer == "skin"), k, 9);
             rd.Passive = PassiveJointDriver.Create(rd, ranges);
             rd.Chest = ThoraxDriver.Create(rd);
             AddLigaments(rd, data, rbs, k);
