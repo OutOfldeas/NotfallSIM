@@ -3,6 +3,34 @@
 Arbeitsliste von NotfallSIM. Die Modellbeschreibungen und Quellen stehen in [`LITERATUR.md`](LITERATUR.md). Was noch auf Annahmen beruht, listet [`ANNAHMEN.md`](ANNAHMEN.md).
 Häkchen = erledigt; *kursiv* = Stand der Prüfung. „In Unity nachgemessen“ heißt: im Editor auf dem PC durchgespielt.
 
+## Knochen geben beim Bruch nach (23.12.2026, in Unity nachgemessen, Stand 78343e9)
+
+Bisher trugen gebrochene Knochen weiter volle Last. Jetzt rechnet die Physik den Bruch mit (`bone_model.json`, `BoneModel.cs`, `BoneShaft.cs`; Modell und Quellen in LITERATUR.md):
+- [x] **Femur und Unterschenkel** aus zwei Körpern. Eine Feder an der Bruchstelle bildet die Biegung des Schafts ab (Funk 2004: 17,6 mm Durchbiegung beim Bruch); über 447/312 Nm (Kerrigan 2004, ∝ Größe³) knickt das Bein ein
+- [x] **LWS und Rückfuß** federn längs. Bruch bei 4,5 kN (Stemper 2018) bzw. 7,67 kN (Yoganandan 2015), danach Restkraft und bleibende Stauchung; ist ein Wirbel zusammengedrückt, bricht der nächste
+- [x] Was in der Rechnung bricht, ist sicher eine Verletzung (`….Bruch` in `injury_risk.json`); sonst gilt die Kurve aus Biegemoment ÷ Toleranz. Femur links und beide geschlossenen Unterschenkelbrüche kommen jetzt auch aus Unfällen, am rechten Unterschenkel offen oder geschlossen, nie beides
+- [x] Die Haut folgt der gerechneten Lage der Bruchstücke, auch in der Gewalt-Sandbox
+
+| Fall | jetzt | vorher (Stand 41e105b) |
+|---|---|---|
+| Sturz 6 m, Füße voran | LWS 5,2 kN, Unterschenkel 15–16 kN, Becken 10,6 kN, Femur 6 kN; Wirbel, beide Rückfüße und beide Femora gebrochen | LWS 10,9 kN, Unterschenkel 18–20 kN, Becken 13,7 kN, Femur 7,9 kN |
+| Sturz 3 m, Füße voran | LWS 4,5 kN, Unterschenkel 9–10 kN; Wirbel und beide Rückfüße gebrochen | – |
+| Sturz 3 m, Gesäß voran | LWS 22 kN (beide Gelenke 36 mm gestaucht, dann schlägt es durch), Becken 19 kN | – |
+| Fußgänger 40 km/h | Femora brechen nach 37 und 56 ms an der Haube, Tibiae erst beim Aufprall auf den Boden; Knie rechts 19° seitlich; Haubenkante 18,8 kN | keine Brüche in der Rechnung, Knie rechts 30°, Haubenkante 15 kN |
+| Motorrad 48 km/h | beide Femora und LWS gebrochen, Brustkorb 116 mm | Brustkorb 121 mm |
+| PKW frontal, seitlich, Heck | unverändert, kein Bruch (Femur höchstens 111 von 486 Nm) | – |
+| Schläger 35 m/s gegen das Schienbein, Person steht | Unterschenkel bricht bei 340 Nm | – |
+
+Beim Prüfen gefunden und behoben:
+- [x] Rückfuß schaukelte sich bei gestrecktem Fuß auf 72 kN auf (Kraftrichtung aus der Achse des Fußes statt aus dem Weg des Gelenks)
+- [x] Starres Gelenk an der Bruchstelle gab jeden Stoß ungemildert weiter: beide Femora „gebrochen“ beim Fall aufs Gesäß → gemessene Biegung
+- [x] Biegung von Femur und Tibia zählte doppelt (im Kontakt und im Skelett) → im Kontakt nur noch für den Arm
+
+**Offen**
+- [ ] **Schnelle Stöße gegen das Bein sind noch zu hart**: Muskeln und Fett hängen starr am Knochen und bremsen im Modell sofort mit. Dadurch 18,8 kN an der Haubenkante und beim Fußgänger 40 km/h vier gebrochene Beinknochen — vermutlich zu viele. Nächster Schritt: Weichteile als eigene, federnd angehängte Masse
+- [ ] Bruch genau bei der mittleren Toleranz, nicht je Person verschieden (ein Sprung aus 1 m auf festen Boden bricht mit 4,5 kN schon einen Wirbel); Alter und Geschlecht ändern nur das Verletzungsrisiko
+- [ ] Beugung senkt die Toleranz der Wirbelsäule (Keilbruch), Brustwirbelsäule starr, Arme und Becken brechen nicht in der Physik
+
 ## Durchlauf in Unity am 23.12.2026 (14:45–19:15 Uhr, Stand 41e105b)
 
 Schockraum, alle Modi der Unfall-Sandbox und die Gewalt-Sandbox mit Messaufträgen durchgespielt (`Editor/Testlauf.cs`, Anleitung im README), zuletzt ohne eine Ausnahme im Protokoll. Dazu 106 Tests, Abgleich C#/Browser identisch, 322 Shader-Varianten ohne Fehler.
@@ -43,7 +71,7 @@ Schockraum, alle Modi der Unfall-Sandbox und die Gewalt-Sandbox mit Messaufträg
 - [x] Haut nach jeder Berechnung ohne Umgebungslicht, Beine braun bis schwarz (Unity 6000.6 verliert es bei `enabled` aus/an) → `forceRenderingOff`
 
 **Offen**
-- [ ] Wirbelsäule gibt längs nicht nach (LWS 11 kN beim Sturz aus 6 m); brechende Wirbelkörper und Röhrenknochen tragen weiter volle Last
+- [x] Wirbelsäule gibt längs nicht nach, gebrochene Wirbel und Röhrenknochen tragen weiter volle Last — erledigt am 23.12. abends (Abschnitt oben)
 - [ ] Helm der Motorradfahrer nur als Faktor, nicht sichtbar; Dämpfung durch den EPS-Schaum rechnen
 - [ ] Hals seitlich und Brustkorb seitlich ohne eigene Messdaten (Seitneigung wie Beugung; Rippen seitlich nur als Kontakt); Schulterverletzung aus der Eindrückung (Koh 2001: 106 mm → 50 % MAIS 2)
 - [ ] Schulter bei 6,7 m/s etwas zu steif, Caupp 2014 fand sie aber noch steifer (135 ± 59 kN/m); Kopf-Boden-Aufprall beim Fußgänger streut stark (HIC 3 800–7 900)
@@ -286,7 +314,7 @@ Plan: 1 Haut aufschneiden (Schnitt in der Gewalt-Sandbox) · 2 Muskeln schneiden
 - [x] Offene Punkte aus `LITERATUR.md` hierher ausgelagert.
 
 **Beim nächsten Durchlauf in Unity prüfen**
-- [x] Sturz 6 m: Unterschenkel 18–20 kN, LWS 10,9 kN (23.12.; die LWS gibt längs noch nicht nach)
+- [x] Sturz 6 m: Unterschenkel 18–20 kN, LWS 10,9 kN (23.12.; seit dem Abend 15–16 und 5,2 kN, die Knochen geben nach)
 - [x] Fußgänger 40 km/h: HIC 4066 nach dem Schädel-Plateau, Kopf auf den Boden 12,5 kN (23.12.)
 - [ ] Szenario mit Motorrad: schmale Delle in der PKW-Seite
 

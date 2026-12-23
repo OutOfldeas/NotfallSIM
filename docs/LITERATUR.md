@@ -574,6 +574,7 @@ starrer Stab 48 kg mit 6,3 m/s gegen den Bauch → ca. 34 % Kompression (Hardy 2
   Ein Faustschlag bricht den Schädel nicht, ein Hammerschlag (2 kg, 10 m/s, ≈ 19 kN auf 5 cm²) fast immer.
 - Oberschenkel und Unterschenkel: Biegemoment M = F·L/4 (Dreipunktbiegung, Annahme) gegen 447 Nm (Femurmitte)
   bzw. 312 Nm (Unterschenkel), Streuung 20 % (Kerrigan 2004 [99]).
+  Mit Anatomiemodell misst die Physik das Moment selbst und der Knochen bricht darin (nächster Abschnitt); F·L/4 gilt nur noch ohne.
 - Rippen: Thoraxkompression C → AIS = −3,78 + 19,56·C (Kroell 1974 [97]); AIS 2 → 0 %, AIS 4 → 100 %
   Rippenserienfraktur der Anprallseite (lineare Zuordnung, **Annahme**).
 
@@ -611,6 +612,44 @@ Die Tischkante steht als Platte in 75 cm Höhe auf vier Beinen.
 **Grenzen.** Kantenbreite, Schnitttiefe je N und Gefäßtiefen geschätzt; Steifigkeit des Arms und des Beckens
 in Längsrichtung geschätzt; Röhrenknochen tragen nach dem Bruch weiter; Schädel- und Organwiderstand im Stichkanal geschätzt; Schweinegewebe statt menschlichem in [102–104].
 Qualitativ, nicht forensisch.
+
+## Knochen, die in der Physik brechen (`bone_model.json`, `BoneModel.cs`, `BoneShaft.cs`)
+
+Vorher waren alle Segmente starr: Ein gebrochener Knochen übertrug weiter volle Last. Jetzt geben Femur, Unterschenkel, Lendenwirbelsäule und
+Rückfuß nach. Die Rechnung folgt der **mittleren** Toleranz; die Streuung steckt weiter in den Risikokurven.
+
+**Schaft (Femur, Unterschenkel).** Zwei Körper mit zusammen derselben Masse, demselben Schwerpunkt und derselben Trägheit wie nach de Leva
+(`ShaftSplit`). An der Bruchstelle (50 % bzw. 55 % der Länge) hält sie eine Feder:
+
+| Größe | Femur | Unterschenkel | Quelle |
+|---|---|---|---|
+| Biegemoment beim Bruch (∝ Größe³) | 447 Nm | 312 Nm | Kerrigan 2004 [99]; Funk 2004 [155]: Femur 458 ± 95 Nm |
+| Knick beim Bruch | 9,6° | 9,6° | θ = 4δ/L: Femur 17,6 mm auf 420 mm (Funk 2004 [155]); Tibia 185 N/mm (Kerrigan 2003, zitiert nach [153]) auf 40 cm (**Annahme**) |
+| danach (Muskeln, Haut) | 20 Nm/rad, ab 60° 150 Nm/rad | 10 / 80 Nm/rad | **Annahme** |
+
+Bis zum Bruch linear; in den Versuchen verformte sich der Femur vorher schon bleibend. Das Dreipunktbiegen des ganzen Oberschenkels mit Weichteilen
+ergibt mit Kontakt und Schaft in Reihe rund 200 N/mm wie bei Asanuma 2017 [153]; die Biegung im Kontakt entfällt dafür.
+
+**Längs (Wirbelsäule, Rückfuß).** Feder mit begrenzter Kraft (`AxialColumn`): elastisch → Bruchkraft → Restkraft → zusammengedrückt, wieder steif.
+
+| Größe | LWS, zwei Gelenke | Rückfuß | Quelle |
+|---|---|---|---|
+| Steifigkeit | je 1,2 kN/mm | 1 kN/mm (**Annahme**) | fünf Wirbelkörper mit 5,8 kN/mm (Stemper 2014 [156]) und fünf Bandscheiben mit 6,55 kN/mm in Reihe, auf zwei Gelenke verteilt; Bandscheibenwert aus einer Suchübersicht, Originalarbeit nicht gelesen |
+| Bruchkraft | 4,5 kN | 7,67 kN | Stemper 2018 [157]; Yoganandan 2015 (wie `injury_risk.json`) |
+| Restkraft | 63 % | 40 % (**Annahme**) | gebrochene gegen heile Wirbel, 18 Stück, Spender 65–78 Jahre: 1409 zu 2246 N [158] |
+| Stauchweg | 16 mm je Wirbel, dann bricht der nächste (höchstens zwei) | 25 mm (**Annahme**) | größte beobachtete Stauchung rund 60 % (Stemper 2011 [159]) |
+
+Andere Reihen fanden für ganze Lendenwirbelsäulen mehr: im Mittel 5,5 kN (3,8–7,9; Stemper 2017) sowie 5,0 kN bei Männern und 5,9 kN bei
+Frauen (Duma 2006), beide zitiert nach [160]. Einzelne Wirbelkörper tragen 8–11 kN [156], brechen im Verbund also früher.
+
+**Verletzung.** Bricht ein Knochen in der Rechnung, ist die Verletzung sicher (`….Bruch`). Sonst Φ((M/M₅₀ − 1)/0,2) beim Schaft und die Weibull-Kurven
+der Axialkraft. Am rechten Unterschenkel sind 25 % der Brüche offen (**Annahme**).
+
+**Grenzen.** Muskeln und Fett sitzen starr am Knochen; bei schnellen Stößen bremst im Modell sofort die ganze Masse, Kräfte und Bruchhäufigkeit sind
+dann zu hoch. Beugung der Wirbelsäule senkt die Toleranz nicht. Arme, Becken und Brustwirbelsäule brechen nicht in der Physik.
+
+Geprüft (Tests): Stauchgesetz (Höchst- und Restkraft, Entlastung, Energie, Zeitschritt), Durchbiegung beim Bruch, Teilung der Massen, Verknüpfung mit den
+Verletzungen. In Unity: Stürze, Fußgänger, Motorrad, Schläger, Insassen (Werte in [ROADMAP.md](ROADMAP.md)).
 
 ## Körperbau und Fettgewebe (`BodyComposition.cs`, `impact_model.json` › `fat`)
 
@@ -853,6 +892,8 @@ Ober- und Unterarm dieser Seite das Zeichen „Glassplitterverletzungen“.
 nicht weicher; Seitenscheiben brechen nicht durch direkten Kopfanprall. Test: `GlassChecks`.
 
 ## Sichtbare Frakturen (`FractureSpecs`, `FractureDisplay`, `CrashRig.Fractures.cs`)
+
+Ist der Knochen in der Rechnung gebrochen, folgt die Haut den beiden Teilen aus der Physik (`BoneShaft`). Der gezeichnete Knick unten gilt nur für gewürfelte Brüche.
 
 **Welche.** Nach der Rechnung würfelt die Sandbox die Verletzungen mit demselben Startwert und derselben Kalibrierung wie
 für den Schockraum — die Fehlstellung beim Abspielen passt also genau zu den Frakturen, die der Fall später hat.
@@ -1102,3 +1143,9 @@ Angaben ohne Link (4, 8, 9, 23, 24, 25, 27, 29, 35) sind aus Referenzlisten übe
 152. Hunt KH, Crossley FRE. Coefficient of Restitution Interpreted as Damping in Vibroimpact. J Appl Mech 1975;42(2):440–445. [Link](https://doi.org/10.1115/1.3423596)
 153. Asanuma H, Yanaoka T, Takahashi Y. Response corridors to evaluate the biofidelity of the lower limbs of pedestrian dummies. 25th ESV Conference 2017, Paper 17-0033. [PDF](https://www-nrd.nhtsa.dot.gov/pdf/ESV/Proceedings/25/25ESV-000033.pdf)
 154. Molz FJ, George PD, Go LS, Bidez MW, King AI, Alonso J. Simulated automotive side impact on the isolated human pelvis: Phase I: Development of a containment device; Phase II: Analysis of pubic symphysis motion and overall pelvic compression. SAE 973321; 1997. [Link](https://doi.org/10.4271/973321)
+155. Funk JR, Kerrigan JR, Crandall JR. Dynamic bending tolerance and elastic-plastic material properties of the human femur. *Annu Proc Assoc Adv Automot Med*. 2004;48:215–233. [PMC](https://pmc.ncbi.nlm.nih.gov/articles/PMC3217417)
+156. Stemper BD, Yoganandan N, et al. Rate-dependent fracture characteristics of lumbar vertebral bodies. *J Mech Behav Biomed Mater*. 2014 (online). [ResearchGate](https://www.researchgate.net/publication/265055050_Rate-dependent_fracture_characteristics_of_lumbar_vertebral_bodies)
+157. Stemper BD, Chirvi S, Doan N, et al. Biomechanical tolerance of whole lumbar spines in straightened posture subjected to axial acceleration. *J Orthop Res*. 2018;36(6):1747–1756. [DOI](https://doi.org/10.1002/jor.23826)
+158. Druckversuche an 18 Brust- und Lendenwirbeln (Spender 65–78 Jahre), heil und nach dem Bruch. [PMC9190195](https://pmc.ncbi.nlm.nih.gov/articles/PMC9190195/)
+159. Stemper BD, Storvik SG, Yoganandan N, et al. A new PMHS model for lumbar spine injuries during vertical acceleration. *J Biomech Eng*. 2011. [Datenbank](https://wbldb.lievers.net/10055481.html)
+160. Failure Tolerance of the Human Lumbar Spine in Combined Compression and Flexion Loading. arXiv:2105.11962; 2021. [PDF](https://arxiv.org/pdf/2105.11962v1)
