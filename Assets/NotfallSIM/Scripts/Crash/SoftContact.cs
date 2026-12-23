@@ -148,7 +148,7 @@ namespace NotfallSIM.Crash
         /// </summary>
         const float ShearStiffness_N_m = 30000f;
         /// <summary>Zwei Kollider eines Segments (Schaft diesseits und jenseits der Bruchstelle): Liegen beide am selben Gegenstand an, teilen sie
-        /// sich die Kraft, sonst wäre das Bein dort doppelt so steif.</summary>
+        /// sich die Kraft, sonst wäre das Bein dort doppelt so steif. Ihre Biegung rechnet das Skelett (<see cref="BoneShaft"/>), nicht der Kontakt.</summary>
         static readonly Dictionary<EntityId, EntityId> Twins = new Dictionary<EntityId, EntityId>();
         static readonly ConcurrentDictionary<PairId, int> Touched = new ConcurrentDictionary<PairId, int>();
         static volatile int _step;
@@ -405,7 +405,7 @@ namespace NotfallSIM.Crash
                     if (tissuePair)
                         f = ImpactModel.ForcePair(Model, region, body.Fat_m, mate.Region, mate.Fat_m, delta, closing, System.Math.Min(area, mate.Region.maxArea_cm2), out tissueDelta, out mateTissue, impact);
                     else
-                        f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out tissueDelta, impact, Bends(region, obj, normal, invObj * normal, fB));
+                        f = ImpactModel.Force(Model, region, delta, closing, area, kObj, mObj, body.Fat_m, obj != null ? obj.Clearance_m : 0, out tissueDelta, impact, !Twins.ContainsKey(bodyId) && Bends(region, obj, normal, invObj * normal, fB));
                     f /= shared;
                     // Schädel bricht: Kraft bleibt auf der Bruchkraft. Für die Auswertung zählt die geforderte Kraft (Peaks, unten)
                     double fAct = ImpactModel.SkullPlateau(Model, region.region, f, area, out bool skullBroken);
