@@ -29,7 +29,8 @@ namespace NotfallSIM.Rooms
         public static void Ensure(SimulationManager sim)
         {
             RemoveLegacy();
-            if (GameObject.Find(RootName) == null) BuildGeometry();
+            Discard(RootName); Discard("Monitor-Anzeige"); Discard("Post-Processing");   // Raum aus der Szenendatei: immer durch den aktuellen ersetzen
+            BuildGeometry();
             SetupCamera();
             SetupLight();
             SetupPostProcessing();
@@ -46,6 +47,13 @@ namespace NotfallSIM.Rooms
             ProtocolPanel.Install(sim);    // Protokoll mit Reitern: Verlauf, Untersuchung, Bildgebung, Labor
             ViewSettings.Ensure();         // Lautstärke, Stumm, Interfaces ein-/ausblenden und skalieren
             CoachUi.Ensure(sim);           // Tipp (nächster Schritt) und Strategie (optimales Vorgehen)
+        }
+
+        /// <summary>Objekte dieses Namens aus der Szenendatei entfernen (Stand der Szenendatei kann älter sein als der Code).</summary>
+        static void Discard(string name)
+        {
+            foreach (var go in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+                if (go.name == name) { go.name = name + " (alt)"; go.SetActive(false); Object.Destroy(go); }
         }
 
         /// <summary>Maßnahmen, die nach dem Erzeugen der Szene in interventions.json dazugekommen sind (z. B. Druckverband),
@@ -90,6 +98,9 @@ namespace NotfallSIM.Rooms
             }
             if (layout != null && layout.constraintCount == 3)
                 foreach (var t in grid.GetComponentsInChildren<TMP_Text>(true)) { t.enableAutoSizing = true; t.fontSizeMin = 10; t.fontSizeMax = 14; }
+            // Die Liste ist länger als der Bildschirm: unter den Knöpfen oben links beginnen und scrollen
+            var panel = ViewSettings.FindPanel("Massnahmen");
+            if (panel != null && grid.transform.parent == panel) ScrollFit.Wrap(panel, (RectTransform)grid.transform, 188, 20);
         }
 
         /// <summary>Innenraum zwischen den Wänden, Boden und Decke.</summary>
@@ -180,7 +191,7 @@ namespace NotfallSIM.Rooms
         /// <summary>Tonemapping, leichtes Bloom (OP-Leuchte, Monitore), Vignette, Farbkorrektur.</summary>
         static void SetupPostProcessing()
         {
-            if (Object.FindAnyObjectByType<Volume>() != null) return;
+            foreach (var old in Object.FindObjectsByType<Volume>()) if (old.isGlobal) { old.enabled = false; Object.Destroy(old); }   // Einstellungen immer aus dem Code
             var profile = ScriptableObject.CreateInstance<VolumeProfile>();
             var tone = profile.Add<Tonemapping>(true); tone.mode.Override(TonemappingMode.Neutral);
             var bloom = profile.Add<Bloom>(true); bloom.intensity.Override(0.35f); bloom.threshold.Override(1.05f); bloom.scatter.Override(0.6f);

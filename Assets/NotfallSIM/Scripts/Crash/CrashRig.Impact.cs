@@ -209,6 +209,13 @@ namespace NotfallSIM.Crash
                                      Action<float, float> perStep = null, float maxDuration_s = 4f)
         {
             Running = true;
+            var run = RunImpactSteps(slowMotion, done, progress, perStep, maxDuration_s);
+            try { while (run.MoveNext()) yield return run.Current; }   // nach einem Fehler wieder bedienbar (wie Run)
+            finally { if (Running) { Running = false; SoftContact.Enabled = false; SetVisible(true); RestorePhysics(); } }
+        }
+
+        IEnumerator RunImpactSteps(float slowMotion, Action<ImpactRecord> done, Action<float> progress, Action<float, float> perStep, float maxDuration_s)
+        {
             var record = new ImpactRecord();
             _savedMode = Physics.simulationMode; _modeSaved = true;
             Physics.simulationMode = SimulationMode.Script;

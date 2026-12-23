@@ -521,7 +521,7 @@ namespace NotfallSIM.Crash
                 }
             }
             cal.factors = perMetric.Select(kv => new CalibrationFactor { metric = kv.Key, factor = Math.Round(kv.Value.Average(), 3) }).ToArray();
-            cal.calibratedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+            cal.calibratedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm"); cal.modelVersion = InjuryRisk.ModelVersion;
             try
             {
                 File.WriteAllText(Path.Combine(InjuryDatabase.Root, "calibration.json"), JsonUtility.ToJson(cal, true));
@@ -644,9 +644,6 @@ namespace NotfallSIM.Crash
         /// </summary>
         ICollection<string> RolledInjuries(Ragdoll rd, List<CrashMeasurement> raw)
         {
-            var cal = LoadCalibration();
-            bool calibrated = cal != null && !string.IsNullOrEmpty(cal.calibratedAt) && cal.factors != null && cal.factors.Length > 0;
-            var measurements = InjuryRisk.Calibrate(raw, calibrated ? cal : null);
             string root = InjuryDatabase.Root;
             var risk = JsonUtility.FromJson<InjuryRiskDatabaseFile>(File.ReadAllText(Path.Combine(root, "injury_risk.json")));
             var mech = InjuryDatabase.LoadMechanisms();
@@ -660,6 +657,7 @@ namespace NotfallSIM.Crash
                 seed = (uint)(_p.Seed + 7919 * i);
                 mechanism = rig.Humans[i].MechanismId;
             }
+            var measurements = InjuryRisk.Calibrate(raw, InjuryRisk.Usable(LoadCalibration(), mechanism));
             var setup = new CrashSetup { MechanismId = mechanism, Male = _p.Male, Age = _p.Age, Weight_kg = _p.Mass_kg, Height_cm = _p.Height_m * 100,
                                          Belted = BeltApplies && _p.Belted, Variants = Variants };
             var res = InjuryRisk.BuildScenario(risk, mech, db.All, measurements, setup, seed);
@@ -669,9 +667,8 @@ namespace NotfallSIM.Crash
         void OnMeasured(List<CrashMeasurement> raw)
         {
             if (Scenario) { ShowScenarioResult(); return; }
-            var cal = LoadCalibration();
-            bool calibrated = cal != null && !string.IsNullOrEmpty(cal.calibratedAt) && cal.factors != null && cal.factors.Length > 0;
-            var measurements = InjuryRisk.Calibrate(raw, calibrated ? cal : null);
+            var stored = LoadCalibration(); var cal = InjuryRisk.Usable(stored, _p.MechanismId);
+            var measurements = InjuryRisk.Calibrate(raw, cal);
             string root = InjuryDatabase.Root;
             var risk = JsonUtility.FromJson<InjuryRiskDatabaseFile>(File.ReadAllText(Path.Combine(root, "injury_risk.json")));
             var mech = InjuryDatabase.LoadMechanisms();
@@ -698,7 +695,7 @@ namespace NotfallSIM.Crash
             Colorize();
 
             var sb = new StringBuilder();
-            sb.AppendLine("<b>Messwerte und Verletzungsrisiko</b>" + (calibrated ? $" <size=80%>(kalibriert {cal.calibratedAt})</size>" : " <size=80%>(unkalibriert)</size>"));
+            sb.AppendLine("<b>Messwerte und Verletzungsrisiko</b>" + (cal != null ? $" <size=80%>(kalibriert {cal.calibratedAt})</size>" : stored != null && !string.IsNullOrEmpty(stored.calibratedAt) && stored.modelVersion != InjuryRisk.ModelVersion ? $" <size=80%>(Kalibrierung vom {stored.calibratedAt} nicht verwendet: Modell seitdem geändert)</size>" : " <size=80%>(unkalibriert)</size>"));
             foreach (var r in _result.Risks)
             {
                 string limit = r.Metric.limit > 0 ? $" <size=80%>(Grenzwert {r.Metric.limit:0.#}{Unit(r.Metric)}, {r.Metric.limitSource})</size>" : "";

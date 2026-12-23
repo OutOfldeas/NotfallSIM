@@ -54,7 +54,7 @@ Shader "NotfallSIM/Hair"
                 float3 t = normalize(i.tanWS + (nsHash(int3(floor(i.uv0 * _Strands * 0.33))) - 0.5) * 0.35);
                 float3 col = _HairColor.rgb * (0.55 + 0.9 * id); float deep = lerp(0.22, 1, smoothstep(0.0, 0.85, i.uv1.x));          // zwischen den Haaren dunkel
                 // Blut verklebt das Haar zu glänzenden Strähnen
-                float wet = _Wet, bl = 0; if (_BloodA.w > 0) bl = 1 - distance(i.uv0, _BloodA.xyz) / _BloodA.w; if (_BloodB.w > 0) bl = max(bl, 1 - distance(i.uv0, _BloodB.xyz) / _BloodB.w);
+                float wet = _Wet, bl = -1; if (_BloodA.w > 0) bl = 1 - distance(i.uv0, _BloodA.xyz) / _BloodA.w; if (_BloodB.w > 0) bl = max(bl, 1 - distance(i.uv0, _BloodB.xyz) / _BloodB.w);
                 bl = smoothstep(0.0, 0.28, bl + (nsFbm(i.uv0 * 110) - 0.5) * 0.7);
                 if (bl > 0.001) { float3 R, T2; nsBlood(0.10 + 0.25 * nsNoise(i.uv0 * 300), 0.6, _BloodDry, R, T2); col = lerp(col, R * (0.8 + 0.5 * id) + col * T2, bl); wet = max(wet, bl * (1 - 0.7 * _BloodDry)); }
                 float2 uv = GetNormalizedScreenSpaceUV(i.positionCS);

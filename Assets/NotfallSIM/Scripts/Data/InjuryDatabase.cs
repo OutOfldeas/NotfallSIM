@@ -23,14 +23,16 @@ namespace NotfallSIM.Data
             string json = File.ReadAllText(Path.Combine(Root, "injuries.json"));
             var file = JsonUtility.FromJson<InjuryDatabaseFile>(json);
             db.Version = file.version;
+            int open = 0;
             foreach (var inj in file.injuries)
             {
                 db._byId[inj.id] = inj;
-                if (inj.evidenceStatus != "validated")
-                    Debug.Log($"[DB] '{inj.id}' hat Status '{inj.evidenceStatus}' — Werte noch nicht validiert.");
+                if (inj.evidenceStatus != "validated") open++;
             }
+            if (open > 0 && _reported != open) { _reported = open; Debug.Log($"[DB] {open} von {file.injuries.Length} Verletzungen mit Werten, die noch nicht ärztlich validiert sind (Status „draft“)."); }
             return db;
         }
+        static int _reported;   // Meldung einmal je Start statt bei jedem Laden
 
         public static ImagingDatabaseFile LoadImaging() =>
             JsonUtility.FromJson<ImagingDatabaseFile>(File.ReadAllText(Path.Combine(Root, "imaging.json")));

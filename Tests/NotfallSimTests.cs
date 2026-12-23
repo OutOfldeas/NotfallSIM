@@ -2130,11 +2130,19 @@ static class Tests
         var f = InjuryRisk.ComputeFactors(cal, refTest, runs).ToDictionary(x => x.metric);
         double hicRef = refTest.values.First(v => v.metric == "HIC15").value;
         Check(Math.Abs(f["HIC15"].factor - Math.Round(hicRef / 1150, 3)) < 1e-9, $"HIC-Faktor {f["HIC15"].factor}");
-        Check(f["Thorax.D"].factor == cal.maxFactor, "Faktor nicht begrenzt");
+        Check(!f.ContainsKey("Thorax.D"), "menschliche Brustkorbeindrückung an den Dummy angeglichen");
+        cal.references[0].values.First(v => v.metric == "HIC15").value = 1e6;
+        Check(InjuryRisk.ComputeFactors(cal, refTest, runs).First(x => x.metric == "HIC15").factor == cal.maxFactor, "Faktor nicht begrenzt");
+        refTest.values.First(v => v.metric == "HIC15").value = hicRef;
         Check(!f.ContainsKey("Nij"), "Faktor ohne Simulationswert");
         cal.factors = f.Values.ToArray();
         var c = InjuryRisk.Calibrate(new[] { new CrashMeasurement { metric = "HIC15", value = 1150 }, new CrashMeasurement { metric = "Becken.F", value = 3 } }, cal);
         Check(Math.Abs(c[0].value - hicRef) < 1 && c[1].value == 3, "Anwendung der Faktoren");
+        // Faktoren gelten nur für den Modellstand, mit dem sie bestimmt wurden, und für die Unfallart der Referenztests
+        cal.calibratedAt = "2026-12-16 05:51"; cal.modelVersion = 0;
+        Check(InjuryRisk.Usable(cal, "pkw_frontal") == null, "Kalibrierung eines alten Modellstands verwendet");
+        cal.modelVersion = InjuryRisk.ModelVersion;
+        Check(InjuryRisk.Usable(cal, "pkw_frontal") == cal && InjuryRisk.Usable(cal, "fussgaenger") == null, "Kalibrierung falsch zugeordnet");
     }
 
     static void RiskDataConsistent()
@@ -2568,6 +2576,20 @@ static class Tests
         Console.WriteLine($"        Kreuzung: {ks.Text}; Gegenverkehr: {gs.Text}; eingeklemmt schonend {p2.Total_min:0} min, selbst {p3.Total_min:0} min");
     }
 
+    /// <summary>Glasfläche der Seitenscheiben links/rechts (m², in der Längsebene) und ihr Höhenbereich.</summary>
+    static void SideWindows(NotfallSIM.Crash.ShapeMesh m, out double left, out double right, out double low, out double high)
+    {
+        left = right = 0; low = 9; high = 0; var g = m.Tri[(int)NotfallSIM.Crash.ShapePart.Glas];
+        for (int i = 0; i < g.Count; i += 3)
+        {
+            var c = new double[3][]; for (int k = 0; k < 3; k++) c[k] = new double[] { m.V[3 * g[i + k]], m.V[3 * g[i + k] + 1], m.V[3 * g[i + k] + 2] };
+            double area = Math.Abs((c[1][1] - c[0][1]) * (c[2][2] - c[0][2]) - (c[1][2] - c[0][2]) * (c[2][1] - c[0][1])) / 2;
+            if (!c.All(q => Math.Abs(q[0]) > 0.55) || area < 1e-5) continue;
+            if (c[0][0] < 0) left += area; else right += area;
+            low = Math.Min(low, c.Min(q => q[1])); high = Math.Max(high, c.Max(q => q[1]));
+        }
+    }
+
     static void VehicleShapeChecks()
     {
         var p = NotfallSIM.Crash.CarProfile.Make(4.6f, 1.8f, 2.75f, 0.25f, 0.95f, 0.95f, -1.35f, 1.0f, -0.85f, 0.35f, 1.45f, 1.15f, 1.0f, 0.85f, true);
@@ -2607,6 +2629,10 @@ static class Tests
         var m = NotfallSIM.Crash.VehicleShape.Car(p);
         var panes = (NotfallSIM.Crash.Pane[])Enum.GetValues(typeof(NotfallSIM.Crash.Pane));
         Check(m.GlassPane.Count * 3 == m.Tri[(int)NotfallSIM.Crash.ShapePart.Glas].Count, "jedes Glas-Dreieck gehört zu einer Scheibe");
+        // Seitenscheiben: links und rechts gleich groß und zwischen Bordkante und Dachholm (in Unity gesehen: rechte Seite war Blech)
+        double winL, winR, winLow, winHigh; SideWindows(m, out winL, out winR, out winLow, out winHigh);
+        Check(winL > 0.6 && Math.Abs(winL - winR) < 1e-3, $"Seitenscheiben links {winL:F2} m², rechts {winR:F2} m²");
+        Check(winLow > p.Belt - 0.02 && winHigh > p.RoofY - 0.12, $"Seitenscheiben von {winLow:F2} bis {winHigh:F2} m Höhe");
         Check(panes.All(x => NotfallSIM.Crash.VehicleShape.PaneTriangles(m, x).Count > 0), "alle sechs Scheiben vorhanden");
         int all = m.Tri[(int)NotfallSIM.Crash.ShapePart.Glas].Count, lf = NotfallSIM.Crash.VehicleShape.PaneTriangles(m, NotfallSIM.Crash.Pane.LeftFront).Count;
         Check(NotfallSIM.Crash.VehicleShape.GlassWithout(m, 1 << (int)NotfallSIM.Crash.Pane.LeftFront).Count == all - lf, "zerfallene Scheibe fehlt im Glas");

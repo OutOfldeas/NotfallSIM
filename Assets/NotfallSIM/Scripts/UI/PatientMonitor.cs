@@ -341,6 +341,7 @@ namespace NotfallSIM.UI
             var main = Row(col, size * 0.95f);
             limits = Text(main, "", 10, Dim, TextAlignmentOptions.Left); Fixed(limits, 26);
             value = Text(main, "--", size, c, TextAlignmentOptions.Right); Flex(value);
+            value.overflowMode = TextOverflowModes.Overflow;   // Zeile ist knapper als die Schrift hoch: „Ellipsis“ blendet die Zahl sonst ganz aus
         }
 
         static TMP_Text WorldText(Transform parent, Vector2 pos, Vector2 size, float fontSize, Color c, TextAlignmentOptions align)

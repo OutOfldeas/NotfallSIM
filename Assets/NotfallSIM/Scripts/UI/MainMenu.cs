@@ -201,8 +201,10 @@ namespace NotfallSIM.UI
 
             var right = Toolkit.Ui.Div(main, "ns-panel");
             right.style.flexGrow = 1;
-            _detail = Toolkit.Ui.Div(right);
-            _detail.style.flexGrow = 1;
+            _detail = new UnityEngine.UIElements.ScrollView(UnityEngine.UIElements.ScrollViewMode.Vertical);
+            _detail.AddToClassList("ns-scroll");
+            _detail.style.flexGrow = 1; _detail.style.flexBasis = 0;
+            right.Add(_detail);
 
             // Einstellungen für den Durchlauf
             Toolkit.Ui.Div(right, "ns-divider");

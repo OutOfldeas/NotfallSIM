@@ -57,8 +57,8 @@ namespace NotfallSIM.Rendering
             {
                 if (l.shadows == LightShadows.None) continue;
                 l.shadows = lv == Level.Niedrig ? LightShadows.Hard : LightShadows.Soft;
-                l.shadowResolution = lv == Level.Niedrig ? LightShadowResolution.Low : lv == Level.Mittel ? LightShadowResolution.Medium
-                                   : lv == Level.Hoch ? LightShadowResolution.High : LightShadowResolution.VeryHigh;
+                // Auflösung je Licht als Stufe (niedrig/mittel/hoch); die Größe der Stufen kommt aus der Schattenkarte der Pipeline
+                l.GetUniversalAdditionalLightData().additionalLightsShadowResolutionTier = lv == Level.Niedrig ? 0 : lv == Level.Mittel ? 1 : 2;
             }
             foreach (var p in Object.FindObjectsByType<ReflectionProbe>())
             {

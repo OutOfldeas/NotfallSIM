@@ -318,7 +318,6 @@ namespace NotfallSIM.Crash
         {
             if (rig.Humans.Count == 0) { resultText.text = rig.TrafficNote ?? "Keine Personen im Szenario."; return; }
             var cal = LoadCalibration();
-            bool calibrated = cal != null && !string.IsNullOrEmpty(cal.calibratedAt) && cal.factors != null && cal.factors.Length > 0;
             string root = InjuryDatabase.Root;
             var risk = JsonUtility.FromJson<InjuryRiskDatabaseFile>(File.ReadAllText(Path.Combine(root, "injury_risk.json")));
             var mech = InjuryDatabase.LoadMechanisms();
@@ -338,7 +337,7 @@ namespace NotfallSIM.Crash
             for (int i = 0; i < rig.Humans.Count; i++)
             {
                 var h = rig.Humans[i];
-                var meas = InjuryRisk.Calibrate(h.Measurements ?? new List<CrashMeasurement>(), calibrated ? cal : null);
+                var meas = InjuryRisk.Calibrate(h.Measurements ?? new List<CrashMeasurement>(), InjuryRisk.Usable(cal, h.MechanismId));
                 TriageCard card; RescueSituation sit; RescuePlan plan;
                 var res = BuildFor(h, i, meas, risk, mech, db, defs, tri, rescue, out card, out sit, out plan);
                 var top = res.InjuryProbability.OrderByDescending(x => x.Value).Where(x => x.Value >= 0.1).Take(3).Select(x => $"{db.Get(x.Key).name} {x.Value:P0}");
@@ -367,7 +366,7 @@ namespace NotfallSIM.Crash
             OpenTears(_crashMarks);
 
             sb.AppendLine();
-            sb.AppendLine($"<b>{patient.Label}</b>" + (calibrated ? $" <size=80%>(kalibriert {cal.calibratedAt})</size>" : " <size=80%>(unkalibriert)</size>"));
+            sb.AppendLine($"<b>{patient.Label}</b>" + (InjuryRisk.Usable(cal, patient.MechanismId) != null ? $" <size=80%>(kalibriert {cal.calibratedAt})</size>" : " <size=80%>(unkalibriert)</size>"));
             foreach (var r in _result.Risks.Where(x => x.Probability >= 0.05).OrderByDescending(x => x.Probability).Take(6))
                 sb.AppendLine($"{r.Metric.label}: <b>{r.Value:0.#}{Unit(r.Metric)}</b> → {r.Metric.ais} {r.Probability:P0}");
             var organLoad = rig.LastAbdomenLoad;

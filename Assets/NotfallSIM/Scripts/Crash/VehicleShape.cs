@@ -143,7 +143,7 @@ namespace NotfallSIM.Crash
     public static class VehicleShape
     {
         // Querschnitt der Karosserie: Eckpunkte je Seite (Unterkante, Flanke, Sicke, Bordkante, Dachholm) und Zwischenpunkte über dem Dach
-        const int SidePts = 8, TopMid = 8, K = 2 * SidePts + TopMid, SideL = SidePts - 3, SideR = SidePts + TopMid + 2, Under = K - 1;
+        const int SidePts = 8, TopMid = 8, K = 2 * SidePts + TopMid, SideL = SidePts - 3, SideR = SidePts + TopMid + 1, Under = K - 1;
         const float ArchGap = 0.055f, Tumble = 0.16f;
 
         /// <summary>Halber Querschnitt (Betrag von x, y) an der Stelle z, von der Unterkante bis zum Dachholm.</summary>

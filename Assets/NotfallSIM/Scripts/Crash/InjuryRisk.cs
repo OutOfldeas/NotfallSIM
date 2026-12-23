@@ -97,6 +97,7 @@ namespace NotfallSIM.Crash
         public string version;
         public string note;
         public string calibratedAt;    // leer = noch nie kalibriert
+        [System.Runtime.Serialization.OptionalField] public int modelVersion;       // Modellstand, für den die Faktoren gelten (InjuryRisk.ModelVersion)
         public double minFactor, maxFactor;
         public CalibrationReference[] references;
         public CalibrationFactor[] factors;
@@ -144,6 +145,19 @@ namespace NotfallSIM.Crash
 
     public static class InjuryRisk
     {
+        /// <summary>Stand von Ragdoll, Kontakt, Gurt und Airbag. Erhöhen, sobald eine Änderung daran alte Kalibrierfaktoren ungültig macht.</summary>
+        public const int ModelVersion = 2;
+
+        /// <summary>Messwerte in menschlichen Größen: Der Brustkorb folgt Leichenversuchen (Kent 2004) und die Risikokurve gilt für Menschen
+        /// (Kent &amp; Patrie 2005). Ein Dummy ist steifer — an seine Eindrückung wird nicht angeglichen.</summary>
+        static readonly HashSet<string> HumanMetrics = new HashSet<string> { "Thorax.D", "Thorax.VC" };
+
+        /// <summary>Gespeicherte Faktoren, wenn sie für diesen Unfall gelten, sonst null: gleicher Modellstand und eine Unfallart, die
+        /// ein Referenztest nachstellt (Faktoren eines Frontalaufpralls mit Airbag sagen nichts über einen Kopfaufschlag auf Asphalt).</summary>
+        public static CalibrationFile Usable(CalibrationFile cal, string mechanismId) =>
+            cal != null && !string.IsNullOrEmpty(cal.calibratedAt) && cal.factors != null && cal.factors.Length > 0 && cal.modelVersion == ModelVersion
+            && cal.references != null && cal.references.Any(r => r.mechanismId == mechanismId) ? cal : null;
+
         /// <summary>Wendet Kalibrierfaktoren an (Messwert × Faktor). Ohne Faktor bleibt der Wert unverändert.</summary>
         public static List<CrashMeasurement> Calibrate(IEnumerable<CrashMeasurement> raw, CalibrationFile cal)
         {
@@ -160,6 +174,7 @@ namespace NotfallSIM.Crash
             var result = new List<CalibrationFactor>();
             foreach (var rv in reference.values)
             {
+                if (HumanMetrics.Contains(rv.metric)) continue;
                 var sims = simulatedRuns.Select(run => run.FirstOrDefault(m => m.metric == rv.metric)).Where(m => m != null).Select(m => m.value).ToList();
                 if (sims.Count == 0) continue;
                 double sim = sims.Average();

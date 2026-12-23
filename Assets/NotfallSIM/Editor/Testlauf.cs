@@ -122,6 +122,7 @@ namespace NotfallSIM.EditorTools
         /// szene NAME · warte SEK · frames N · bild NAME · kamera POS ZIEL FOV · kamera frei · ui an|aus · fps SEK
         /// lies AUSDRUCK · ruf AUSDRUCK · dump AUSDRUCK · setze PFAD = AUSDRUCK · var NAME = AUSDRUCK
         /// bis AUSDRUCK (==|!=|&gt;|&lt;) AUSDRUCK SEK · knopf TEXT · texte · objekte [FILTER] · melde TEXT
+        /// csv NAME AUSDRUCK; AUSDRUCK; … (Listen als Spalten) · gelenkprobe (Vorzeichen von Joint.currentForce/currentTorque)
         /// </summary>
         static IEnumerator Exec(string line)
         {
@@ -199,12 +200,44 @@ namespace NotfallSIM.EditorTools
                 }
                 case "knopf": Say("Knopf „" + arg + "“: " + (Press(arg) ? "gedrückt" : "NICHT gefunden")); yield return null; break;
                 case "texte": Say("Texte:\n" + Texts()); break;
+                case "gelenkprobe": Say(JointProbe()); break;
+                case "csv":
+                {
+                    int cut = arg.IndexOf(' '); var names = arg.Substring(cut + 1).Split(';').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
+                    var cols = names.Select(n => ((IEnumerable)new Parser(n).Expr()).Cast<object>().Select(x => x == null ? "" : x is IConvertible && !(x is string) ? Num(x).ToString("G7", CultureInfo.InvariantCulture) : Show(x)).ToArray()).ToArray();
+                    var sb = new StringBuilder(string.Join(";", names.Select(n => n.Replace(';', ',')))).Append('\n');
+                    for (int r = 0; r < cols.Max(c => c.Length); r++) sb.Append(string.Join(";", cols.Select(c => r < c.Length ? c[r] : ""))).Append('\n');
+                    File.WriteAllText(Path.Combine(Dir, arg.Substring(0, cut) + ".csv"), sb.ToString());
+                    Say($"Tabelle {arg.Substring(0, cut)}.csv: {cols.Length} Spalten, {cols.Max(c => c.Length)} Zeilen");
+                    break;
+                }
                 case "objekte":
                     foreach (var r in Object.FindObjectsByType<Renderer>().Where(r => arg.Length == 0 || PathOf(r.transform).IndexOf(arg, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(r => PathOf(r.transform)).Take(200))
                         Say($"  {PathOf(r.transform)} | {(r.enabled ? "an" : "aus")} | {r.bounds.center} ± {r.bounds.extents} | {string.Join(", ", r.sharedMaterials.Select(m => m == null ? "—" : m.shader.name))}");
                     break;
                 default: Say("Unbekannter Befehl: " + line); break;
             }
+        }
+
+        /// <summary>
+        /// Auf welchen Körper beziehen sich Joint.currentForce und currentTorque? Ein 2-kg-Körper hängt starr an einem festen, sein
+        /// Schwerpunkt 0,1 m seitlich: Das Gelenk muss ihn mit +19,62 N nach oben und +1,962 Nm um z halten.
+        /// </summary>
+        static string JointProbe()
+        {
+            var scene = SceneManager.CreateScene("Gelenkprobe " + Time.frameCount, new CreateSceneParameters(LocalPhysicsMode.Physics3D));
+            GameObject a = new GameObject("fest"), b = new GameObject("hängt");
+            SceneManager.MoveGameObjectToScene(a, scene); SceneManager.MoveGameObjectToScene(b, scene);
+            var ra = a.AddComponent<Rigidbody>(); ra.isKinematic = true;
+            b.transform.position = new Vector3(0, -0.5f, 0);
+            var rb = b.AddComponent<Rigidbody>(); rb.mass = 2; rb.automaticCenterOfMass = false; rb.centerOfMass = new Vector3(0.1f, 0, 0); rb.automaticInertiaTensor = false; rb.inertiaTensor = Vector3.one * 0.05f;
+            var j = b.AddComponent<ConfigurableJoint>(); j.connectedBody = ra; j.anchor = new Vector3(0, 0.5f, 0);
+            j.xMotion = j.yMotion = j.zMotion = j.angularXMotion = j.angularYMotion = j.angularZMotion = ConfigurableJointMotion.Locked;
+            var ps = scene.GetPhysicsScene();
+            for (int i = 0; i < 400; i++) ps.Simulate(0.002f);
+            string s = $"Gelenkprobe: currentForce {Show(j.currentForce)} N, currentTorque {Show(j.currentTorque)} Nm; auf das Kind nötig: (0, 19.62, 0) N, (0, 0, 1.962) Nm um das Gelenk bzw. 0,981 Nm …";
+            SceneManager.UnloadSceneAsync(scene);
+            return s;
         }
 
         static bool Test(string cond)
@@ -421,6 +454,12 @@ namespace NotfallSIM.EditorTools
                     if (id == "true") return true; if (id == "false") return false; if (id == "null") return null;
                     if (id == "v" && Peek == '(') { _i++; var a = Args(')'); cur = new Vector3((float)Num(a[0]), (float)Num(a[1]), (float)Num(a[2])); }
                     else if (id == "ray" && Peek == '(') { _i++; var a = Args(')'); cur = new Ray((Vector3)a[0], (Vector3)a[1]); }
+                    else if ((id == "max" || id == "min" || id == "argmax" || id == "argmin") && Peek == '(')
+                    {
+                        _i++; var l = ((IEnumerable)Args(')')[0]).Cast<object>().Select(Num).ToList(); int k = 0;
+                        for (int n = 1; n < l.Count; n++) if (id.EndsWith("max") ? l[n] > l[k] : l[n] < l[k]) k = n;
+                        cur = l.Count == 0 ? null : id.StartsWith("arg") ? (object)k : l[k];
+                    }
                     else if (id == "instanz" && Peek == '(') { _i++; var a = Args(')'); cur = Instance(FindType((string)a[0])); }
                     else if (id == "objekt" && Peek == '(') { _i++; var a = Args(')'); cur = GameObject.Find((string)a[0]) ?? (object)Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).FirstOrDefault(t => t.name == (string)a[0])?.gameObject; }
                     else if (!Vars.TryGetValue(id, out cur)) cur = FindType(id) ?? throw new Exception("unbekannt: " + id);

@@ -166,6 +166,7 @@ namespace NotfallSIM.Crash
             foreach (var h in Humans) if (h.Rd != null && h.Rd.Root) { h.Rd.Root.SetActive(false); Destroy(h.Rd.Root); }
             Humans.Clear();
             _trafficVehicles.Clear();
+            Shoulder = null; BeltJoints.Clear();   // Gurt des vorigen Laufs: seine Körper gibt es nicht mehr
             Ragdoll = null;
         }
 
@@ -720,7 +721,15 @@ namespace NotfallSIM.Crash
         /// <param name="playback">false = nur rechnen (Kalibrierung).</param>
         public IEnumerator Run(CrashParams p, float slowMotion, Action<List<CrashMeasurement>> done, Action<float> progress = null, bool playback = true)
         {
-            if (p.MechanismId == "szenario") { yield return RunTraffic(p, slowMotion, done, progress, playback); yield break; }
+            Running = true;
+            var run = p.MechanismId == "szenario" ? RunTraffic(p, slowMotion, done, progress, playback) : RunSingle(p, slowMotion, done, progress, playback);
+            // Bricht die Rechnung mit einem Fehler ab, bliebe die Sandbox sonst für immer bei „wird berechnet“ stehen
+            try { while (run.MoveNext()) yield return run.Current; }
+            finally { if (Running) { Running = false; SoftContact.Enabled = false; SetVisible(true); RestorePhysics(); } }
+        }
+
+        IEnumerator RunSingle(CrashParams p, float slowMotion, Action<List<CrashMeasurement>> done, Action<float> progress, bool playback)
+        {
             Running = true;
             Action<float, float> drive; CrashApproach approach;   // vorab deklariert (mcs-Fehler bei out var in Iteratoren)
             float duration = Build(p, out drive, out approach);
